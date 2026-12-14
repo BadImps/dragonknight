@@ -6,6 +6,8 @@
    ============================================================ */
 const http = require('node:http');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { WebSocketServer, WebSocket } = require('ws');
 const Sim = require('../3d/sim/coop.js');
 
@@ -186,13 +188,66 @@ class Room {
   }
 }
 
-function createGameServer() {
+function createGameServer(options = {}) {
   const rooms = new Map();
   const hub = { rooms };
+  const apkPath = options.apkPath || path.join(__dirname, '..', 'android', 'build', 'outputs', 'apk', 'release', 'dragonknight-android-release.apk');
+  const buildFile = path.join(__dirname, '..', 'android', 'build.gradle');
+  let apkCache = null;
+
+  function apkInfo() {
+    const stat = fs.statSync(apkPath);
+    if (!apkCache || apkCache.path !== apkPath || apkCache.mtime !== stat.mtimeMs) {
+      apkCache = {
+        path: apkPath, mtime: stat.mtimeMs, size: stat.size,
+        sha256: crypto.createHash('sha256').update(fs.readFileSync(apkPath)).digest('hex'),
+      };
+    }
+    return apkCache;
+  }
+  function readVersion() {
+    try {
+      const text = fs.readFileSync(buildFile, 'utf8');
+      const code = Number((text.match(/versionCode\s+(\d+)/) || [])[1]) || 0;
+      const name = (text.match(/versionName\s+'([^']+)'/) || [])[1] || '0.0.0';
+      return { versionCode: code, versionName: name };
+    } catch (error) {
+      return { versionCode: 0, versionName: '0.0.0' };
+    }
+  }
+
   const httpServer = http.createServer((req, res) => {
-    if (req.url === '/health') {
+    const url = req.url || '/';
+    if (url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+      return;
+    }
+    if (url === '/update.json') {
+      const version = readVersion();
+      let apk = null;
+      try { apk = apkInfo(); } catch (error) { /* no APK built yet */ }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({
+        versionCode: version.versionCode, versionName: version.versionName,
+        apk: apk ? 'Dragonknight.apk' : null,
+        size: apk ? apk.size : 0, sha256: apk ? apk.sha256 : '',
+        notes: 'Dragonknight Android release',
+      }));
+      return;
+    }
+    if (url === '/Dragonknight.apk') {
+      let apk;
+      try { apk = apkInfo(); } catch (error) {
+        res.writeHead(404, { 'content-type': 'text/plain' });
+        res.end('APK not built yet');
+        return;
+      }
+      res.writeHead(200, {
+        'content-type': 'application/vnd.android.package-archive',
+        'content-length': apk.size,
+      });
+      fs.createReadStream(apkPath).pipe(res);
       return;
     }
     res.writeHead(200, { 'content-type': 'text/plain' });

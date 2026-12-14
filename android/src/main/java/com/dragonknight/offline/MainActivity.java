@@ -92,6 +92,12 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> setRequestedOrientation("landscape".equals(orientation)
                 ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
         }
+
+        @JavascriptInterface
+        public void checkForUpdates(String manifestUrl) {
+            if (manifestUrl == null || manifestUrl.isEmpty()) return;
+            runOnUiThread(() -> Updater.check(MainActivity.this, manifestUrl));
+        }
     }
 
     private static boolean isGameUrl(Uri uri) {

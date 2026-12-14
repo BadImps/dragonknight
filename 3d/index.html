@@ -324,6 +324,8 @@
     <div class="pause-options hidden" id="pauseOptions">
       <label class="toggle"><input type="checkbox" id="optionSound" checked><span class="track"></span><span>Sound effects</span></label>
       <label class="toggle"><input type="checkbox" id="optionShake" checked><span class="track"></span><span>Screen shake</span></label>
+      <button class="btn ghost wide" id="checkUpdatesBtn" type="button">Check for Updates</button>
+      <p class="hint" id="updateStatus" role="status"></p>
       <button class="btn ghost wide" id="optionsDone" type="button">Done</button>
     </div>
   </div>
@@ -383,6 +385,32 @@
   bindControl('btnDash', dk => dk.tryDash());
   bindControl('btnPotion', dk => dk.usePotion());
   bindControl('btnAbility', dk => dk.tryAbility());
+
+  // In-app update: the Android build downloads the APK and hands it to the installer.
+  function updateManifestUrl() {
+    let base = null;
+    try { base = localStorage.getItem('dk3_server_url'); } catch (e) { /* storage denied */ }
+    if (base) {
+      try {
+        const url = new URL(base);
+        return (url.protocol === 'wss:' ? 'https://' : 'http://') + url.host + '/update.json';
+      } catch (e) { /* fall through */ }
+    }
+    const host = location.hostname;
+    if (!host || host === 'appassets.androidplatform.net') return 'http://10.0.2.2:8787/update.json';
+    return 'http://' + host + ':8787/update.json';
+  }
+  document.getElementById('checkUpdatesBtn').addEventListener('click', () => {
+    const status = document.getElementById('updateStatus');
+    const bridge = window.DragonknightNative;
+    if (!bridge || !bridge.checkForUpdates) {
+      status.textContent = 'Updates install from the Android app.';
+      return;
+    }
+    const url = updateManifestUrl();
+    status.textContent = 'Checking ' + url;
+    bridge.checkForUpdates(url);
+  });
   // touch joystick zone: left half of screen drives movement (game.js handles via renderer canvas too,
   // but these DOM buttons sit above it — swallow their touches; joystick handled on canvas)
   window.addEventListener('load', () => {
