@@ -105,6 +105,7 @@ class Room {
   }
 
   configure(client, message) {
+    if (client.id !== this.hostId) return;
     if (!this.started) {
       if (typeof message.mapId === 'string' && mapFor(message.mapId).id === message.mapId) {
         this.mapId = message.mapId;

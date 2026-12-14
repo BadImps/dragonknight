@@ -13,6 +13,7 @@ export function createMenuScreen() {
       <div class="menu-actions">
         <button class="btn primary" id="btn-new">New Game</button>
         <button class="btn ghost" id="btn-forge">Character Forge</button>
+        <button class="btn ghost" id="btn-coop">Co-op Online</button>
         <button class="btn ghost" id="btn-quit">Quit / Exit</button>
       </div>
       <p class="hint" id="menu-hint">Touch or tap to begin</p>
@@ -27,6 +28,11 @@ export function createMenuScreen() {
   el.querySelector('#btn-forge').addEventListener('click', () => {
     Audio.play('click');
     if (window.__dk3) window.__dk3.showForge();
+  });
+
+  el.querySelector('#btn-coop').addEventListener('click', () => {
+    Audio.play('click');
+    location.assign('online.html');
   });
 
 

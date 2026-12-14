@@ -1,7 +1,7 @@
 // Entry point for the integrated Main Menu.
 import { Router } from './router.js';
 import { GameState, SCREENS } from './state.js';
-import { createMenuScreen } from './menu.js?v=3';
+import { createMenuScreen } from './menu.js?v=4';
 import { createSettingsScreen } from './settings.js?v=3';
 import { createGameScreen } from './game.js?v=2';
 import { createForgeScreen } from './forge.js?v=4';

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Dragonknight — Co-op Online</title>
+<style>
+  :root { color-scheme: dark; --gold: #e9bf6b; --red: #c95545; --panel: rgba(20, 17, 28, .94); --border: #3b3448; --text: #f4ecdc; --muted: #a79fae; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; color: var(--text);
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  body { touch-action: none; }
+  canvas.webgl { position: fixed; inset: 0; display: block; z-index: 0; }
+  .hidden { display: none !important; }
+  .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow-y: auto;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: radial-gradient(circle at 50% 0%, #241b2c 0%, rgba(11, 10, 16, .92) 62%); }
+  .card { width: min(520px, 100%); margin: auto; padding: 28px 24px; text-align: center; border: 1px solid var(--border);
+    border-radius: 18px; background: linear-gradient(180deg, rgba(42, 34, 54, .96), rgba(20, 17, 28, .97));
+    box-shadow: 0 24px 80px rgba(0, 0, 0, .6); }
+  h1 { margin: 0; font-family: Georgia, serif; font-size: clamp(30px, 8vw, 44px); line-height: .95; letter-spacing: .04em; }
+  h1 span { color: var(--red); }
+  .subtitle { color: var(--muted); font-size: 13px; margin: 10px 0 20px; }
+  .field { display: block; text-align: left; margin: 12px 0; font-size: 12px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--gold); }
+  .field input, .field select { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 10px 12px;
+    font: inherit; font-size: 15px; letter-spacing: normal; text-transform: none; color: var(--text);
+    background: #100e18; border: 1px solid var(--border); border-radius: 9px; outline: none; }
+  .field input:focus, .field select:focus { border-color: var(--gold); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .row .field { flex: 1 1 140px; }
+  .btn { font: inherit; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; min-height: 48px;
+    padding: 12px 18px; border-radius: 11px; cursor: pointer; color: var(--text); border: 1px solid var(--border);
+    background: #262234; touch-action: manipulation; }
+  .btn.primary { background: linear-gradient(180deg, #c95545, #92332d); border-color: #e07a63; }
+  .btn.ghost { background: transparent; }
+  .btn.wide { width: 100%; margin-top: 10px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .link { margin-top: 14px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px;
+    text-decoration: underline; cursor: pointer; }
+  #lobbyStatus { min-height: 18px; margin: 10px 0 0; color: var(--gold); font-size: 13px; }
+  #lobbyStatus.bad { color: #ff9a9a; }
+  #roomPanel { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+  #roomCodeLabel { font-family: Georgia, serif; font-size: 22px; color: var(--gold); letter-spacing: .12em; margin: 0 0 8px; }
+  #lobbyPlayers { list-style: none; margin: 10px 0; padding: 0; text-align: left; }
+  #lobbyPlayers li { padding: 8px 12px; margin: 5px 0; border: 1px solid var(--border); border-radius: 9px;
+    background: #211d2c; font-size: 14px; }
+  .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 12px 0 0; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  #hudTop { display: flex; justify-content: space-between; align-items: start; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
+  #playerHud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .hud-player { display: grid; grid-template-columns: minmax(60px, 120px) 70px; align-items: center; gap: 7px;
+    padding: 4px 8px; border-radius: 8px; background: rgba(14, 13, 20, .66); border: 1px solid #3b3448;
+    font-size: 11px; color: #efe6d4; }
+  .hud-player.me { border-color: var(--gold); }
+  .hud-player.down { opacity: .5; }
+  .hud-player span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini { height: 7px; border-radius: 4px; background: #0a0f1e; overflow: hidden; border: 1px solid #4a5878; }
+  .mini i { display: block; height: 100%; background: linear-gradient(#7dff8a, #2ecc40); transition: width .15s; }
+  #waveHud { text-align: right; padding: 6px 10px; border-radius: 8px; background: rgba(14, 13, 20, .66);
+    border: 1px solid #3b3448; font-size: 12px; }
+  #waveHud strong { display: block; font-size: 15px; color: var(--gold); }
+  #bossWrap { position: fixed; left: 50%; top: max(58px, calc(env(safe-area-inset-top) + 52px));
+    transform: translateX(-50%); width: min(70vw, 460px); text-align: center; }
+  #bossName { font-size: 12px; letter-spacing: .14em; color: #ffb3a0; font-weight: bold; margin-bottom: 4px; }
+  #bossBar { height: 12px; border: 1px solid #ff6b5a; border-radius: 7px; background: #0a0f1e; overflow: hidden; }
+  #bossFill { height: 100%; width: 100%; background: linear-gradient(#ff8a5a, #c0392b); transition: width .12s; }
+  #banner { position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%); z-index: 6;
+    font-family: Georgia, serif; font-size: clamp(30px, 9vw, 54px); letter-spacing: .1em; color: var(--gold);
+    text-shadow: 3px 3px 0 #1d2742, 0 0 28px rgba(255, 224, 102, .45); pointer-events: none; }
+
+  /* floating name / hp labels */
+  #labels { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+  .label { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); min-width: 54px;
+    text-align: center; font-size: 9px; color: #fff; text-shadow: 0 1px 2px #000; will-change: transform; }
+  .label .bar { height: 4px; margin-top: 2px; border-radius: 2px; background: #0a0f1e; border: 1px solid rgba(0,0,0,.6); overflow: hidden; }
+  .label .bar i { display: block; height: 100%; background: #ff5a5a; }
+  .label.player .bar i { background: #7dff8a; }
+  .label.boss { font-size: 11px; color: #ffb3a0; min-width: 90px; }
+  .label.boss .bar i { background: #ff8a5a; }
+
+  /* touch controls */
+  #touch { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+  #joy { position: fixed; left: max(26px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom));
+    width: 124px; height: 124px; border-radius: 50%; border: 2px solid rgba(20, 38, 55, .52);
+    background: rgba(28, 48, 67, .16); box-shadow: inset 0 0 0 2px rgba(255,255,255,.28);
+    pointer-events: auto; touch-action: none; }
+  #nub { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+    border-radius: 50%; background: rgba(35, 52, 70, .5); border: 1px solid rgba(255,255,255,.55); }
+  .tbtn { position: fixed; border-radius: 50%; pointer-events: auto; touch-action: none; color: #fff;
+    border: 2px solid rgba(255,255,255,.5); display: grid; place-items: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,.4), inset 0 0 16px rgba(0,0,0,.35); font-size: 34px; }
+  #btnAttack { right: max(18px, env(safe-area-inset-right)); bottom: max(34px, env(safe-area-inset-bottom));
+    width: 96px; height: 96px; background: radial-gradient(circle at 35% 35%, #c23a44, #6e1018); }
+  #btnPotion { right: calc(max(18px, env(safe-area-inset-right)) + 30px); bottom: calc(max(34px, env(safe-area-inset-bottom)) + 112px);
+    width: 64px; height: 64px; background: radial-gradient(circle at 35% 35%, #ff4d6d, #5a0a1e); font-size: 26px; }
+  #btnAttack.pressed, #btnPotion.pressed { transform: translateY(2px) scale(.97); }
+  #potionCount { position: absolute; right: -4px; top: -4px; font-size: 11px; color: #ffe066; font-weight: bold; }
+
+  #end { z-index: 20; }
+  #toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 8px); z-index: 30; max-width: 90vw;
+    padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border); background: #1a1624;
+    color: var(--gold); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0b0a10;
+    color: var(--gold); font-family: Georgia, serif; letter-spacing: .14em; font-size: 16px; text-align: center; padding: 20px; }
+  @media (max-width: 420px) { .card { padding: 20px 16px; } .hud-player { grid-template-columns: minmax(48px, 84px) 56px; } }
+</style>
+</head>
+<body>
+
+<div id="lobby" class="screen">
+  <div class="card">
+    <h1>DRAGON<br><span>KNIGHT</span></h1>
+    <p class="subtitle">Co-op online · fight the horde together</p>
+
+    <div id="joinPanel">
+      <label class="field">Server
+        <input id="serverUrl" spellcheck="false" autocomplete="off" placeholder="ws://192.168.1.10:8787/ws">
+      </label>
+      <div class="row">
+        <label class="field">Name
+          <input id="playerName" maxlength="18" autocomplete="off" placeholder="Knight">
+        </label>
+        <label class="field">Room code
+          <input id="roomCode" maxlength="4" autocomplete="off" placeholder="(create new)">
+        </label>
+      </div>
+      <button class="btn primary wide" id="joinBtn">Join / Create room</button>
+      <p id="lobbyStatus" role="status"></p>
+    </div>
+
+    <div id="roomPanel" class="hidden">
+      <p id="roomCodeLabel"></p>
+      <div class="row">
+        <label class="field">Battlefield
+          <select id="mapSelect"></select>
+        </label>
+        <label class="field">Difficulty
+          <select id="difficultySelect">
+            <option>Easy</option><option selected>Normal</option><option>Hard</option>
+          </select>
+        </label>
+      </div>
+      <ul id="lobbyPlayers"></ul>
+      <button class="btn wide" id="readyBtn">Ready</button>
+      <button class="btn primary wide hidden" id="startBtn">Start match</button>
+      <button class="btn ghost wide" id="leaveBtn">Leave room</button>
+    </div>
+
+    <p class="hint">Share the room code with a friend. Up to 3 knights per room.
+      On a phone, use your PC's LAN address for the server.</p>
+    <button class="link" id="backBtn">‹ Back to game</button>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="hudTop">
+    <div id="playerHud"></div>
+    <div id="waveHud"><strong id="waveText">WAVE 1 / 10</strong><span id="goldText">Gold 0</span></div>
+  </div>
+  <div id="bossWrap" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
+</div>
+<div id="banner" class="hidden"></div>
+<div id="labels"></div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="nub"></div></div>
+  <button class="tbtn" id="btnAttack" aria-label="Attack">⚔</button>
+  <button class="tbtn" id="btnPotion" aria-label="Potion">✚<span id="potionCount">×2</span></button>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="card">
+    <h1>VIC<span>TORY</span></h1>
+    <p class="subtitle">The horde is broken and the dragons have fallen.</p>
+    <button class="btn primary wide" id="endBtn">Return to lobby</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="loading">Loading Dragonknight…</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="lib/SkeletonUtils.js"></script>
+<script src="lib/BufferGeometryUtils.js"></script>
+<script src="toon.js?v=5"></script>
+<script src="dragon.js?v=18"></script>
+<script src="vale.js?v=8"></script>
+<script src="map-assets.js?v=5"></script>
+<script src="maps.js?v=26"></script>
+<script src="creatures.js?v=2"></script>
+<script src="progression.js?v=1"></script>
+<script src="sim/coop.js?v=1"></script>
+<script src="net/snapshot-buffer.js?v=1"></script>
+<script src="net/coop-client.js?v=1"></script>
+<script src="net/online.js?v=1"></script>
+</body>
+</html>

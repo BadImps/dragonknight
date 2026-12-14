@@ -48,6 +48,8 @@ public final class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        // Co-op prototype connects to LAN servers over ws://; public servers should use wss://.
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         game.addJavascriptInterface(new GameControls(), "DragonknightNative");
         game.setWebViewClient(new WebViewClient() {
             @Override

@@ -61,8 +61,17 @@ is accepted; enemies, damage, rewards and wave state are server-owned. Tests:
     node --test tests/coop-sim.test.cjs
     node --test server/test/room.test.cjs
 
-The 3D client does not render online rooms yet; the next step is connecting the
-existing renderer to snapshots and adding a lobby screen.
+The online client is `3d/online.html` (opened from the main menu's
+**Co-op Online** button): a lobby (server, name, invite code, map, difficulty,
+ready/start) and a 3D arena that renders server snapshots with interpolation,
+remote heroes, enemy models, health bars and the existing HUD language. Open it
+in a browser at `http://127.0.0.1:8123/3d/online.html`.
+
+In the APK, enter your PC's LAN address in the lobby, e.g.
+`ws://192.168.86.112:8787/ws` (in an emulator, `ws://10.0.2.2:8787/ws`). The
+prototype permits cleartext `ws://` for LAN play; use `wss://` for any public
+server. Touch controls (joystick, attack, potion) and WASD/Space/Q on desktop
+drive the same input intents.
 
 ## 2D — `index.html`
 GBA 3/4 top-down view, canvas-drawn shaded sprites, tile world with camera.

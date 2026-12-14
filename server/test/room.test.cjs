@@ -50,17 +50,27 @@ test('two players join, start a run and share authoritative snapshots', async t 
   assert.equal(lobby.hostId, joined.id);
   assert.deepEqual(lobby.players.map(player => player.name).sort(), ['Guest', 'Host']);
 
+  host.send(JSON.stringify({ t: 'configure', mapId: 'forge', difficulty: 'Hard' }));
+  const configured = await waitFor(hostInbox, message =>
+    message.t === 'lobby' && message.mapId === 'forge' && message.difficulty === 'Hard');
+  assert.equal(configured.mapId, 'forge');
+  guest.send(JSON.stringify({ t: 'configure', mapId: 'winterfell', difficulty: 'Easy' }));
+  await sleep(200);
+  assert.ok(!guestInbox.some(message => message.t === 'lobby' && message.mapId === 'winterfell'),
+    'only the host can change match settings');
+
   host.send(JSON.stringify({ t: 'start' }));
   const started = await waitFor(guestInbox, message => message.t === 'started');
   assert.ok(started.seed > 0);
-  assert.equal(started.mapId, 'highland');
+  assert.equal(started.mapId, 'forge');
+  assert.equal(started.difficulty, 'Hard');
   assert.equal(started.tickRate, 20);
 
   host.send(JSON.stringify({ t: 'input', seq: 1, moveX: 1, moveZ: 0, attack: false }));
   const snapshot = await waitFor(guestInbox, message =>
     message.t === 'snap' && message.players.length === 2
     && message.players.some(player => player.id === joined.id && player.x > 1));
-  assert.equal(snapshot.mapId, 'highland');
+  assert.equal(snapshot.mapId, 'forge');
   assert.ok(snapshot.wave >= 1);
   assert.ok(Array.isArray(snapshot.enemies));
 
