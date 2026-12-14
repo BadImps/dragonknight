@@ -1,0 +1,70 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '../3d/game.js'), 'utf8');
+const start = source.indexOf('/* ---------------- Input: touch and desktop pointer drag');
+const end = source.indexOf('function tryAttack()', start);
+assert.ok(start !== -1 && end > start);
+
+function inputHarness() {
+  const canvasEvents = {};
+  const elements = {};
+  for (const id of ['joyBase', 'joyNub', 'btnAttack', 'btnDash', 'btnPotion', 'btnAbility']) {
+    elements[id] = {
+      style: { removeProperty(property) { delete this[property]; } },
+      getBoundingClientRect: () => ({ left: 280, top: 500, width: 50, height: 50 }),
+    };
+  }
+  const capture = [];
+  const canvas = {
+    addEventListener: (type, handler) => { canvasEvents[type] = handler; },
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    setPointerCapture: id => capture.push(id),
+  };
+  const context = {
+    renderer: { domElement: canvas },
+    document: { getElementById: id => elements[id], addEventListener() {} },
+    window: { innerWidth: 390 },
+    state: { screen: 'play' },
+    AudioSys: { unlock() {} },
+  };
+  vm.runInNewContext(source.slice(start, end) + '\nthis.readMovement = moveInput;', context);
+  const send = (type, x, y, pointerType = 'mouse') => {
+    assert.ok(canvasEvents[type], `canvas listens for ${type}`);
+    canvasEvents[type]({
+      clientX: x, clientY: y, pointerId: 4, pointerType, button: 0,
+      preventDefault() {},
+    });
+  };
+  return { send, context, elements, capture, canvasEvents };
+}
+
+test('mouse drag on the visible joystick moves, clamps, and resets when released', () => {
+  const { send, context, elements, capture } = inputHarness();
+  send('pointerdown', 82, 580);
+  send('pointermove', 220, 580);
+  assert.equal(context.readMovement().x, 1);
+  assert.equal(context.readMovement().active, true);
+  assert.deepEqual(capture, [4]);
+  assert.equal(elements.joyNub.style.left, '144px');
+  send('pointerup', 220, 580);
+  assert.equal(context.readMovement().active, false);
+  assert.equal(elements.joyBase.style.left, undefined);
+});
+
+test('touch input remains on its original touch path without double-handling pointer events', () => {
+  const { send, canvasEvents, context } = inputHarness();
+  send('pointerdown', 82, 580, 'touch');
+  assert.equal(context.readMovement().active, false);
+  const event = (x, y) => ({ preventDefault() {}, changedTouches: [{
+    identifier: 1, clientX: x, clientY: y,
+  }] });
+  canvasEvents.touchstart(event(82, 580));
+  canvasEvents.touchmove(event(82, 530));
+  assert.equal(context.readMovement().z, -50 / 62);
+  canvasEvents.touchend(event(82, 530));
+  assert.equal(context.readMovement().active, false);
+});

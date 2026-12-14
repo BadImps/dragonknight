@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dragonknight — Knight Model Previews</title>
+<style>
+  html, body { margin: 0; background: #0b0f1a; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+'use strict';
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const W = 1680, H = 900;
+canvas.width = W; canvas.height = H;
+const TAU = Math.PI * 2;
+const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+const grad = (x0, y0, x1, y1, stops) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
+const rgrad = (x, y, r0, r1, stops) => { const g = ctx.createRadialGradient(x, y, r0, x, y, r1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
+
+function drawKnight(cx, baseY, s, P) {
+  ctx.save();
+  ctx.translate(cx, baseY);
+  ctx.scale(s, s);
+
+  // ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath(); ctx.ellipse(0, 8, 62, 14, 0, 0, TAU); ctx.fill();
+
+  // ---------- cape (behind everything) ----------
+  const cape = grad(0, -140, 0, 10, P.cape);
+  ctx.fillStyle = cape;
+  ctx.beginPath();
+  ctx.moveTo(-34, -128);
+  ctx.quadraticCurveTo(-54, -30, -40, 6);
+  ctx.quadraticCurveTo(0, -6, 40, 6);
+  ctx.quadraticCurveTo(54, -30, 34, -128);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2.5; ctx.stroke();
+
+  // ---------- legs ----------
+  for (const sd of [-1, 1]) {
+    ctx.fillStyle = grad(sd * 16 - 8, 0, sd * 16 + 8, 0, P.limb);
+    rr(sd * 16 - 9, -64, 18, 66, 6); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+    // sabaton (foot)
+    ctx.fillStyle = P.metalHi;
+    rr(sd * 16 - 11, 0, 22, 10, 4); ctx.fill();
+    ctx.stroke();
+    // knee plate
+    ctx.fillStyle = P.metalLo;
+    ctx.beginPath(); ctx.arc(sd * 16, -32, 9, 0, TAU); ctx.fill();
+  }
+
+  // ---------- torso ----------
+  ctx.fillStyle = grad(-42, 0, 42, 0, P.torso);
+  ctx.beginPath();
+  ctx.moveTo(-40, -118);
+  ctx.quadraticCurveTo(-46, -70, -34, -52);
+  ctx.lineTo(34, -52);
+  ctx.quadraticCurveTo(46, -70, 40, -118);
+  ctx.quadraticCurveTo(0, -132, -40, -118);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 3; ctx.stroke();
+  // center ridge highlight
+  ctx.strokeStyle = P.metalHi; ctx.globalAlpha = 0.7; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -126); ctx.lineTo(0, -56); ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // emblem on chest
+  if (P.emblem === 'sun') {
+    ctx.fillStyle = '#ffd76a'; ctx.shadowColor = '#ffb300'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(0, -88, 10, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 13, -88 + Math.sin(a) * 13); ctx.lineTo(Math.cos(a) * 20, -88 + Math.sin(a) * 20); ctx.stroke(); }
+    ctx.shadowBlur = 0;
+  } else if (P.emblem === 'magma') {
+    ctx.strokeStyle = '#ff8c1a'; ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 14; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-12, -100); ctx.lineTo(6, -84); ctx.lineTo(-6, -72); ctx.lineTo(12, -56); ctx.stroke();
+    ctx.lineCap = 'butt'; ctx.shadowBlur = 0;
+  } else if (P.emblem === 'cross') {
+    ctx.fillStyle = '#7cd4ff'; ctx.shadowColor = '#3af'; ctx.shadowBlur = 18;
+    ctx.fillRect(-3.5, -104, 7, 34);
+    ctx.fillRect(-14, -95, 28, 7);
+    ctx.shadowBlur = 0;
+  }
+
+  // ---------- belt / faulds ----------
+  ctx.fillStyle = grad(-34, -52, 34, -52, P.fauld);
+  for (let i = -2; i <= 2; i++) { rr(i * 15 - 7, -52, 14, 14, 4); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1.6; ctx.stroke(); }
+
+  // ---------- pauldrons ----------
+  for (const sd of [-1, 1]) {
+    const px = sd * 42, py = -112;
+    const pg = rgrad(px, py, 2, 17, [[0, P.metalHi], [0.55, P.metalMid], [1, P.metalLo]]);
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(px, py, 16.5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2.4; ctx.stroke();
+    if (P.pauldron === 'lion') {
+      // mane bumps + face
+      ctx.fillStyle = P.metalLo;
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; ctx.beginPath(); ctx.arc(px + Math.cos(a) * 15.5, py + Math.sin(a) * 15.5, 3.4, 0, TAU); ctx.fill(); }
+      ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(px, py, 8, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#3a2a00'; ctx.beginPath(); ctx.arc(px - 3, py - 1.4, 1.3, 0, TAU); ctx.arc(px + 3, py - 1.4, 1.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py + 2.4, 1.6, 0, Math.PI); ctx.stroke();
+    } else if (P.pauldron === 'skull') {
+      ctx.fillStyle = '#1c1c22';
+      for (const hsd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(px + hsd * 7, py - 10); ctx.lineTo(px + hsd * 11, py - 24); ctx.lineTo(px + hsd * 2.5, py - 13); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = '#ff3b1a'; ctx.shadowColor = '#ff2a00'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(px - 4.4, py - 1, 1.9, 0, TAU); ctx.arc(px + 4.4, py - 1, 1.9, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (P.pauldron === 'wing') {
+      ctx.fillStyle = P.metalHi;
+      for (const hsd of [-1, 1]) {
+        ctx.save(); ctx.translate(px, py); ctx.rotate(hsd * -0.5);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(hsd * 16, -19); ctx.lineTo(hsd * 20, -3); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // ---------- helmet ----------
+  const hy = -128;
+  const helm = grad(0, hy - 34, 0, hy + 8, P.helm);
+  ctx.fillStyle = helm;
+  ctx.beginPath();
+  ctx.moveTo(-30, hy + 6);
+  ctx.quadraticCurveTo(-33, hy - 28, 0, hy - 34);
+  ctx.quadraticCurveTo(33, hy - 28, 30, hy + 6);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2.6; ctx.stroke();
+  // visor slit
+  ctx.fillStyle = '#05070c';
+  rr(-19, hy - 10, 38, 7, 3.5); ctx.fill();
+  if (P.eyes) { // glowing eyes inside visor
+    ctx.fillStyle = P.eyes; ctx.shadowColor = P.eyes; ctx.shadowBlur = 9;
+    ctx.beginPath(); ctx.arc(-8.5, hy - 6.5, 1.8, 0, TAU); ctx.arc(8.5, hy - 6.5, 1.8, 0, TAU); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  // nasal bar
+  ctx.fillStyle = P.metalMid; ctx.fillRect(-2.4, hy - 6, 4.8, 12);
+
+  // plume / crest / halo
+  if (P.plume === 'goldcrest') {
+    ctx.fillStyle = grad(0, hy - 66, 0, hy - 30, [[0, '#fff3b0'], [0.5, '#ffd76a'], [1, '#c98a00']]);
+    ctx.beginPath(); ctx.moveTo(-7, hy - 30); ctx.quadraticCurveTo(0, hy - 68, 7, hy - 30); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.6; ctx.stroke();
+  } else if (P.plume === 'horns') {
+    ctx.fillStyle = grad(0, hy - 52, 0, hy - 28, [[0, '#2c2c34'], [1, '#0e0e14']]);
+    for (const hsd of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(hsd * 12, hy - 26); ctx.quadraticCurveTo(hsd * 15, hy - 46, hsd * 30, hy - 54); ctx.quadraticCurveTo(hsd * 22, hy - 32, hsd * 18, hy - 22); ctx.closePath(); ctx.fill();
+    }
+  } else if (P.plume === 'halo') {
+    ctx.strokeStyle = '#ffe98a'; ctx.shadowColor = '#ffdf5a'; ctx.shadowBlur = 18; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(0, hy - 46, 24, 7.5, 0, 0, TAU); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#8fd4ff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, hy - 32); ctx.quadraticCurveTo(9, hy - 58, 0, hy - 74); ctx.quadraticCurveTo(-9, hy - 58, 0, hy - 32); ctx.stroke(); ctx.lineCap = 'butt';
+  }
+
+  // ---------- sword (held angled up-right) ----------
+  ctx.save();
+  ctx.translate(46, -96);
+  ctx.rotate(-0.62);
+  ctx.strokeStyle = P.arm; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(21, -15); ctx.stroke(); ctx.lineCap = 'butt';
+  // grip + crossguard
+  ctx.strokeStyle = '#2c1e10'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(21, -15); ctx.lineTo(31, -23); ctx.stroke();
+  ctx.strokeStyle = P.metalHi; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(24, -9); ctx.lineTo(37, -28); ctx.stroke();
+  // blade
+  const bl = grad(31, -23, 78, -48, P.blade);
+  ctx.strokeStyle = bl; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(31, -23); ctx.lineTo(80, -52); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(34, -26); ctx.lineTo(76, -49); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.restore();
+
+  // ---------- shield (left side) ----------
+  ctx.save();
+  ctx.translate(-48, -88);
+  const SH = rgrad(0, -4, 4, 42, [[0, P.shieldMid], [1, P.shieldLo]]);
+  ctx.fillStyle = SH;
+  ctx.beginPath();
+  ctx.moveTo(0, -42); ctx.quadraticCurveTo(-31, -38, -33, -20); ctx.quadraticCurveTo(-33, 16, 0, 38); ctx.quadraticCurveTo(33, 16, 33, -20); ctx.quadraticCurveTo(31, -38, 0, -42);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = P.metalHi; ctx.lineWidth = 3.2; ctx.stroke();
+  ctx.fillStyle = P.metalHi; ctx.beginPath(); ctx.arc(0, -4, 9.5, 0, TAU); ctx.fill();
+  ctx.fillStyle = P.metalLo; ctx.beginPath(); ctx.arc(0, -4, 4.5, 0, TAU); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/* ================= scene ================= */
+// backdrop
+const bg = ctx.createRadialGradient(W / 2, H * 0.42, 120, W / 2, H * 0.42, W * 0.75);
+bg.addColorStop(0, '#1b2340'); bg.addColorStop(1, '#070a16');
+ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+// faint stars
+for (let i = 0; i < 130; i++) {
+  const x = (i * 733.7) % W, y = ((i * 389.3) % (H * 0.5));
+  ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.5 * ((i * 97) % 10) / 10) + ')';
+  ctx.fillRect(x, y, 2, 2);
+}
+// floor
+const fl = grad(0, H * 0.78, 0, H, [[0, '#141a2e'], [1, '#05070e']]);
+ctx.fillStyle = fl; ctx.fillRect(0, H * 0.78, W, H * 0.22 + 1);
+
+const panels = [
+  {
+    name: 'AURIC LION',
+    title: 'The Radiant Dawn',
+    desc: 'Ivory-gold plate · lion pauldrons · sun brand',
+    glow: 'rgba(255, 214, 106, 0.30)',
+    palette: ['#f6f0dd', '#ffd76a', '#c98a00'],
+    s: 1.16,
+    P: {
+      metalHi: '#fff8e0', metalMid: '#e8d284', metalLo: '#a8842a',
+      torso: [[0, '#fffdf0'], [0.35, '#f2e6b6'], [0.7, '#d4af37'], [1, '#7a5c00']],
+      helm: [[0, '#fffdf0'], [0.6, '#e8d284'], [1, '#8a6a14']],
+      limb: [[0, '#d4af37'], [1, '#6e5010']],
+      fauld: [[0, '#8a6a14'], [1, '#3f2e05']],
+      cape: [[0, '#fff8e0'], [0.4, '#f2e6b6'], [1, '#8a6a14']],
+      blade: [[0, '#fffbe0'], [0.5, '#ffe98a'], [1, '#c98a00']],
+      arm: '#e8d284',
+      shieldMid: '#f2e6b6', shieldLo: '#8a6a14',
+      emblem: 'sun', pauldron: 'lion', plume: 'goldcrest', eyes: '#ffe98a',
+    },
+  },
+  {
+    name: 'OBSIDIAN WYRM',
+    title: 'The Ember Tyrant',
+    desc: 'Magma-veined black plate · dragon skulls · magma sword',
+    glow: 'rgba(255, 90, 26, 0.30)',
+    palette: ['#1c1c22', '#ff8c1a', '#ff3b1a'],
+    s: 1.16,
+    P: {
+      metalHi: '#4a4a56', metalMid: '#23232c', metalLo: '#0c0c12',
+      torso: [[0, '#3a3a46'], [0.3, '#1c1c24'], [0.75, '#101016'], [1, '#050508']],
+      helm: [[0, '#2c2c36'], [0.55, '#16161e'], [1, '#050508']],
+      limb: [[0, '#23232c'], [1, '#08080d']],
+      fauld: [[0, '#16161e'], [1, '#050508']],
+      cape: [[0, '#4a1620'], [0.5, '#2c0a12'], [1, '#12040a']],
+      blade: [[0, '#ffd0a0'], [0.4, '#ff8c1a'], [1, '#a82400']],
+      arm: '#23232c',
+      shieldMid: '#23232c', shieldLo: '#08080d',
+      emblem: 'magma', pauldron: 'skull', plume: 'horns', eyes: '#ff3b1a',
+    },
+  },
+  {
+    name: 'CELESTIAL PALADIN',
+    title: 'The Azure Seraph',
+    desc: 'Pearl-and-sky plate · halo · winged crossguard · sapphire light',
+    glow: 'rgba(122, 212, 255, 0.32)',
+    palette: ['#ffffff', '#7cd4ff', '#2a6fd4'],
+    s: 1.16,
+    P: {
+      metalHi: '#ffffff', metalMid: '#bcd8ee', metalLo: '#5a84a8',
+      torso: [[0, '#ffffff'], [0.3, '#e2f0fa'], [0.65, '#9ec6e2'], [1, '#3d5a78']],
+      helm: [[0, '#ffffff'], [0.6, '#bcd8ee'], [1, '#46678a']],
+      limb: [[0, '#bcd8ee'], [1, '#33506e']],
+      fauld: [[0, '#46678a'], [1, '#1c2c40']],
+      cape: [[0, '#3a8fd4'], [0.5, '#1f5aa8'], [1, '#0c2c54']],
+      blade: [[0, '#ffffff'], [0.5, '#bcd8ee'], [1, '#5a84a8']],
+      arm: '#bcd8ee',
+      shieldMid: '#9ec6e2', shieldLo: '#33506e',
+      emblem: 'cross', pauldron: 'wing', plume: 'halo', eyes: '#8fe0ff',
+    },
+  },
+];
+
+const pw = W / 3;
+for (let i = 0; i < 3; i++) {
+  const p = panels[i];
+  const cx = pw * i + pw / 2;
+  // panel glow
+  const pg = ctx.createRadialGradient(cx, H * 0.42, 40, cx, H * 0.42, pw * 0.62);
+  pg.addColorStop(0, p.glow); pg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = pg; ctx.fillRect(pw * i, 0, pw, H);
+  // divider
+  if (i > 0) { ctx.strokeStyle = 'rgba(140,160,220,0.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pw * i, H * 0.1); ctx.lineTo(pw * i, H * 0.84); ctx.stroke(); }
+
+  drawKnight(cx, H * 0.70, p.s, p.P);
+
+  // name plate
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f4ead0';
+  ctx.font = 'bold 46px Georgia';
+  ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 6;
+  ctx.strokeText(p.name, cx, H * 0.865);
+  ctx.fillText(p.name, cx, H * 0.865);
+  ctx.fillStyle = '#9fc3e8';
+  ctx.font = 'italic 21px Georgia';
+  ctx.fillText(p.title, cx, H * 0.905);
+  ctx.fillStyle = 'rgba(244,234,208,0.72)';
+  ctx.font = '16px Georgia';
+  ctx.fillText(p.desc, cx, H * 0.94);
+  // palette dots
+  for (let d = 0; d < 3; d++) {
+    ctx.fillStyle = p.palette[d];
+    ctx.beginPath(); ctx.arc(cx + (d - 1) * 26, H * 0.985, 7, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+// header
+ctx.textAlign = 'center';
+ctx.fillStyle = '#ffe98a';
+ctx.font = 'bold 30px Georgia';
+ctx.globalAlpha = 0.95;
+ctx.fillText('D R A G O N K N I G H T   —   K N I G H T   M O D E L   P R E V I E W S', W / 2, 42);
+ctx.globalAlpha = 1;
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+.main-menu-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(90deg, rgba(7,6,11,.79), rgba(7,6,11,.38));
+  color: #f4ecdc;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.main-menu-root.hidden { display: none !important; }
+.menu-root-inner { width: 100%; max-width: 540px; }
+/* auto margins centre the card when it fits, scroll when it doesn't */
+.main-menu-root > .screen { width: 100%; max-width: 540px; margin: auto; }
+.screen { animation: menu-fade .22s ease-out; }
+.hidden { display: none !important; }
+@keyframes menu-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.menu-card, .settings-card, .game-card, .forge-card {
+  background: linear-gradient(180deg, rgba(42,34,54,.88), rgba(20,17,28,.9));
+  border: 1px solid #3b3448;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55), inset 0 1px rgba(255,255,255,.05);
+  padding: 34px 30px;
+  text-align: center;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+}
+.eyebrow { color: #e9bf6b; letter-spacing: .22em; text-transform: uppercase; font-size: 11px; margin: 0 0 12px; }
+.title { font-family: Georgia, serif; font-size: clamp(46px, 13vw, 72px); line-height: .92; margin: 0; letter-spacing: .06em; text-shadow: 0 4px 24px #000; }
+.title span { color: #b6433a; }
+.subtitle { color: #a79fae; font-size: 14px; margin: 14px 0 26px; }
+.menu-actions { display: flex; flex-direction: column; gap: 12px; }
+.btn {
+  font: inherit; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  border-radius: 11px; padding: 14px 18px; cursor: pointer; color: #f4ecdc;
+  border: 1px solid #3b3448; background: #262234; transition: transform .12s, filter .12s, border-color .12s;
+}
+.btn:hover { filter: brightness(1.14); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: linear-gradient(180deg, #c95545, #92332d); border-color: #e07a63; }
+.btn.ghost { background: transparent; }
+.btn.wide { width: 100%; }
+.btn.icon { padding: 8px 12px; font-size: 13px; background: transparent; }
+.hint { color: #7d7488; font-size: 12px; margin: 22px 0 0; min-height: 16px; }
+.hint.flash { color: #e9bf6b; }
+.screen-head { display: flex; align-items: center; gap: 10px; text-align: left; margin-bottom: 18px; }
+.screen-head h2 { font-family: Georgia, serif; margin: 0; font-size: 25px; }
+.screen-head .btn { margin-left: auto; }
+#settings-form { text-align: left; display: flex; flex-direction: column; gap: 18px; }
+.field { display: flex; flex-direction: column; gap: 7px; }
+.field > span, .choice-group legend { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: #e9bf6b; }
+input[type="text"] {
+  font: inherit; color: #f4ecdc; background: #100e18; border: 1px solid #3b3448;
+  border-radius: 9px; padding: 12px 14px; outline: none;
+}
+input[type="text"]:focus { border-color: #e9bf6b; }
+.choice-group { border: 0; padding: 0; margin: 0; }
+.choice-group legend { padding: 0 0 8px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice {
+  font: inherit; font-size: 13px; padding: 9px 14px; border-radius: 9px; cursor: pointer;
+  background: #211d2c; color: #f4ecdc; border: 1px solid #3b3448; transition: .12s;
+}
+.choice:hover { border-color: #8a7a9a; }
+.choice.active { background: #6b2b2a; border-color: #e9bf6b; color: #fff; }
+.toggles { display: flex; gap: 22px; flex-wrap: wrap; }
+.toggle { display: flex; align-items: center; gap: 9px; font-size: 13px; cursor: pointer; }
+.toggle input { position: absolute; opacity: 0; }
+.track { width: 40px; height: 22px; border-radius: 12px; background: #3a3446; position: relative; transition: .16s; }
+.track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #cfc6d6; transition: .16s; }
+.toggle input:checked + .track { background: #5fbf86; }
+.toggle input:checked + .track::after { left: 21px; background: #fff; }
+.summary { text-align: left; border: 1px solid #3b3448; border-radius: 12px; overflow: hidden; margin: 8px 0 24px; }
+.summary-row { display: flex; justify-content: space-between; padding: 11px 14px; font-size: 14px; background: #171421; }
+.summary-row:nth-child(odd) { background: #1e1a28; }
+.summary-row span { color: #a79fae; }
+.summary-row strong { color: #e9bf6b; }
+/* touch targets: never smaller than a thumb */
+.btn, .choice, .toggle { touch-action: manipulation; }
+.btn { min-height: 48px; }
+.choice { min-height: 42px; }
+
+@media (max-width: 420px) {
+  .main-menu-root { padding: 12px; }
+  .menu-card, .settings-card, .game-card, .forge-card { padding: 24px 20px; }
+}
+
+/* Character Forge — Forge Index: two sub-categories with detailed records.
+   The card caps to the phone viewport (same pattern as character-select);
+   the character list scrolls internally so detail, tabs and Back stay put. */
+.forge-card {
+  /* border-box + definite height: the card is a full-height sheet capped to
+     the phone viewport, so the panel gets a definite height and the detail's
+     percentage cap resolves. (max-height alone left the panel height
+     indefinite: the detail refused to shrink and painted over Back.) */
+  box-sizing: border-box;
+  display: flex; flex-direction: column;
+  height: calc(100vh - 40px); height: calc(100dvh - 40px);
+  overflow-y: auto;
+  text-align: left;
+}
+.forge-card > .eyebrow, .forge-card > .screen-head { flex: none; }
+.forge-card .subtitle { margin: 0 0 14px; flex: none; }
+.forge-tabs { display: flex; gap: 8px; flex: none; margin-bottom: 12px; }
+.forge-tab {
+  flex: 1; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; min-height: 44px; padding: 10px 8px; border-radius: 9px;
+  cursor: pointer; background: #211d2c; color: #f4ecdc; border: 1px solid #3b3448;
+  transition: .12s; touch-action: manipulation;
+}
+.forge-tab:hover { border-color: #8a7a9a; }
+.forge-tab[aria-selected="true"] { background: #6b2b2a; border-color: #e9bf6b; color: #fff; }
+.forge-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.forge-stage {
+  flex: 0 0 150px; min-height: 0; border: 1px solid #493b4b;
+  border-radius: 10px; margin-bottom: 8px;
+  background: radial-gradient(ellipse at 50% 80%, #483443 0%, #171723 75%);
+  overflow: hidden;
+}
+.forge-stage canvas { width: 100%; height: 100%; display: block; }
+.forge-detail { flex: 1 1 auto; min-height: 80px; overflow-y: auto; }
+.forge-detail-head { display: flex; align-items: center; gap: 10px; }
+.forge-detail-head h3 {
+  font-family: Georgia, serif; font-weight: 400; font-size: 24px;
+  letter-spacing: .03em; color: #e9bf6b; margin: 0;
+}
+.forge-badge {
+  font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: #0e0d14; background: #e9bf6b; border-radius: 20px; padding: 3px 9px;
+}
+.forge-blurb { color: #a79fae; font-size: 13px; line-height: 1.55; margin: 6px 0 0; }
+.forge-summary { margin: 10px 0 0; }
+.forge-summary .summary-row { padding: 8px 12px; font-size: 13px; }
+.forge-summary .summary-row strong { text-align: right; overflow-wrap: anywhere; }
+.forge-empty { color: #a79fae; font-size: 13px; margin: 0; }
+.forge-count {
+  flex: none; color: #7d7488; font-size: 11px; letter-spacing: .14em;
+  text-transform: uppercase; margin: 12px 2px 6px;
+}
+.forge-list {
+  display: flex; flex-direction: column; gap: 6px;
+  flex: 0 1 170px; min-height: 60px; overflow-y: auto; padding-right: 2px;
+}
+.forge-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px;
+  padding: 7px 12px; text-align: left; border-radius: 9px; cursor: pointer;
+  background: #211d2c; color: #f4ecdc; border: 1px solid #3b3448; transition: .12s;
+  touch-action: manipulation; flex: none;
+}
+.forge-item:hover { border-color: #8a7a9a; }
+.forge-item.active { background: #6b2b2a; border-color: #e9bf6b; }
+.forge-swatch {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35);
+}
+.forge-item-copy { display: flex; flex-direction: column; min-width: 0; }
+.forge-item-name { font-family: Georgia, serif; font-weight: 700; font-size: 15px; line-height: 1.25; }
+.forge-item-meta { font-size: 12px; color: #cfc6d6; }
+.forge-card .btn.wide { flex: none; margin-top: 12px; }
+@media (max-height: 700px) {
+  .forge-card .eyebrow { display: none; }
+  .forge-detail-head h3 { font-size: 20px; }
+  .forge-stage { flex-basis: 110px; }
+}
+/* Phones: the tabs say enough — reclaim the eyebrow/subtitle space for the
+   character records instead. */
+@media (max-width: 420px) {
+  .forge-card .eyebrow, .forge-card .subtitle { display: none; }
+  .forge-card .screen-head { margin-bottom: 8px; }
+}
+
+/* Portrait only — landscape is blocked by the rotate gate in mobile.html. */

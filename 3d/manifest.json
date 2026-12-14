@@ -1,0 +1,12 @@
+{
+  "name": "Dragonknight 3D",
+  "short_name": "Dragonknight",
+  "description": "A knight slays armies and dragons. Mobile 3D action game.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1424",
+  "theme_color": "#0c1424",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

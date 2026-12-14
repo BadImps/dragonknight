@@ -1,0 +1,13 @@
+# Gradle / Android build output
+android/build/
+android/.gradle/
+.gradle/
+*.apk
+*.aab
+
+# Local Android SDK configuration
+android/local.properties
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e0d14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Dragonknight — Mobile</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #07060b; }
+    #phone { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    /* On desktop, show a phone-sized frame so you can test the mobile UI. */
+    @media (min-width: 700px) and (pointer: fine) {
+      #phone {
+        inset: auto; top: 50%; left: 50%;
+        width: 390px; height: min(844px, 94vh);
+        transform: translate(-50%, -50%);
+        border-radius: 26px;
+        box-shadow: 0 0 0 8px #16121f, 0 30px 90px rgba(0,0,0,.8);
+      }
+      #fs {
+        position: fixed; right: 18px; bottom: 18px; z-index: 5;
+        font: 700 12px/1 system-ui, sans-serif; letter-spacing: .1em;
+        text-transform: uppercase; color: #f4ecdc;
+        background: #2a2336; border: 1px solid #4a4058; border-radius: 9px;
+        padding: 11px 14px; cursor: pointer;
+      }
+      #fs:active { transform: scale(.97); }
+    }
+    @media (max-width: 699px) { #fs { display: none; } }
+
+    @media (min-width: 700px) and (pointer: fine) and (max-height: 650px) {
+      #phone { width: min(900px, 94vw); height: min(490px, 94vh); }
+    }
+  </style>
+</head>
+<body>
+  <iframe id="phone" src="about:blank" title="Dragonknight mobile game" allowfullscreen></iframe>
+  <button id="fs" type="button">Fullscreen</button>
+  <script>
+    if (window.DragonknightNative) {
+      let orientation = 'portrait';
+      try { if (localStorage.getItem('dk3_orientation') === 'Landscape') orientation = 'landscape'; } catch (e) {}
+      window.DragonknightNative.setOrientation(orientation);
+    }
+    // Forward only the character selector's launch contract into the game.
+    const gameUrl = new URL('3d/', location.href);
+    const launchParams = new URLSearchParams(location.search);
+    let validLaunch = launchParams.get('launch') === '1';
+    const ticket = launchParams.get('ticket');
+    if (ticket) {
+      try {
+        validLaunch = validLaunch && sessionStorage.getItem('dk3_launch_ticket') === ticket;
+        if (validLaunch) sessionStorage.removeItem('dk3_launch_ticket');
+      } catch (e) { validLaunch = false; }
+    }
+    if (validLaunch) {
+      for (const key of ['launch', 'loadout', 'map']) {
+        if (launchParams.has(key)) gameUrl.searchParams.set(key, launchParams.get(key));
+      }
+    }
+    document.getElementById('phone').src = gameUrl.href;
+    // Selector launches are single-use; reload/back should not restart play.
+    if (launchParams.get('launch') === '1') {
+      const clean = new URL(location.href);
+      for (const key of ['launch', 'loadout', 'map', 'ticket']) clean.searchParams.delete(key);
+      history.replaceState(history.state, '', clean.href);
+    }
+
+    document.getElementById('fs').addEventListener('click', () => {
+      const el = document.documentElement;
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    });
+  </script>
+</body>
+</html>

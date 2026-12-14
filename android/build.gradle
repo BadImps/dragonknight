@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+def gameDirectory = rootProject.projectDir.parentFile
+def gameAssets = layout.buildDirectory.dir('generated/dragonknight/assets')
+def launcherResources = layout.buildDirectory.dir('generated/dragonknight/res')
+
+tasks.register('bundleGame', Sync) {
+    from(gameDirectory) {
+        include 'mobile.html', 'character-select.html', '3d/**'
+    }
+    into(gameAssets)
+}
+
+tasks.register('bundleLauncherIcon', Sync) {
+    from(new File(gameDirectory, '3d/icon.png')) {
+        into 'drawable-nodpi'
+        rename { 'dragonknight_icon.png' }
+    }
+    into(launcherResources)
+}
+
+android {
+    namespace 'com.dragonknight.offline'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.dragonknight.offline'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    sourceSets {
+        main {
+            assets.srcDir gameAssets
+            res.srcDir launcherResources
+        }
+    }
+
+    buildTypes {
+        release {
+            // This APK is for direct installation, not Play Store publication.
+            signingConfig signingConfigs.debug
+        }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'bundleGame', 'bundleLauncherIcon'
+}

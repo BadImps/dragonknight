@@ -1,0 +1,172 @@
+package com.dragonknight.offline;
+
+import android.app.Activity;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ActivityInfo;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Collections;
+import java.util.Locale;
+
+public final class MainActivity extends Activity {
+    private static final String ASSET_HOST = "appassets.androidplatform.net";
+    private static final String GAME_PREFIX = "/game/";
+    private static final String START_URL = "https://" + ASSET_HOST + GAME_PREFIX + "mobile.html";
+    private WebView game;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::goBack);
+        }
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
+        game = new WebView(this);
+        game.setBackgroundColor(Color.rgb(14, 13, 20));
+        WebSettings settings = game.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        game.addJavascriptInterface(new GameControls(), "DragonknightNative");
+        game.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !isGameUrl(request.getUrl());
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!isGameUrl(uri) || !"GET".equals(request.getMethod())) return notFound();
+                String asset = uri.getPath().substring(GAME_PREFIX.length());
+                if (asset.isEmpty() || asset.endsWith("/")) asset += "index.html";
+                try {
+                    String type = mimeType(asset);
+                    String encoding = type.startsWith("text/") || "application/json".equals(type)
+                        ? "UTF-8" : null;
+                    return new WebResourceResponse(type, encoding, getAssets().open(asset));
+                } catch (IOException e) {
+                    return notFound();
+                }
+            }
+        });
+
+        setContentView(game);
+        if (savedInstanceState == null || game.restoreState(savedInstanceState) == null) {
+            game.loadUrl(START_URL);
+        }
+    }
+
+    private final class GameControls {
+        @JavascriptInterface
+        public void quit() {
+            runOnUiThread(() -> finishAndRemoveTask());
+        }
+
+        @JavascriptInterface
+        public void setOrientation(String orientation) {
+            if (!"portrait".equals(orientation) && !"landscape".equals(orientation)) return;
+            runOnUiThread(() -> setRequestedOrientation("landscape".equals(orientation)
+                ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        }
+    }
+
+    private static boolean isGameUrl(Uri uri) {
+        String path = uri.getPath();
+        return "https".equals(uri.getScheme()) && ASSET_HOST.equals(uri.getHost())
+            && uri.getPort() == -1 && path != null && path.startsWith(GAME_PREFIX)
+            && !path.contains("..") && !path.contains("\\");
+    }
+
+    private static WebResourceResponse notFound() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String mimeType(String path) {
+        String extension = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        switch (extension) {
+            case "html": return "text/html";
+            case "css": return "text/css";
+            case "js": return "text/javascript";
+            case "json": return "application/json";
+            case "png": return "image/png";
+            case "svg": return "image/svg+xml";
+            case "jpg": case "jpeg": return "image/jpeg";
+            case "glb": return "model/gltf-binary";
+            default: return "application/octet-stream";
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) return;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars != null) {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        game.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        game.onResume();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        game.saveState(state);
+    }
+
+    @Override
+    public void onBackPressed() {
+        goBack();
+    }
+
+    private void goBack() {
+        if (game.canGoBack()) game.goBack();
+        else finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        setContentView(new View(this));
+        game.destroy();
+        super.onDestroy();
+    }
+}

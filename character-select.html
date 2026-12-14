@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0d14">
+<title>Dragonknight — Character Selection</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0e0d14;--bg-glow:#241b2c;--panel-a:rgba(42,34,54,.95);--panel-b:rgba(20,17,28,.97);
+  --border:#3b3448;--text:#f4ecdc;--muted:#a79fae;--gold:#e9bf6b;
+  --red:#b6433a;--red-hi:#c95545;--red-lo:#92332d;--ink:#100e18;--class:#e9bf6b;
+  --display:Georgia,'Times New Roman',serif;
+  --ui:"Trebuchet MS",'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--ui);overflow:hidden}
+button,input,select{font:inherit}
+button{color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button,a,input,select{outline-offset:4px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+h1,h2,h3,p{margin:0}
+svg{display:block}
+::selection{background:#6b2b2a;color:#fff}
+*{scrollbar-width:thin;scrollbar-color:#5a4d68 #14111c}
+[hidden]{display:none!important}
+
+/* Same stage and card dimensions as the game menu (3d/ui/menu.css):
+   20px root padding, 540px card max-width, 34px 30px card padding. The card
+   additionally caps its height to the viewport so the longer roster never
+   pushes the page off-screen. */
+.main-menu-root{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:radial-gradient(circle at 50% 0%, #241b2c 0%, #0e0d14 62%)}
+.menu-root-inner{position:relative;z-index:1;width:100%;max-width:540px;margin:auto;min-height:0;display:flex;flex-direction:column}
+.menu-card{position:relative;width:100%;display:flex;flex-direction:column;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;background:linear-gradient(180deg,var(--panel-a),var(--panel-b));border:1px solid var(--border);border-radius:18px;box-shadow:0 24px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.05);padding:34px 30px;text-align:center;font-family:var(--ui);animation:menu-fade .22s ease-out}
+@keyframes menu-fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.eyebrow{color:var(--gold);letter-spacing:.22em;text-transform:uppercase;font-size:clamp(9px,1.4vh,11px);margin:0 0 clamp(3px,.8vh,10px)}
+.title{font-family:var(--display);font-size:clamp(28px,6.6vh,58px);line-height:.92;margin:0;letter-spacing:.06em;text-shadow:0 4px 24px #000}
+.title span{color:var(--red)}
+.subtitle{color:var(--muted);font-size:clamp(10px,1.7vh,14px);margin:clamp(4px,1vh,10px) 0 clamp(6px,1.4vh,14px)}
+
+.hero-identity{margin:0 0 clamp(3px,.8vh,8px);min-height:0}
+.hero-title{display:block;color:var(--gold);font-size:clamp(8px,1.3vh,11px);letter-spacing:.14em;text-transform:uppercase}
+.hero-identity h2{font-family:var(--display);font-weight:400;font-size:clamp(16px,2.8vh,24px);letter-spacing:.04em;margin:2px 0 1px;color:var(--class)}
+.hero-identity p{font-size:clamp(9px,1.5vh,12px);color:var(--muted)}
+
+.character-stage{position:relative;flex:1 1 auto;min-height:clamp(100px,20vh,190px);height:auto;margin:0 0 clamp(4px,1vh,10px);border:1px solid var(--border);border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 82%,#2d2539,#131019 72%)}
+.character-stage:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 78%,color-mix(in srgb,var(--class) 16%,transparent),transparent 64%);pointer-events:none}
+.character-stage:after{content:"";position:absolute;left:50%;bottom:9%;width:62%;height:13%;transform:translateX(-50%);border:1px solid #e9bf6b33;border-radius:50%;box-shadow:inset 0 0 24px #e9bf6b14,0 8px 20px #0008;pointer-events:none}
+#heroCanvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity .3s;z-index:1;pointer-events:none}
+.model-message{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;color:var(--muted);font-size:clamp(10px,1.6vh,13px);text-align:center;background:#0e0d1466}
+.model-message .btn{width:auto;min-height:36px;padding:6px 14px}
+
+.roster-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 2px;font-size:clamp(8px,1.3vh,11px);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.roster-label span:last-child{letter-spacing:0;text-transform:none;color:var(--muted);font-size:clamp(9px,1.4vh,12px)}
+.roster{display:flex;flex-direction:column;flex:0 1 auto;min-height:64px;gap:clamp(3px,.5vh,7px);margin-bottom:clamp(4px,1vh,12px);overflow-y:auto;padding-right:2px;scroll-padding:4px}
+.character{display:flex;align-items:center;gap:clamp(6px,1.5vw,12px);width:100%;min-height:clamp(38px,5.2vh,46px);padding:clamp(3px,.8vh,9px) 10px;text-align:left;border:1px solid var(--border);border-radius:9px;background:#211d2c;transition:border-color .12s,background .12s,transform .12s}
+.character:hover{border-color:#8a7a9a}
+.character:active{transform:scale(.99)}
+.character[aria-pressed=true]{background:#6b2b2a;border-color:var(--gold)}
+.portrait{flex:none;display:grid;place-items:center;width:clamp(24px,4vh,34px);height:clamp(26px,4.4vh,36px);border:1px solid var(--border);border-radius:7px;background:var(--ink);color:var(--portrait-color)}
+.portrait svg{width:62%;height:62%}
+.character-copy{min-width:0;flex:1}
+.character-name{display:block;font-family:var(--display);font-weight:700;font-size:clamp(11px,1.8vh,15px);line-height:1.2;color:var(--portrait-color);overflow-wrap:anywhere}
+.character-meta{display:block;margin-top:2px;font-size:clamp(9px,1.4vh,12px);color:#cfc6d6}
+.character-zone{display:block;margin-top:1px;font-size:clamp(9px,1.4vh,12px);color:var(--muted)}
+
+.menu-actions{display:flex;flex-direction:column;gap:clamp(4px,.9vh,10px);flex:none}
+.btn{font-family:var(--ui);font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:11px;padding:clamp(5px,1.3vh,14px) 14px;min-height:clamp(32px,5vh,48px);font-size:clamp(10px,1.6vh,13px);border:1px solid var(--border);background:#262234;color:var(--text);transition:transform .12s,filter .12s,border-color .12s}
+.btn:hover:not(:disabled){filter:brightness(1.14)}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.primary{background:linear-gradient(180deg,var(--red-hi),var(--red-lo));border-color:#e07a63}
+.btn.ghost{background:transparent}
+.btn.wide{width:100%}
+.btn.small{min-height:40px;padding:8px 14px;font-size:12px}
+.hint{color:#7d7488;font-size:clamp(8px,1.3vh,12px);margin:clamp(2px,.8vh,12px) 0 0;min-height:0}
+.hint.flash{color:var(--gold)}
+.utility-row{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 12px;margin-top:clamp(2px,.8vh,12px);padding-top:clamp(2px,.8vh,10px);border-top:1px solid var(--border);flex:none}
+.link{border:0;background:none;padding:2px;color:var(--muted);font-size:clamp(8px,1.3vh,11px);letter-spacing:.1em;text-transform:uppercase}
+.link:hover{color:var(--gold)}
+
+.mist{position:fixed;left:-20%;top:30%;width:120%;height:45%;pointer-events:none;z-index:0;background:radial-gradient(ellipse,#6d5a8a22,transparent 66%);filter:blur(28px);animation:mist 24s ease-in-out infinite alternate}
+.mist.second{top:60%;left:5%;opacity:.7;animation-delay:-12s;animation-duration:32s}
+.motes{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.mote{position:absolute;width:2px;height:2px;border-radius:50%;background:var(--gold);opacity:0;animation:float 12s ease-in-out infinite}
+@keyframes mist{to{transform:translate(16%,-10%) scale(1.18)}}
+@keyframes float{15%,70%{opacity:.4}to{transform:translate(20px,-160px);opacity:0}}
+
+dialog{width:min(92vw,460px);max-height:90dvh;overflow:auto;padding:0;border:1px solid var(--border);border-radius:16px;background:linear-gradient(180deg,#2a2236,#14111c);color:var(--text);font-family:var(--ui);box-shadow:0 24px 80px #000a}
+dialog::backdrop{background:#0b0a10d9;backdrop-filter:blur(4px)}
+dialog[open]{animation:menu-fade .2s ease-out}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 24px 12px;text-align:left}
+.modal-head h2{font-family:var(--display);font-weight:400;font-size:23px;color:var(--gold)}
+.modal-body{padding:6px 24px 24px;text-align:left}
+.modal-body p{color:var(--muted);font-size:14px;line-height:1.7}
+.modal-body p+p{margin-top:10px}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px;flex-wrap:wrap}
+.modal-actions .btn{min-width:110px}
+.close{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--muted)}
+.close:hover{color:var(--gold);background:#ffffff0d}
+.close svg{width:18px;height:18px}
+.menu-options{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.addon{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);font-size:14px}
+.addon:last-child{border-bottom:0}
+.addon input{accent-color:#5fbf86;width:17px;height:17px}
+.addon small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+
+.toast{position:fixed;left:50%;bottom:22px;z-index:80;transform:translate(-50%,8px);width:max-content;max-width:min(90vw,420px);padding:11px 18px;border:1px solid var(--border);border-radius:10px;background:#1a1624;color:var(--gold);font-size:13px;text-align:center;box-shadow:0 12px 40px #0008;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.world-overlay{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;background:#0b0a10e6;backdrop-filter:blur(5px)}
+.world-content{width:100%;max-width:420px;text-align:center;padding:30px 26px;border:1px solid var(--border);border-radius:18px;background:linear-gradient(180deg,var(--panel-a),var(--panel-b));box-shadow:0 24px 80px #000a}
+.preview-badge{display:inline-block;margin-bottom:16px;padding:5px 12px;border:1px solid var(--border);border-radius:20px;color:var(--gold);font-size:11px;letter-spacing:.14em}
+.world-content h2{font-family:var(--display);font-weight:400;font-size:clamp(26px,6vw,40px);color:var(--gold);line-height:1.15}
+.world-content p{margin:14px 0 22px;color:var(--muted);font-size:14px;line-height:1.8}
+.world-content .btn{width:100%}
+
+@media(max-width:420px){
+  .main-menu-root{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .menu-card{padding:24px 20px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+}
+/* Short phones: drop non-essential chrome so the 3D stage keeps its space. */
+@media(max-height:700px){
+  .eyebrow,.hero-title,.hint{display:none}
+  .title{font-size:clamp(24px,5.5vh,40px)}
+  .subtitle{margin-block:4px 6px}
+}
+/* Desktop: use the same 390x844 phone frame as mobile.html's welcome page, so
+   the two screens have identical width and scale when opened side by side. */
+@media(min-width:700px) and (pointer:fine){
+  html,body{background:#07060b}
+  .main-menu-root{
+    inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:390px;height:min(844px,94vh);padding:12px;overflow:hidden;
+    border-radius:26px;box-shadow:0 0 0 8px #16121f,0 30px 90px rgba(0,0,0,.8);
+  }
+  .menu-card{padding:24px 20px;max-height:calc(min(844px,94vh) - 24px)}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="mist" aria-hidden="true"></div><div class="mist second" aria-hidden="true"></div><div class="motes" id="motes" aria-hidden="true"></div>
+<div class="main-menu-root" id="app">
+  <div class="menu-root-inner">
+    <section class="menu-card" id="selectionPanel" aria-label="Character selection">
+      <p class="eyebrow">A dragon sits on every throne</p>
+      <h1 class="title">DRAGON<br><span>KNIGHT</span></h1>
+      <p class="subtitle">Choose your champion. Enter the world.</p>
+
+      <div class="hero-identity">
+        <h2 id="heroName">Aeloria</h2>
+        <span class="hero-title" id="heroTitle">Wielder of the Light</span>
+        <p><span id="heroMeta">Level 80 Knight</span><span aria-hidden="true"> · </span><span id="heroZone">Highland Q</span></p>
+      </div>
+
+      <div class="character-stage" id="modelStage" aria-busy="true">
+        <canvas id="heroCanvas" role="img" aria-label="Animated cel-shaded character"></canvas>
+        <div class="model-message" id="modelMessage" role="status">
+          <span id="modelStatus">Loading character…</span>
+          <button id="previewRetry" class="btn ghost small" hidden>Retry preview</button>
+        </div>
+      </div>
+
+      <div class="roster-label"><span>Your Warband</span><span id="rosterCount">5 characters</span></div>
+      <div class="roster" id="rosterList" role="group" aria-label="Select a character"></div>
+
+      <label class="field" style="display:block;text-align:left;margin:12px 0;color:#e9bf6b">
+        Battlefield
+        <select id="battlefield" style="display:block;width:100%;min-height:44px;margin-top:5px;background:#171421;color:#f4ecdc;font:inherit"></select>
+      </label>
+      <p id="campaignStatus" role="status" style="color:#e9bf6b;font-size:13px"></p>
+      <div class="menu-actions">
+        <button class="btn primary wide" id="enterWorld">Enter World</button>
+        <button class="btn ghost wide" id="back">‹ Back</button>
+      </div>
+      <p class="hint" id="hint">Touch or tap to begin</p>
+
+      <div class="utility-row">
+        <button class="link" id="shop">Shop</button>
+        <button class="link" id="addons">AddOns</button>
+        <button class="link" id="menu">Menu</button>
+        <button class="link" id="quit">Quit</button>
+      </div>
+    </section>
+  </div>
+  <section id="worldOverlay" class="world-overlay" aria-labelledby="worldTitle" hidden>
+    <div class="world-content">
+      <span class="preview-badge" id="worldBadge">SESSION ENDED</span>
+      <h2 id="worldTitle">Until we meet again</h2>
+      <p id="worldDescription"></p>
+      <button class="btn ghost" id="returnWorld">Return to Warband</button>
+    </div>
+  </section>
+</div>
+<dialog id="confirmDialog" aria-labelledby="confirmHeading">
+  <div class="modal-head"><h2 id="confirmHeading">Leave the warband?</h2><button class="close" data-close aria-label="Close confirmation"></button></div>
+  <div class="modal-body"><p id="confirmCopy"></p><div class="modal-actions"><button class="btn ghost" data-close autofocus>Cancel</button><button class="btn primary" id="confirmAction">End session</button></div></div>
+</dialog>
+<dialog id="infoDialog" aria-labelledby="infoHeading">
+  <div class="modal-head"><h2 id="infoHeading">Warband</h2><button class="close" data-close aria-label="Close panel"></button></div><div class="modal-body" id="infoBody"></div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="3d/lib/three.min.js"></script>
+<script src="3d/lib/GLTFLoader.js"></script>
+<script src="3d/lib/SkeletonUtils.js"></script>
+<script src="3d/toon.js?v=3"></script>
+<script src="3d/character-preview.js?v=5"></script>
+<script src="3d/progression.js?v=1"></script>
+<script>
+'use strict';
+/* DOMAIN START */
+const CLASS_INFO = {
+  Knight: { color:'#f4a9c8', title:'Wielder of the Light', icon:'sun' },
+  Reaver: { color:'#e0b27a', title:'Master of the Greataxe', icon:'swords' },
+  Rogue: { color:'#ffb06e', title:'Keeper of the Shadows', icon:'leaf' },
+  Archer: { color:'#7cd8f0', title:'The Unseen Arrow', icon:'bow' },
+  Mage: { color:'#8fd8c6', title:'Keeper of the Arcane', icon:'spark' }
+};
+const SAMPLE_HEROES = [
+  { id:'aeloria', name:'Aeloria', className:'Knight', level:80, zone:'Highland Q', model:'Knight.glb', weapon:'sword', loadout:'classic', map:'highland' },
+  { id:'tharok', name:'Tharok', className:'Reaver', level:80, zone:'Forged', model:'Barbarian.glb', weapon:'greataxe', loadout:'auric', map:'forge' },
+  { id:'sylvara', name:'Sylvara', className:'Rogue', level:74, zone:'Desert Lands', model:'Rogue_Hooded.glb', weapon:'dual-knives', tint:'#17171c', loadout:'auricf', map:'desert' },
+  { id:'vexmourn', name:'Vexmourn', className:'Archer', level:60, zone:'WinterFell', model:'Rogue.glb', weapon:'crossbow', loadout:'scout', map:'winterfell' },
+  { id:'zephyrax', name:'Zephyrax', className:'Mage', level:80, zone:'Castleville', model:'Mage.glb', weapon:'staff', loadout:'sentinel', map:'castleville' }
+];
+/* DOMAIN END */
+const $ = id => document.getElementById(id);
+const PATHS = {
+  shield:'M12 3 4 6v7c0 5 8 9 8 9s8-4 8-9V6Z M12 7v10M8 11h8',
+  sun:'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+  swords:'m4 3 8 8-3 3-7-9Zm16 0-8 8 3 3 7-9ZM4 17l3 3m-2-1 12-12M17 17l3 3m-1-1L7 7',
+  leaf:'M20 3C5 2 1 11 7 17c7 7 15-2 13-14ZM5 21l11-13M10 16v-5m0 4h5',
+  bow:'M7 3c8 4 8 14 0 18M7 3l2 3M7 21l2-3M9 12h11m-3-3 3 3-3 3',
+  spark:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM20 2v4m-2-2h4',
+  close:'m6 6 12 12M18 6 6 18'
+};
+function icon(name) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+PATHS[name]+'"/></svg>'; }
+document.querySelectorAll('.close').forEach(el => el.innerHTML=icon('close'));
+
+const STORAGE='warbound-model-selection-v2';
+const heroes=SAMPLE_HEROES;
+let selectedId=heroes[0].id;
+let settings={mist:true,particles:true}, toastTimer, confirmCallback;
+try {
+  const saved=JSON.parse(localStorage.getItem(STORAGE));
+  if(saved) {
+    selectedId=heroes.some(h=>h.id===saved.selectedId)?saved.selectedId:heroes[0].id;
+    if(saved.settings)settings={mist:saved.settings.mist!==false,particles:saved.settings.particles!==false};
+  }
+} catch { /* Private/file browsing can deny storage; the UI still works. */ }
+function save() {
+  try { localStorage.setItem(STORAGE,JSON.stringify({selectedId,settings})); }
+  catch { notify('Changes are saved for this session only; browser storage is unavailable.'); }
+}
+function notify(message) { clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500); }
+function currentHero() { return heroes.find(h=>h.id===selectedId); }
+function applySettings() { document.querySelectorAll('.mist').forEach(el=>el.hidden=!settings.mist);$('motes').hidden=!settings.particles; }
+for(let i=0;i<24;i++){const mote=document.createElement('i');mote.className='mote';mote.style.cssText='left:'+((i*37)%100)+'%;top:'+(40+(i*13)%60)+'%;animation-delay:-'+(i*.77)+'s;animation-duration:'+(10+i%9)+'s';$('motes').append(mote);}
+
+function render() {
+  const hero=currentHero();
+  const progress=GameProgress.read(), battlefield=$('battlefield');
+  const previous=battlefield.value;
+  battlefield.replaceChildren();
+  for (const stage of GameProgress.STAGES) {
+    const option=document.createElement('option');
+    option.value=stage.id;
+    option.disabled=!GameProgress.isUnlocked(progress,stage.id);
+    option.textContent=stage.name+(option.disabled?' — clear previous stage, '+stage.coins+' coins':'');
+    battlefield.append(option);
+  }
+  battlefield.value=GameProgress.isUnlocked(progress,previous)?previous:
+    GameProgress.isUnlocked(progress,hero.map)?hero.map:'highland';
+  $('campaignStatus').textContent='Banked coins: '+progress.coins+' · Clear all 10 waves to unlock the next stage.';
+  $('rosterList').replaceChildren();
+  $('rosterCount').textContent=heroes.length+' characters';
+  for(const h of heroes){
+    const c=CLASS_INFO[h.className],card=document.createElement('button');
+    card.type='button';card.className='character';card.style.setProperty('--portrait-color',c.color);
+    card.setAttribute('aria-pressed',String(h.id===selectedId));
+    card.setAttribute('aria-label',h.name+', level '+h.level+' '+h.className+', '+h.zone);
+    const portrait=document.createElement('span');portrait.className='portrait';portrait.innerHTML=icon(c.icon);
+    const copy=document.createElement('span');copy.className='character-copy';
+    for(const [className,text] of [['character-name',h.name],['character-meta','Level '+h.level+' '+h.className],['character-zone',h.zone]]){
+      const span=document.createElement('span');span.className=className;span.textContent=text;copy.append(span);
+    }
+    card.append(portrait,copy);card.onclick=()=>selectHero(h.id);$('rosterList').append(card);
+  }
+  $('enterWorld').disabled=!hero;
+  $('app').style.setProperty('--class',CLASS_INFO[hero.className].color);
+  $('heroName').textContent=hero.name;
+  $('heroTitle').textContent=CLASS_INFO[hero.className].title;
+  $('heroMeta').textContent='Level '+hero.level+' '+hero.className;
+  $('heroZone').textContent=hero.zone;
+  $('heroCanvas').setAttribute('aria-label',hero.name+', animated cel-shaded '+hero.className);
+  if(window.CharacterPreview) window.CharacterPreview.select(hero);
+  else { $('modelStatus').textContent='The 3D preview could not start. Serve the project over HTTP and reload.'; }
+}
+function selectHero(id) {
+  if(!heroes.some(h=>h.id===id)||selectedId===id)return;
+  selectedId=id;const scroll=$('rosterList').scrollTop;
+  $('battlefield').value=GameProgress.isUnlocked(GameProgress.read(),currentHero().map)?currentHero().map:'highland';
+  render();$('rosterList').scrollTop=scroll;
+  $('rosterList').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});save();
+}
+function showInfo(title,build) {
+  $('infoHeading').textContent=title;$('infoBody').replaceChildren();build($('infoBody'));$('infoDialog').showModal();
+}
+function paragraph(parent,text) { const p=document.createElement('p');p.textContent=text;parent.append(p);return p; }
+function metalButton(parent,text,callback) { const b=document.createElement('button');b.className='btn ghost';b.textContent=text;b.onclick=callback;parent.append(b);return b; }
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(dialog=>{
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}});
+  dialog.addEventListener('close',()=>{if(dialog.id==='confirmDialog')confirmCallback=null;});
+});
+function askConfirmation(title,copy,label,callback) {
+  $('confirmHeading').textContent=title;$('confirmCopy').textContent=copy;$('confirmAction').textContent=label;confirmCallback=callback;$('confirmDialog').showModal();
+}
+$('confirmAction').onclick=()=>{const action=confirmCallback;$('confirmDialog').close();if(action)action();};
+$('shop').onclick=()=>showInfo('The Trading Post',body=>{
+  paragraph(body,'A place for future mounts, armour and companions.');
+  paragraph(body,'This showcase has no live shop, purchases or payment connection. Select any of the five available characters from the roster.');
+});
+$('addons').onclick=()=>showInfo('Display AddOns',body=>{
+  paragraph(body,'Local presentation settings. Changes are saved on this browser when storage is available.');
+  for(const [key,label,description] of [['mist','Atmospheric mist','Soft drifting fog behind the menu.'],['particles','Floating embers','Subtle gold motes in the background.']]){
+    const row=document.createElement('label');row.className='addon';const input=document.createElement('input');input.type='checkbox';input.checked=settings[key];input.onchange=()=>{settings[key]=input.checked;applySettings();save();};
+    const text=document.createElement('span');text.textContent=label;const small=document.createElement('small');small.textContent=description;text.append(small);row.append(input,text);body.append(row);
+  }
+});
+$('menu').onclick=()=>showInfo('Warband Menu',body=>{
+  paragraph(body,'Character selection with the same animated, cel-shaded KayKit models used in Dragonknight. Your selection and display preferences stay in this browser.');
+  const options=document.createElement('div');options.className='menu-options';body.append(options);
+  metalButton(options,'Return to character selection',()=>$('infoDialog').close());
+  metalButton(options,'Reset selection',()=>{$('infoDialog').close();selectedId=heroes[0].id;render();save();});
+});
+/* The selector is opened from the game menu (New Game → Select A Character)
+   with a full page navigation, so the previous history entry is that menu.
+   Fall back to the mobile entry when there is no such entry (for example when
+   this page is opened directly in a fresh tab). */
+$('back').onclick=()=>{
+  window.CharacterPreview?.setPaused(true);
+  try {
+    if(window.top===window && history.length>1){history.back();return;}
+  } catch(e) { /* History can be hidden in sandboxed frames. */ }
+  const home=new URL('mobile.html',location.href);
+  try {
+    if(window.top!==window){window.top.location.assign(home.href);return;}
+  } catch(e) { /* Cross-origin parent: stay in this frame. */ }
+  location.assign(home.href);
+};
+function showWorld() {
+  $('worldBadge').textContent='SESSION ENDED';
+  $('worldTitle').textContent='Until we meet again';
+  $('worldDescription').textContent='Your selection has been saved when browser storage is available. You can safely close this tab, or return to character selection.';
+  $('worldOverlay').hidden=false;
+  window.CharacterPreview?.setPaused(true);
+  document.querySelector('.menu-root-inner').inert=true;
+  $('returnWorld').focus();
+}
+function closeWorld() {
+  $('worldOverlay').hidden=true;
+  document.querySelector('.menu-root-inner').inert=false;
+  $('enterWorld').focus();
+  window.CharacterPreview?.setPaused(false);
+}
+$('enterWorld').onclick=()=>{
+  const hero=currentHero();
+  save();
+  window.CharacterPreview?.setPaused(true);
+  const launchUrl=new URL('mobile.html',location.href);
+  const map=$('battlefield').value;
+  if (!GameProgress.isUnlocked(GameProgress.read(),map)) { notify('This battlefield is locked.'); return; }
+  const params=new URLSearchParams({launch:'1',loadout:hero.loadout,map});
+  try {
+    const ticket=crypto.randomUUID();
+    sessionStorage.setItem('dk3_launch_ticket',ticket);
+    params.set('ticket',ticket);
+  } catch(e) { /* Storage denied: retain the normal direct-launch fallback. */ }
+  launchUrl.search=params.toString();
+  try {
+    if(window.top!==window){window.top.location.assign(launchUrl.href);return;}
+  } catch(e) { /* Cross-origin parent: stay in this frame. */ }
+  location.assign(launchUrl.href);
+};
+$('returnWorld').onclick=closeWorld;
+$('quit').onclick=()=>askConfirmation('Leave the warband?','End this local session? Your selection will be here when you return.','End session',()=>{save();showWorld();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('worldOverlay').hidden)closeWorld();});
+applySettings();render();
+</script>
+</body>
+</html>
