@@ -53,10 +53,10 @@ svg{display:block}
 .model-message{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;color:var(--muted);font-size:clamp(10px,1.6vh,13px);text-align:center;background:#0e0d1466}
 .model-message .btn{width:auto;min-height:36px;padding:6px 14px}
 
-.roster-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 2px;font-size:clamp(8px,1.3vh,11px);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.roster-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 8px;font-size:clamp(8px,1.3vh,11px);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 .roster-label span:last-child{letter-spacing:0;text-transform:none;color:var(--muted);font-size:clamp(9px,1.4vh,12px)}
-.roster{display:flex;flex-direction:column;flex:0 1 auto;min-height:64px;gap:clamp(3px,.5vh,7px);margin-bottom:clamp(4px,1vh,12px);overflow-y:auto;padding-right:2px;scroll-padding:4px}
-.character{display:flex;align-items:center;gap:clamp(6px,1.5vw,12px);width:100%;min-height:clamp(38px,5.2vh,46px);padding:clamp(3px,.8vh,9px) 10px;text-align:left;border:1px solid var(--border);border-radius:9px;background:#211d2c;transition:border-color .12s,background .12s,transform .12s}
+.roster{display:flex;flex-direction:column;flex:0 0 auto;max-height:clamp(150px,26vh,250px);min-height:64px;gap:8px;margin-bottom:10px;overflow-y:auto;padding:2px 4px 2px 2px;scroll-padding:4px}
+.character{display:flex;flex:none;align-items:center;gap:clamp(6px,1.5vw,12px);width:100%;min-height:48px;padding:8px 12px;text-align:left;border:1px solid var(--border);border-radius:9px;background:#211d2c;transition:border-color .12s,background .12s,transform .12s}
 .character:hover{border-color:#8a7a9a}
 .character:active{transform:scale(.99)}
 .character[aria-pressed=true]{background:#6b2b2a;border-color:var(--gold)}
@@ -80,6 +80,13 @@ svg{display:block}
 .utility-row{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 12px;margin-top:clamp(2px,.8vh,12px);padding-top:clamp(2px,.8vh,10px);border-top:1px solid var(--border);flex:none}
 .link{border:0;background:none;padding:2px;color:var(--muted);font-size:clamp(8px,1.3vh,11px);letter-spacing:.1em;text-transform:uppercase}
 .link:hover{color:var(--gold)}
+.battlefield-tile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:10px 0 6px;padding:12px 14px;min-height:56px;text-align:left;border:1px solid var(--border);border-radius:11px;background:#211d2c;color:var(--text);cursor:pointer;transition:border-color .12s,background .12s}
+.battlefield-tile:hover{border-color:var(--gold)}
+.battlefield-tile:active{transform:scale(.99)}
+.battlefield-tile-label{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.battlefield-tile-name{display:block;margin-top:2px;font-family:var(--display);font-size:18px;line-height:1.15}
+.battlefield-tile-open{flex:none;font-size:12px;color:var(--muted);white-space:nowrap}
+.campaign-status{margin:0 0 8px;color:var(--gold);font-size:12px;line-height:1.45}
 
 .mist{position:fixed;left:-20%;top:30%;width:120%;height:45%;pointer-events:none;z-index:0;background:radial-gradient(ellipse,#6d5a8a22,transparent 66%);filter:blur(28px);animation:mist 24s ease-in-out infinite alternate}
 .mist.second{top:60%;left:5%;opacity:.7;animation-delay:-12s;animation-duration:32s}
@@ -167,11 +174,14 @@ dialog[open]{animation:menu-fade .2s ease-out}
       <div class="roster-label"><span>Your Warband</span><span id="rosterCount">5 characters</span></div>
       <div class="roster" id="rosterList" role="group" aria-label="Select a character"></div>
 
-      <label class="field" style="display:block;text-align:left;margin:12px 0;color:#e9bf6b">
-        Battlefield
-        <select id="battlefield" style="display:block;width:100%;min-height:44px;margin-top:5px;background:#171421;color:#f4ecdc;font:inherit"></select>
-      </label>
-      <p id="campaignStatus" role="status" style="color:#e9bf6b;font-size:13px"></p>
+      <button type="button" class="battlefield-tile" id="battlefieldTile" aria-label="Choose battlefield">
+        <span class="battlefield-tile-copy">
+          <span class="battlefield-tile-label">Battlefield</span>
+          <span class="battlefield-tile-name" id="battlefieldName">Highland Q</span>
+        </span>
+        <span class="battlefield-tile-open" aria-hidden="true">Change ›</span>
+      </button>
+      <p id="campaignStatus" role="status" class="campaign-status"></p>
       <div class="menu-actions">
         <button class="btn primary wide" id="enterWorld">Enter World</button>
         <button class="btn ghost wide" id="back">‹ Back</button>
@@ -257,24 +267,24 @@ function save() {
 }
 function notify(message) { clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500); }
 function currentHero() { return heroes.find(h=>h.id===selectedId); }
+/* Battlefield choice made on 3d/battlefield.html, kept for this session. */
+function chosenMap(hero) {
+  let stored=null;
+  try { stored=sessionStorage.getItem('dk3_campaign_map'); } catch(e) { /* storage can be denied */ }
+  const progress=GameProgress.read();
+  if(stored&&GameProgress.isUnlocked(progress,stored))return stored;
+  return GameProgress.isUnlocked(progress,hero.map)?hero.map:'highland';
+}
 function applySettings() { document.querySelectorAll('.mist').forEach(el=>el.hidden=!settings.mist);$('motes').hidden=!settings.particles; }
 for(let i=0;i<24;i++){const mote=document.createElement('i');mote.className='mote';mote.style.cssText='left:'+((i*37)%100)+'%;top:'+(40+(i*13)%60)+'%;animation-delay:-'+(i*.77)+'s;animation-duration:'+(10+i%9)+'s';$('motes').append(mote);}
 
 function render() {
   const hero=currentHero();
-  const progress=GameProgress.read(), battlefield=$('battlefield');
-  const previous=battlefield.value;
-  battlefield.replaceChildren();
-  for (const stage of GameProgress.STAGES) {
-    const option=document.createElement('option');
-    option.value=stage.id;
-    option.disabled=!GameProgress.isUnlocked(progress,stage.id);
-    option.textContent=stage.name+(option.disabled?' — clear previous stage, '+stage.coins+' coins':'');
-    battlefield.append(option);
-  }
-  battlefield.value=GameProgress.isUnlocked(progress,previous)?previous:
-    GameProgress.isUnlocked(progress,hero.map)?hero.map:'highland';
-  $('campaignStatus').textContent='Banked coins: '+progress.coins+' · Clear all 10 waves to unlock the next stage.';
+  const progress=GameProgress.read();
+  const mapId=chosenMap(hero);
+  const stage=GameProgress.STAGES.find(s=>s.id===mapId);
+  $('battlefieldName').textContent=stage?stage.name:'Highland Q';
+  $('campaignStatus').textContent='Banked gold: '+progress.coins+' · Gold is kept after every match; clear all 10 waves to open the next stage.';
   $('rosterList').replaceChildren();
   $('rosterCount').textContent=heroes.length+' characters';
   for(const h of heroes){
@@ -302,7 +312,6 @@ function render() {
 function selectHero(id) {
   if(!heroes.some(h=>h.id===id)||selectedId===id)return;
   selectedId=id;const scroll=$('rosterList').scrollTop;
-  $('battlefield').value=GameProgress.isUnlocked(GameProgress.read(),currentHero().map)?currentHero().map:'highland';
   render();$('rosterList').scrollTop=scroll;
   $('rosterList').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});save();
 }
@@ -367,12 +376,13 @@ function closeWorld() {
   $('enterWorld').focus();
   window.CharacterPreview?.setPaused(false);
 }
+$('battlefieldTile').onclick=()=>{ location.assign('3d/battlefield.html'); };
 $('enterWorld').onclick=()=>{
   const hero=currentHero();
   save();
   window.CharacterPreview?.setPaused(true);
   const launchUrl=new URL('mobile.html',location.href);
-  const map=$('battlefield').value;
+  const map=chosenMap(hero);
   if (!GameProgress.isUnlocked(GameProgress.read(),map)) { notify('This battlefield is locked.'); return; }
   const params=new URLSearchParams({launch:'1',loadout:hero.loadout,map});
   try {

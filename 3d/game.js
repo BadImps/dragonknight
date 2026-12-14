@@ -31,6 +31,14 @@ try { bestScore = +(localStorage.getItem('dk3_best_score') || 0); bestWave = +(l
 function saveBest() {
   try { localStorage.setItem('dk3_best_score', String(bestScore)); localStorage.setItem('dk3_best_wave', String(bestWave)); } catch (e) {}
 }
+/* Gold earned in a match is kept in the campaign wallet even on defeat.
+   Unlocking a battlefield still requires clearing all 10 waves. */
+function bankMatchGold() {
+  if (state.goldBanked) return;
+  state.goldBanked = true;
+  if (!(state.gold > 0) || typeof GameProgress === 'undefined') return;
+  try { GameProgress.save(GameProgress.addCoins(GameProgress.read(), state.gold)); } catch (e) {}
+}
 
 /* ---------------- Audio synth ---------------- */
 const AudioSys = (() => {
@@ -430,7 +438,7 @@ const state = {
   shake: 0, reduceMotion: false,
   wave: 0, waveState: 'idle',
   spawnQueue: [], spawnTimer: 0, waveBanner: 0,
-  bossRef: null, score: 0, gold: 0, kills: 0,
+  bossRef: null, score: 0, gold: 0, kills: 0, goldBanked: false,
 };
 const player = {
   x: 0, z: 0, r: 1.15,
@@ -617,6 +625,7 @@ function waveCleared() {
     if (state.wave >= 10) {
       const progress = GameProgress.complete(GameProgress.read(), selectedMap, state.wave, state.gold);
       GameProgress.save(progress);
+      state.goldBanked = true;
     }
     bestScore = Math.max(bestScore, state.score);
     bestWave = Math.max(bestWave, state.wave);
@@ -892,6 +901,7 @@ function damagePlayer(dmg) {
     bestScore = Math.max(bestScore, state.score);
     bestWave = Math.max(bestWave, state.wave);
     saveBest();
+    bankMatchGold();
     showEndScreen(false);
     AudioSys.gameOver();
   }
@@ -1269,7 +1279,7 @@ function startGame() {
   state.screen = 'play';
   state.time = 0; state.shake = 0;
   state.wave = 0; state.waveState = 'idle'; state.spawnQueue = []; state.spawnTimer = 0; state.waveBanner = 0; state.bossRef = null;
-  state.score = 0; state.gold = 0; state.kills = 0;
+  state.score = 0; state.gold = 0; state.kills = 0; state.goldBanked = false;
   player.x = 0; player.z = 0;
   player.hp = getLoadout().stats.maxHp; player.maxHp = player.hp; player.level = 1; player.xp = 0; player.xpNext = 40;
   player.damage = getLoadout().stats.attackDamage; player.facing = Math.PI; player.attackCd = 0; player.attackAnim = 0; player.strikeTime = 0;
@@ -1281,7 +1291,7 @@ function startGame() {
 }
 function showEndScreen(win) {
   ui.endTitle.textContent = win ? 'VICTORY!' : 'YOU HAVE FALLEN';
-  ui.endSub.textContent = win ? 'Stage cleared! Coins banked toward the next battlefield.' : 'The horde claims another knight…';
+  ui.endSub.textContent = win ? 'Stage cleared! Gold banked toward the next battlefield.' : 'The horde claims another knight… but your gold is kept.';
   ui.endTitle.style.color = win ? '#ffd76a' : '#ff8a8a';
   ui.statWave.textContent = state.wave + ' / ' + MAX_WAVE;
   ui.statScore.textContent = String(state.score);

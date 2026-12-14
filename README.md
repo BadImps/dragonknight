@@ -20,20 +20,24 @@ that battlefield is not yet unlocked for play.
 
 ### Campaign
 
-Clear **all 10 waves** of each stage to bank that run's gold and open the next
-map when the cumulative bank meets its threshold:
+Clear **all 10 waves** of each stage to open the next map. Gold earned in any
+match is kept in the campaign wallet when the match ends (win or defeat), and
+the next map opens when the cumulative bank meets its threshold:
 
 | Stage | Map | Cumulative gold required |
 | --- | --- | ---: |
 | 1 | Highland Q | 0 |
-| 2 | Forged | 150 |
-| 3 | Desert Lands | 350 |
-| 4 | Stormwall City | 600 |
-| 5 | WinterFell | 900 |
-| 6 | Castleville | 1250 |
+| 2 | Forged | 1500 |
+| 3 | Desert Lands | 2350 |
+| 4 | Stormwall City | 3200 |
+| 5 | WinterFell | 4050 |
+| 6 | Castleville | 4900 |
 
 Replay a completed stage if more gold is needed. Choose an unlocked map on the
-character-selection page; heroes are not locked to their home maps. Enemy
+character-selection page; heroes are not locked to their home maps. The
+**Battlefield** tile opens `3d/battlefield.html`: a card for each of the six
+maps with a live 3D preview, terrain/weather/enemy details and the exact gold
+and stage requirement for locked lands. Enemy
 roster ranks arrive on waves 1, 2, 4 and 7; dragons spawn on waves 5 and 10.
 Enemy health, damage and speed compound from wave 1 by 1% per wave on Easy,
 1.5% on Normal or 5% on Hard, in addition to the difficulty's base health

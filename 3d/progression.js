@@ -3,11 +3,11 @@
 (function (root) {
   const STAGES = Object.freeze([
     { id: 'highland', name: 'Highland Q', coins: 0 },
-    { id: 'forge', name: 'Forged', coins: 150 },
-    { id: 'desert', name: 'Desert Lands', coins: 350 },
-    { id: 'stormwall', name: 'Stormwall City', coins: 600 },
-    { id: 'winterfell', name: 'WinterFell', coins: 900 },
-    { id: 'castleville', name: 'Castleville', coins: 1250 },
+    { id: 'forge', name: 'Forged', coins: 1500 },
+    { id: 'desert', name: 'Desert Lands', coins: 2350 },
+    { id: 'stormwall', name: 'Stormwall City', coins: 3200 },
+    { id: 'winterfell', name: 'WinterFell', coins: 4050 },
+    { id: 'castleville', name: 'Castleville', coins: 4900 },
   ]);
   const STORAGE_KEY = 'dk3_campaign_v1';
   const RATES = { Easy: .01, Normal: .015, Hard: .05 };
@@ -37,13 +37,18 @@
     const p = normalize(progress);
     return p.cleared.includes(STAGES[i - 1].id) && p.coins >= STAGES[i].coins;
   }
+  function addCoins(progress, earned) {
+    const p = normalize(progress);
+    if (!Number.isSafeInteger(earned) || earned < 0) return p;
+    return { coins: Math.min(Number.MAX_SAFE_INTEGER, p.coins + earned), cleared: p.cleared };
+  }
   function complete(progress, id, wave, earned) {
     const p = normalize(progress);
     if (!isUnlocked(p, id) || wave < 10 || !Number.isSafeInteger(earned) || earned < 0) return p;
-    const coins = Math.min(Number.MAX_SAFE_INTEGER, p.coins + earned);
+    const banked = addCoins(p, earned);
     const index = STAGES.findIndex(s => s.id === id);
-    if (index === p.cleared.length) p.cleared.push(id);
-    return { coins, cleared: p.cleared };
+    if (index === p.cleared.length) banked.cleared.push(id);
+    return banked;
   }
   function waveMultiplier(difficulty, wave) {
     return Math.pow(1 + (RATES[difficulty] || RATES.Normal), Math.max(0, Math.floor(wave) - 1));
@@ -86,7 +91,7 @@
     }
     return dash.phase;
   }
-  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, complete,
+  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, addCoins, complete,
     waveMultiplier, waveRoster, createDragonDash, tickDragonDash };
   root.GameProgress = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

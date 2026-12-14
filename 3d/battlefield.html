@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0d14">
+<title>Dragonknight — Battlefields</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0e0d14;--panel-a:rgba(42,34,54,.95);--panel-b:rgba(20,17,28,.97);
+  --border:#3b3448;--text:#f4ecdc;--muted:#a79fae;--gold:#e9bf6b;
+  --red:#b6433a;--red-hi:#c95545;--red-lo:#92332d;--ink:#100e18;
+  --display:Georgia,'Times New Roman',serif;
+  --ui:"Trebuchet MS",'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:var(--ui);overflow:hidden}
+button,select{font:inherit}
+button{color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+h1,h2,p,dl,dd{margin:0}
+
+.main-menu-root{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;
+  padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  background:radial-gradient(circle at 50% 0%, #241b2c 0%, #0e0d14 62%)}
+.menu-root-inner{width:100%;max-width:560px;margin:auto}
+.menu-card{width:100%;max-height:calc(100dvh - 40px);overflow-y:auto;padding:28px 24px;text-align:center;
+  background:linear-gradient(180deg,var(--panel-a),var(--panel-b));border:1px solid var(--border);border-radius:18px;
+  box-shadow:0 24px 80px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.05)}
+.eyebrow{color:var(--gold);letter-spacing:.22em;text-transform:uppercase;font-size:10px;margin:0 0 8px}
+.title{font-family:var(--display);font-size:clamp(30px,7vw,46px);line-height:.94;margin:0;letter-spacing:.06em;text-shadow:0 4px 24px #000}
+.title span{color:var(--red)}
+.subtitle{color:var(--muted);font-size:13px;margin:8px 0 16px}
+
+.preview-stage{position:relative;height:clamp(170px,27vh,250px);border:1px solid var(--border);border-radius:14px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 82%,#2d2539,#131019 72%)}
+#mapCanvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+#mapCanvas.locked{filter:grayscale(1) brightness(.55)}
+.preview-message{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--muted);font-size:12px;background:rgba(14,13,20,.55)}
+.preview-message.hidden{display:none}
+
+.map-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:12px 2px 4px;text-align:left}
+.map-head h2{font-family:var(--display);font-weight:400;font-size:24px;color:var(--gold)}
+.map-head span{color:var(--muted);font-size:12px}
+.lock-notice{border:1px solid #6b4a2a;border-radius:9px;background:#241a10;color:#ffd9a0;font-size:12px;line-height:1.5;text-align:left;padding:9px 11px;margin:6px 0}
+.lock-notice.hidden{display:none}
+.details{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:10px 0 14px;padding:0;text-align:left;font-size:12px}
+.details dt{color:var(--muted)}
+.details dd{color:var(--text);text-align:right;margin:0;overflow-wrap:anywhere}
+
+.stage-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 8px}
+.stage{position:relative;min-height:64px;padding:8px;border:1px solid var(--border);border-radius:10px;background:#211d2c;text-align:left;overflow:hidden}
+.stage[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 12px rgba(233,191,107,.25)}
+.stage .swatch{position:absolute;inset:0;opacity:.22}
+.stage .copy{position:relative;display:flex;flex-direction:column;gap:2px}
+.stage strong{font-size:12px;line-height:1.2}
+.stage small{font-size:9px;color:var(--muted);line-height:1.25}
+.stage.locked{filter:grayscale(1)}
+.stage.locked .copy{opacity:.55}
+.stage .lock{position:relative;font-size:10px;color:#ffb3a0}
+
+.menu-actions{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.btn{font-family:var(--ui);font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:11px;padding:12px 16px;min-height:46px;
+  border:1px solid var(--border);background:#262234;color:var(--text)}
+.btn.primary{background:linear-gradient(180deg,var(--red-hi),var(--red-lo));border-color:#e07a63}
+.btn.ghost{background:transparent}
+.btn.wide{width:100%}
+.hint{color:#7d7488;font-size:11px;margin-top:10px}
+@media(max-width:420px){
+  .main-menu-root{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .menu-card{padding:20px 14px;max-height:calc(100dvh - 24px)}
+  .stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:700px) and (pointer:fine){
+  html,body{background:#07060b}
+  .main-menu-root{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:430px;height:min(920px,94vh);overflow:hidden;border-radius:26px;box-shadow:0 0 0 8px #16121f,0 30px 90px rgba(0,0,0,.8)}
+  .menu-card{max-height:calc(min(920px,94vh) - 24px)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="main-menu-root">
+  <div class="menu-root-inner">
+    <section class="menu-card" aria-label="Battlefield selection">
+      <p class="eyebrow">A dragon sits on every throne</p>
+      <h1 class="title">CHOOSE YOUR<br><span>BATTLEFIELD</span></h1>
+      <p class="subtitle">Six lands bound to one campaign. Clear all 10 waves and bank gold to open the next.</p>
+
+      <div class="preview-stage">
+        <canvas id="mapCanvas" role="img" aria-label="3D preview of the battlefield"></canvas>
+        <div class="preview-message" id="previewStatus" role="status">Loading battlefield…</div>
+      </div>
+
+      <div class="map-head">
+        <h2 id="mapName">Highland Q</h2>
+        <span id="mapBlurb">Windswept green heights</span>
+      </div>
+      <p id="lockNotice" class="lock-notice hidden"></p>
+      <dl id="mapDetails" class="details"></dl>
+
+      <div id="stageList" class="stage-list" role="group" aria-label="Battlefields"></div>
+
+      <div class="menu-actions">
+        <button class="btn primary wide" id="chooseBtn">Choose battlefield</button>
+        <button class="btn ghost wide" id="backBtn">‹ Back to character selection</button>
+      </div>
+      <p class="hint">Locked lands stay greyed out until the previous stage is cleared and enough gold is banked.</p>
+    </section>
+  </div>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="lib/SkeletonUtils.js"></script>
+<script src="lib/BufferGeometryUtils.js"></script>
+<script src="toon.js?v=5"></script>
+<script src="dragon.js?v=18"></script>
+<script src="vale.js?v=8"></script>
+<script src="map-assets.js?v=5"></script>
+<script src="maps.js?v=26"></script>
+<script src="progression.js?v=1"></script>
+<script src="sim/coop.js?v=1"></script>
+<script src="battlefield.js?v=1"></script>
+</body>
+</html>

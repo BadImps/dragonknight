@@ -6,6 +6,7 @@ const Progress = require('../3d/progression.js');
 test('six stages require sequential ten-wave victories and cumulative banked coins', () => {
   assert.deepEqual(Progress.STAGES.map(s => s.id),
     ['highland', 'forge', 'desert', 'stormwall', 'winterfell', 'castleville']);
+  assert.deepEqual(Progress.STAGES.map(s => s.coins), [0, 1500, 2350, 3200, 4050, 4900]);
   const fresh = Progress.normalize(null);
   assert.equal(Progress.isUnlocked(fresh, 'highland'), true);
   assert.equal(Progress.isUnlocked(fresh, 'forge'), false);
@@ -14,12 +15,23 @@ test('six stages require sequential ten-wave victories and cumulative banked coi
   result = Progress.complete(result, 'forge', 10, 1000);
   assert.equal(result.coins, 0);
   result = Progress.complete(result, 'highland', 10, 100);
+  assert.equal(result.coins, 100);
   assert.equal(Progress.isUnlocked(result, 'forge'), false);
-  result = Progress.complete(result, 'highland', 10, 50);
+  result = Progress.addCoins(result, 1400);
   assert.equal(Progress.isUnlocked(result, 'forge'), true);
   result = Progress.complete(result, 'forge', 10, 200);
+  assert.equal(result.coins, 1700);
+  assert.equal(Progress.isUnlocked(result, 'desert'), false);
+  result = Progress.addCoins(result, 650);
   assert.equal(Progress.isUnlocked(result, 'desert'), true);
-  assert.equal(Progress.isUnlocked(result, 'stormwall'), false);
+});
+
+test('addCoins keeps match gold and rejects invalid amounts', () => {
+  const progress = Progress.normalize({ coins: 10 });
+  assert.equal(Progress.addCoins(progress, 25).coins, 35);
+  assert.equal(Progress.addCoins(progress, -5).coins, 10);
+  assert.equal(Progress.addCoins(progress, 1.5).coins, 10);
+  assert.equal(Progress.addCoins(progress, 'x').coins, 10);
 });
 
 test('untrusted stored progress cannot forge wins or negative coins', () => {
