@@ -44,7 +44,7 @@ test('requested controls and vector hero are removed; local 3D stage replaces th
 });
 test('character selection follows the game menu theme and card format', () => {
   const html = fs.readFileSync(file, 'utf8');
-  for (const token of ['#241b2c', '#0e0d14', '#3b3448', '#e9bf6b',
+  for (const token of ['#121a24', '#08070d', 'rgba(231,200,130,.34)', '#e7c882',
     'Georgia', 'Trebuchet MS', 'class="menu-card"', 'class="eyebrow"', 'class="title"', 'class="subtitle"']) {
     assert.ok(html.includes(token), 'menu token present: ' + token);
   }

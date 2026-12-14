@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragonknight · HUD concept</title>
+<style>
+  :root { color-scheme: dark; --ink: #f7efdc; --muted: #bcbaac; --gold: #e8ce98; --surface: #172020; --line: #ffffff36; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111817; color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  main { width: min(1200px, 100%); margin: auto; padding: clamp(12px, 3vw, 30px); }
+  header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+  h1, h2 { margin: 0; font-family: Georgia, serif; font-weight: normal; }
+  h1 { font-size: clamp(26px, 4vw, 38px); }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+  button[aria-pressed=true] { border-color: var(--gold); color: var(--gold); }
+  .switches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .switches button, .label-button { min-height: 44px; padding: 5px 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  .stage { isolation: isolate; position: relative; width: 100%; aspect-ratio: 16 / 9; margin: auto; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #455342 url(hud-battlefield.jpg) center / cover no-repeat; }
+  .stage::before { position: absolute; inset: 0; content: ""; z-index: -1; background: linear-gradient(#111a17a8, transparent 30%, transparent 60%, #111a17b3); }
+  .stage.portrait { max-width: 390px; aspect-ratio: 9 / 18; }
+  .hud { position: absolute; inset: clamp(12px, 3%, 24px); }
+  .upper { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+  .location { display: flex; align-items: center; gap: 10px; }
+  .radar { display: grid; place-items: center; width: clamp(54px, 9vw, 90px); aspect-ratio: 1; border: 1px solid #f7e5b5b0; border-radius: 50%; background: #192523e8; color: var(--gold); }
+  .radar svg { width: 82%; height: 82%; }
+  .map-copy, .party, .health { text-shadow: 0 1px 4px #07110c; }
+  .map-copy strong { display: block; font: 18px Georgia, serif; }
+  .map-copy span { font-size: 12px; }
+  .circle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid #f7efdc9c; background: #15221ed9; font-size: 20px; }
+  .circle svg { width: 50%; height: 50%; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .objective { position: absolute; top: 24%; left: 0; max-width: 55%; padding: 4px 8px; border-left: 2px solid var(--gold); background: #101a17d9; }
+  .objective strong, .party strong { display: block; }
+  .objective span, .party span { font-size: 12px; }
+  .party { position: absolute; right: 0; top: 24%; margin: 0; padding: 0; list-style: none; }
+  .party li { padding: 4px 8px; margin-bottom: 4px; background: #172421d9; border-right: 2px solid #acc298; }
+  .party li:last-child { border-color: var(--gold); }
+  .controls { position: absolute; inset: auto 0 35px; display: flex; align-items: end; justify-content: space-between; }
+  .stick { width: clamp(72px, 11vw, 110px); aspect-ratio: 1; display: grid; place-items: center; border: 1px solid #f7efdc9c; border-radius: 50%; background: #15221e61; }
+  .stick::before { content: ""; width: 43%; aspect-ratio: 1; border-radius: inherit; background: #f7efdc32; border: 1px solid #f7efdc9c; }
+  .skills { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: center; gap: 7px; }
+  .skills .attack { width: 62px; height: 62px; border-color: var(--gold); color: var(--gold); }
+  .skills .potion { grid-column: 2; }
+  .health { position: absolute; bottom: 0; left: 50%; width: min(230px, 62%); transform: translateX(-50%); text-align: center; font-size: 12px; }
+  meter { display: block; width: 100%; height: 10px; margin: 2px 0 0; accent-color: #a6cf90; }
+  .hub-only { display: none; }
+  .hub .fight-only { display: none; }
+  .hub .hub-only { display: block; }
+  .hub-actions { text-align: right; }
+  .hub-actions button { display: block; margin: 6px 0 0 auto; }
+  .notes { max-width: 72ch; margin-top: 14px; color: var(--muted); }
+  dialog { width: min(400px, 90vw); padding: 22px; background: #172421; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+  dialog::backdrop { background: #0d1714b8; }
+  dialog form { margin-top: 18px; }
+  @media (max-width: 600px) { .stage { aspect-ratio: 9 / 16; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Dragonknight HUD</h1><p class="muted">Interface concept · Highland Q</p></div>
+    <div class="switches" aria-label="Preview controls">
+      <button id="fight" aria-pressed="true">Combat</button>
+      <button id="hub" aria-pressed="false">Social hub</button>
+      <button id="portrait" aria-pressed="false">Phone portrait</button>
+    </div>
+  </header>
+  <section class="stage" id="stage" aria-label="In-game HUD over Highland Q">
+    <div class="hud">
+      <div class="upper">
+        <div class="location">
+          <div class="radar" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" stroke="currentColor" opacity=".45" fill="none"/><path d="M32 7v50M7 32h50M17 17l30 30M47 17L17 47" stroke="currentColor" opacity=".3"/><path d="M32 22l7 17-7-4-7 4z" fill="currentColor"/><circle cx="43" cy="16" r="2" fill="#f7efdc"/></svg></div>
+          <div class="map-copy"><strong>Highland Q</strong><span class="fight-only">Campaign</span><span class="hub-only">Social hub · 4 knights</span></div>
+        </div>
+        <button class="circle" type="button" aria-label="Options preview" data-panel="options">Ⅱ</button>
+      </div>
+      <div class="objective fight-only"><strong>Wave 4 of 10</strong><span>8 enemies remaining</span></div>
+      <div class="objective hub-only"><strong>Co-op portal</strong><span>Gather your party to start a run.</span></div>
+      <ul class="party" aria-label="Party">
+        <li><strong>Aeloria</strong><span>You</span></li>
+        <li><strong>Vexmourn</strong><span class="fight-only">Ready to revive</span><span class="hub-only">Nearby</span></li>
+      </ul>
+      <div class="controls">
+        <div class="stick" aria-label="Movement joystick"></div>
+        <div class="skills fight-only" aria-label="Combat actions">
+          <button class="circle potion" aria-label="Potion" data-info="Potion · 2 remaining">✚</button>
+          <button class="circle" aria-label="Hero ability" data-info="Divine Shield · Ready">✦</button>
+          <button class="circle attack" aria-label="Attack" data-info="Attack · Sword and shield"><svg viewBox="0 0 24 24"><path d="M7 17 19 5l1-1v5L9 19M5 15l4 4m-4-2-2 3"/></svg></button>
+          <button class="circle" aria-label="Dash" data-info="Dash · Ready">»</button>
+        </div>
+        <div class="hub-actions hub-only">
+          <button class="label-button" data-panel="portal">Enter co-op portal</button>
+          <button class="label-button" data-panel="rooms">Nearby rooms</button>
+        </div>
+      </div>
+      <div class="health fight-only"><span id="healthText">Lv. 8 · 740 / 920 HP</span><meter aria-label="Health" min="0" max="920" value="740"></meter></div>
+    </div>
+  </section>
+  <p class="notes">The battlefield takes priority. Navigation stays top-left, party status stays at the edge, and thumb controls stay low. The hub swaps combat controls for social actions. Sample values and controls are for preview only.</p>
+</main>
+<dialog id="panel"><h2 id="panelTitle"></h2><p id="panelCopy"></p><form method="dialog"><button class="label-button">Back to preview</button></form></dialog>
+<script>
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+  function mode(isHub) {
+    stage.classList.toggle('hub', isHub);
+    $('hub').setAttribute('aria-pressed', isHub);
+    $('fight').setAttribute('aria-pressed', !isHub);
+  }
+  $('fight').onclick = () => mode(false);
+  $('hub').onclick = () => mode(true);
+  function portrait(enabled) {
+    stage.classList.toggle('portrait', enabled);
+    $('portrait').setAttribute('aria-pressed', enabled);
+  }
+  $('portrait').onclick = () => portrait(!stage.classList.contains('portrait'));
+  if (location.hash === '#portrait') portrait(true);
+  if (location.hash === '#hub') mode(true);
+  const panels = {
+    options: ['Options', 'Sound · Screen shake · Orientation · Check for Updates'],
+    portal: ['Co-op portal', 'Choose a battlefield and difficulty. Your party readies up, plays the waves, and returns to the hub together.'],
+    rooms: ['Nearby rooms', 'Highland Gathering · Social hub · 4 / 12 · Open. Private rooms are available by invite code.'],
+  };
+  document.querySelectorAll('[data-panel], [data-info]').forEach(button => {
+    button.onclick = () => {
+      const [title, copy] = panels[button.dataset.panel] || [button.getAttribute('aria-label'), button.dataset.info];
+      $('panelTitle').textContent = title;
+      $('panelCopy').textContent = copy;
+      $('panel').showModal();
+    };
+  });
+</script>
+</body>
+</html>

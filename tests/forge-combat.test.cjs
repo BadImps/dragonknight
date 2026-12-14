@@ -98,3 +98,9 @@ test('arrow hits the first enemy once; cone splashes multiple enemies without hu
   update(cone, 0.15);
   assert.equal(hits.length, 2, 'cone must not hit the same enemy twice');
 });
+
+test('the strike flourish is billboarded so it stays visible in every facing direction', () => {
+  assert.match(game, /slashFx\.quaternion\.copy\(camera\.quaternion\);/);
+  assert.match(game, /slashFx\.rotateZ\(/);
+  assert.doesNotMatch(game, /slashFx\.rotation\.y = facing/);
+});

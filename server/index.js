@@ -325,8 +325,28 @@ function createGameServer(options = {}) {
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 8787;
-  createGameServer().listen(port).then(actual => {
+  const server = createGameServer();
+  server.listen(port).then(actual => {
     console.log('Dragonknight co-op server on ws://localhost:' + actual + '/ws');
+    if (process.env.DK_LAN_DISCOVERY === '0') return;
+    const { Bonjour } = require('bonjour-service');
+    const name = `Dragonknight on ${require('node:os').hostname().slice(0, 35)} (${actual})`;
+    const warn = error => console.warn('Nearby discovery unavailable:', error.message);
+    const bonjour = new Bonjour({}, warn);
+    const service = bonjour.publish({ name, type: 'dragonknight', port: actual, txt: { protocol: '1' } });
+    service.on('error', warn);
+    service.on('up', () => console.log('Nearby discovery: ' + name));
+
+    function shutdown() {
+      const timeout = setTimeout(() => process.exit(0), 1000);
+      bonjour.unpublishAll(() => {
+        clearTimeout(timeout);
+        bonjour.destroy();
+        process.exit(0);
+      });
+    }
+    process.once('SIGINT', shutdown);
+    process.once('SIGTERM', shutdown);
   });
 }
 

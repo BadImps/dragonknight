@@ -73,10 +73,65 @@
   let buffer = null;
   let inMatch = false, ended = false, lastWave = 0, bannerUntil = 0, matchMode = 'coop';
   let inputTimer = 0, sequence = 0;
+  const nearbyBridge = window.DragonknightNative;
+  let nearbyTimer = 0;
+  const nearbyButtons = new Map();
+
+  function stopNearbyScan() {
+    clearInterval(nearbyTimer);
+    nearbyTimer = 0;
+    if (nearbyBridge?.stopNearbyGames) nearbyBridge.stopNearbyGames();
+  }
+
+  function scanNearby() {
+    stopNearbyScan();
+    nearbyBridge.scanNearbyGames();
+    nearbyButtons.clear();
+    $('nearbyList').replaceChildren();
+    $('nearbyStatus').textContent = 'Looking for Dragonknight servers on your Wi-Fi…';
+    $('nearbyRefresh').disabled = true;
+    const deadline = performance.now() + 8500;
+    nearbyTimer = setInterval(() => {
+      const games = JSON.parse(nearbyBridge.nearbyGames());
+      const seen = new Set();
+      for (const { name, url } of games) {
+        seen.add(url);
+        if (nearbyButtons.has(url)) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn primary wide';
+        button.textContent = name;
+        button.onclick = () => joinRoom(url);
+        $('nearbyList').append(button);
+        nearbyButtons.set(url, button);
+      }
+      for (const [url, button] of nearbyButtons) {
+        if (!seen.has(url)) { button.remove(); nearbyButtons.delete(url); }
+      }
+      const finished = performance.now() >= deadline;
+      if (seen.size) $('nearbyStatus').textContent = 'Tap a server to join or create a room.';
+      if (finished) {
+        stopNearbyScan();
+        $('nearbyRefresh').disabled = false;
+        if (!seen.size) $('nearbyStatus').textContent = 'No servers found. Check that your PC server is running on the same Wi-Fi.';
+      }
+    }, 400);
+  }
+
+  if (nearbyBridge?.scanNearbyGames) {
+    $('nearby').classList.remove('hidden');
+    $('manualServer').open = false;
+    $('nearbyRefresh').onclick = scanNearby;
+    addEventListener('pagehide', stopNearbyScan);
+    addEventListener('pageshow', () => {
+      if (!ui.joinPanel.classList.contains('hidden')) scanNearby();
+    });
+  }
 
   function wireClient(c) {
     c.on('open', () => setStatus('Connected'));
     c.on('joined', message => {
+      stopNearbyScan();
       ui.joinPanel.classList.add('hidden');
       ui.roomPanel.classList.remove('hidden');
       ui.roomCodeLabel.textContent = 'ROOM ' + message.room;
@@ -114,10 +169,10 @@
     ui.modeSelect.disabled = !host;
   }
 
-  function joinRoom() {
-    const url = ui.serverUrl.value.trim();
+  function joinRoom(nearbyUrl) {
+    if (ui.joinBtn.disabled) return;
+    const url = nearbyUrl || ui.serverUrl.value.trim();
     if (!url) return setStatus('Enter the server address', true);
-    write('dk3_server_url', url);
     write('dk3_player_name', ui.playerName.value.trim());
     if (client) client.close();
     client = CoopClient.createClient({ url });
@@ -125,6 +180,8 @@
     ui.joinBtn.disabled = true;
     setStatus('Connecting…');
     client.connect().then(() => {
+      // Discovered addresses are session-only; they must not change the OTA source.
+      if (!nearbyUrl) write('dk3_server_url', url);
       client.join({
         room: ui.roomCode.value.trim().toUpperCase(),
         name: ui.playerName.value.trim(),
@@ -135,8 +192,12 @@
       setStatus(error.message, true);
     });
   }
-  ui.joinBtn.onclick = joinRoom;
-  ui.roomCode.addEventListener('keydown', event => { if (event.key === 'Enter') joinRoom(); });
+  ui.joinBtn.onclick = () => joinRoom();
+  ui.roomCode.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    if ($('manualServer').open) joinRoom();
+    else if (nearbyButtons.size === 1) nearbyButtons.values().next().value.click();
+  });
   ui.mapSelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value, ui.modeSelect.value);
   ui.difficultySelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value, ui.modeSelect.value);
   ui.modeSelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value, ui.modeSelect.value);
@@ -157,6 +218,7 @@
     ui.joinPanel.classList.remove('hidden');
     ui.joinBtn.disabled = false;
     setStatus('');
+    if (nearbyBridge?.scanNearbyGames) scanNearby();
   };
   ui.backBtn.onclick = () => { location.href = 'index.html'; };
   ui.endBtn.onclick = () => location.reload();

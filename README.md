@@ -55,7 +55,7 @@ simulation shared by Node and the browser) and `server/` (WebSocket room
 server):
 
     cd server
-    npm install
+    npm ci
     npm start          # ws://localhost:8787/ws, GET /health
 
 Players join an invite-code room. The default mode is the **social hub**:
@@ -73,7 +73,18 @@ ready/start) and a 3D arena that renders server snapshots with interpolation,
 remote heroes, enemy models, health bars and the existing HUD language. Open it
 in a browser at `http://127.0.0.1:8123/3d/online.html`.
 
-In the APK, enter your PC's LAN address in the lobby, e.g.
+In the Android app, open **Co-op Online → Nearby games** while the PC server
+is running. With both phones and the PC on the same Wi-Fi, enter your room
+code (leave it blank to create a room), then tap the PC server's name. Each
+phone must select the same server; the host shares the room code.
+
+The server announces `_dragonknight._tcp` via mDNS (UDP 5353) and listens for
+game connections on TCP 8787 by default. Allow Node.js on the PC's private
+network if Windows Firewall asks. Guest or isolated Wi-Fi can block discovery
+or connections; **Connect by server address** remains available. To run the
+server without announcing it, set `DK_LAN_DISCOVERY=0` before starting it.
+
+For a manual connection, enter your PC's LAN address in the lobby, e.g.
 `ws://192.168.86.112:8787/ws` (in an emulator, `ws://10.0.2.2:8787/ws`). The
 prototype permits cleartext `ws://` for LAN play; use `wss://` for any public
 server. Touch controls (joystick, attack, potion) and WASD/Space/Q on desktop

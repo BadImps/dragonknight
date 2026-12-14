@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragonknight · Combat icon directions</title>
+<style>
+  :root { color-scheme: dark; --ink: #f4ecdc; --muted: #9d9a8d; --gold: #e9bf6b; --line: #3b3448; --panel: #18151f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0e0d14; color: var(--ink); font: 15px/1.55 "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+  main { width: min(1180px, 100%); margin: auto; padding: clamp(16px, 3vw, 36px); }
+  header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+  h1, h2 { margin: 0; font-family: Georgia, serif; font-weight: normal; }
+  h1 { font-size: clamp(28px, 4.5vw, 44px); line-height: 1; }
+  h1 span { color: #b6433a; }
+  .sub { color: var(--muted); margin: 6px 0 0; }
+  .note { color: var(--gold); font-size: 13px; margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .card > header { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
+  .badge { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--gold); color: var(--gold); font: 700 16px Georgia, serif; }
+  .card h2 { font-size: 23px; }
+  .card .mood { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+  .hero-line { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 13px; color: #e8dfcd; }
+  .hero-line .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ring); box-shadow: 0 0 6px var(--ring); }
+  .hero-line strong { color: var(--ring); font-weight: 700; }
+  .stage { padding: 18px 18px 8px; background: #121817; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .icons { display: flex; justify-content: space-between; gap: 10px; }
+  .icon-cell { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .icon-cell > span { max-width: 84px; color: var(--muted); font-size: 10px; line-height: 1.3; letter-spacing: .09em; text-transform: uppercase; text-align: center; }
+  .icons.small { margin-top: 12px; opacity: .95; }
+  .icons.small .icon { width: 44px; height: 44px; }
+  .label { color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 6px; }
+  .body { padding: 12px 18px 18px; }
+  .body p { margin: 0 0 10px; color: #d8d1c2; font-size: 14px; }
+  .swatches { display: flex; gap: 6px; margin-bottom: 12px; }
+  .swatches span { width: 26px; height: 18px; border-radius: 3px; border: 1px solid #ffffff26; }
+  .applied { display: flex; align-items: center; gap: 12px; }
+  .applied .icon { flex: none; }
+  .applied small { color: var(--muted); line-height: 1.4; }
+
+  /* medallion */
+  .icon { width: 64px; height: 64px; color: var(--glyph); filter: drop-shadow(0 0 7px var(--glow)); }
+  .icon .disc { fill: var(--glass); stroke: var(--ring); stroke-width: 2.6; }
+  .icon .bevel { fill: none; stroke: var(--ring); stroke-width: .9; opacity: .45; }
+  .icon .shine { fill: none; stroke: #fff; stroke-width: 1.5; opacity: .2; stroke-linecap: round; }
+  .icon .gem { fill: var(--ring); }
+  .icon use { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+  .set-a { --ring: #e5c27c; --glass: #173634; --glyph: #f3dfae; --glow: #e5c27c55; }
+  .set-b { --ring: #cfe9f4; --glass: #17303f; --glyph: #e6f8ff; --glow: #7fd4ff55; }
+  .set-c { --ring: #c96a35; --glass: #1a1210; --glyph: #ffc07a; --glow: #ff6a2a55; }
+  .set-d { --ring: #cfe0b8; --glass: #1d2e26; --glyph: #f1eacb; --glow: #9fe08a55; }
+  .set-e { --ring: #bfa6e0; --glass: #241a33; --glyph: #efe3ff; --glow: #b98aff55; }
+
+  footer { margin-top: 24px; color: var(--muted); font-size: 13px; }
+  footer strong { color: var(--gold); }
+  @media (max-width: 760px) { .icons { gap: 6px; } .icon { width: 54px; height: 54px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="g-sword" viewBox="0 0 24 24">
+      <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/>
+      <path d="m13 19 6-6"/>
+      <path d="m16 16 4 4"/>
+      <path d="m19 21 2-2"/>
+    </symbol>
+    <symbol id="g-dash" viewBox="0 0 24 24">
+      <path d="m7 5 7 7-7 7"/>
+      <path d="m14 5 7 7-7 7"/>
+    </symbol>
+    <symbol id="g-potion" viewBox="0 0 24 24">
+      <path d="M9 3h6"/>
+      <path d="M10 3v5l-5 8a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 16l-5-8V3"/>
+      <path d="M7.3 14h9.4"/>
+    </symbol>
+    <symbol id="g-divine-shield" viewBox="0 0 24 24">
+      <path d="M12 2.8 5 5.4v5.7c0 4.6 2.9 8 7 9.6 4.1-1.6 7-5 7-9.6V5.4l-7-2.6Z"/>
+      <path d="M12 7.2c.5 2.4 1.6 3.5 4 4-2.4.5-3.5 1.6-4 4-.5-2.4-1.6-3.5-4-4 2.4-.5 3.5-1.6 4-4Z"/>
+    </symbol>
+    <symbol id="g-hunter-prey" viewBox="0 0 24 24">
+      <circle cx="7.6" cy="8.1" r="1.6"/>
+      <circle cx="11.8" cy="6.6" r="1.6"/>
+      <circle cx="15.9" cy="8.1" r="1.6"/>
+      <path d="M11.8 10.2c2.6 0 4.7 2 4.7 4.3 0 2-1.7 3.4-3.7 2.9-.7-.2-1.4-.2-2.1 0-2 .5-3.7-.9-3.7-2.9 0-2.3 2.1-4.3 4.8-4.3Z"/>
+      <path d="m15.4 20.6 5-5M17.2 15.6h3.2v3.2"/>
+    </symbol>
+    <symbol id="g-stone-berserker" viewBox="0 0 24 24">
+      <path d="m12 2.6 7 4v8.2l-7 6.6-7-6.6V6.6l7-4Z"/>
+      <path d="m8.4 8.8 1.5 1.8M15.6 8.8l-1.5 1.8"/>
+      <path d="m8.6 14.9 2-1.3 1.4 1.1 1.4-1.1 2 1.3"/>
+      <path d="M12 2.6 10.9 6l1.5 1.7-1 2.1"/>
+    </symbol>
+    <symbol id="g-life-barrier" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.7"/>
+      <path d="M12 16.8s-3.6-2.1-3.6-4.6c0-1.4 1.1-2.4 2.4-2.4.7 0 1.2.3 1.2.9.3-.6.8-.9 1.5-.9 1.3 0 2.4 1 2.4 2.4 0 2.5-3.9 4.6-3.9 4.6Z"/>
+      <path d="M5.6 8.9a8.7 8.7 0 0 1 2.8-3.4" opacity=".5"/>
+    </symbol>
+    <symbol id="g-vanish" viewBox="0 0 24 24">
+      <path d="M2.8 12S6 6.9 12 6.9 21.2 12 21.2 12 18 17.1 12 17.1 2.8 12 2.8 12Z"/>
+      <circle cx="12" cy="12" r="2.9"/>
+      <path d="m4.6 4.4 14.8 15.2"/>
+      <path d="m19.3 4.8.1 2M21.4 6.6l-2 .1"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main>
+  <header class="top">
+    <div>
+      <h1>DRAGON<span>KNIGHT</span> · ICON DIRECTIONS</h1>
+      <p class="sub">Five combat sets, one per hero, each carrying that hero’s signature ability. Drawn as scalable SVG so the chosen one can go straight into the HUD.</p>
+    </div>
+    <p class="note">Tell me A, B, C, D or E and I’ll apply it.</p>
+  </header>
+
+  <div class="grid">
+    <article class="card set-a" data-set="a" data-ability="g-divine-shield" data-ability-name="Divine Shield">
+      <header><span class="badge">A</span><div><h2>Gilded Reliquary</h2><p class="mood">Noble · candlelit · heirloom metal</p></div></header>
+      <div class="stage">
+        <p class="label">Combat set</p>
+        <div class="icons large"></div>
+        <div class="icons small" aria-hidden="true"></div>
+      </div>
+      <div class="body">
+        <p class="hero-line"><span class="dot"></span><strong>Aeloria</strong> · Knight · Wielder of the Light</p>
+        <p>Antique gold and ivory on deep teal glass, with beveled rims and tiny gem points. Reads as a knight’s relic rather than a generic mobile button.</p>
+        <div class="swatches" aria-label="Palette"><span style="background:#e5c27c"></span><span style="background:#8a5f24"></span><span style="background:#173634"></span><span style="background:#7d1f26"></span></div>
+        <div class="applied"><div class="holder"></div><small>Suggested button: bronze ring, teal glass fill, warm gold glow.</small></div>
+      </div>
+    </article>
+
+    <article class="card set-b" data-set="b" data-ability="g-hunter-prey" data-ability-name="Hunter &amp; Prey">
+      <header><span class="badge">B</span><div><h2>Frostglass Runes</h2><p class="mood">Serene · crystalline · winter court</p></div></header>
+      <div class="stage">
+        <p class="label">Combat set</p>
+        <div class="icons large"></div>
+        <div class="icons small" aria-hidden="true"></div>
+      </div>
+      <div class="body">
+        <p class="hero-line"><span class="dot"></span><strong>Vexmourn</strong> · Archer · The Unseen Arrow</p>
+        <p>Frosted silver rims around pale blue glass, with cool inner light and rune-like glyphs. Pairs naturally with WinterFell and the arcane heroes.</p>
+        <div class="swatches" aria-label="Palette"><span style="background:#cfe9f4"></span><span style="background:#7fb2c9"></span><span style="background:#17303f"></span><span style="background:#5b8ea8"></span></div>
+        <div class="applied"><div class="holder"></div><small>Suggested button: silver ring, frosted fill, icy blue glow.</small></div>
+      </div>
+    </article>
+
+    <article class="card set-c" data-set="c" data-ability="g-stone-berserker" data-ability-name="Stone Berserker">
+      <header><span class="badge">C</span><div><h2>Emberwrought Obsidian</h2><p class="mood">Fierce · volcanic · forged in fire</p></div></header>
+      <div class="stage">
+        <p class="label">Combat set</p>
+        <div class="icons large"></div>
+        <div class="icons small" aria-hidden="true"></div>
+      </div>
+      <div class="body">
+        <p class="hero-line"><span class="dot"></span><strong>Tharok</strong> · Reaver · Master of the Greataxe</p>
+        <p>Black volcanic glass inside an iron rim, lit by ember-orange glyphs and a hot glow. The most aggressive set, made for the attack cluster.</p>
+        <div class="swatches" aria-label="Palette"><span style="background:#ff8a3c"></span><span style="background:#a83217"></span><span style="background:#171311"></span><span style="background:#4a403a"></span></div>
+        <div class="applied"><div class="holder"></div><small>Suggested button: iron ring, obsidian fill, ember glow.</small></div>
+      </div>
+    </article>
+
+    <article class="card set-d" data-set="d" data-ability="g-life-barrier" data-ability-name="Life Barrier">
+      <header><span class="badge">D</span><div><h2>Verdant Moon</h2><p class="mood">Mystical · botanical · moonlit jade</p></div></header>
+      <div class="stage">
+        <p class="label">Combat set</p>
+        <div class="icons large"></div>
+        <div class="icons small" aria-hidden="true"></div>
+      </div>
+      <div class="body">
+        <p class="hero-line"><span class="dot"></span><strong>Zephyrax</strong> · Mage · Keeper of the Arcane</p>
+        <p>Carved jade and pale moonstone with a soft green luminescence. A calmer, more druidic alternative that suits Highland Q and the ranger.</p>
+        <div class="swatches" aria-label="Palette"><span style="background:#d7e5c4"></span><span style="background:#7fa66b"></span><span style="background:#1d2e26"></span><span style="background:#c9b98a"></span></div>
+        <div class="applied"><div class="holder"></div><small>Suggested button: jade ring, moss fill, soft green glow.</small></div>
+      </div>
+    </article>
+
+    <article class="card set-e" data-set="e" data-ability="g-vanish" data-ability-name="Vanish">
+      <header><span class="badge">E</span><div><h2>Dusk Amethyst</h2><p class="mood">Shadowed · twilight · smoked silver</p></div></header>
+      <div class="stage">
+        <p class="label">Combat set</p>
+        <div class="icons large"></div>
+        <div class="icons small" aria-hidden="true"></div>
+      </div>
+      <div class="body">
+        <p class="hero-line"><span class="dot"></span><strong>Sylvara</strong> · Rogue · Keeper of the Shadows</p>
+        <p>Smoked silver and twilight amethyst with a faint violet light. Made for Sylvara’s shadow work, twin blades and the Desert Lands dusk.</p>
+        <div class="swatches" aria-label="Palette"><span style="background:#bfa6e0"></span><span style="background:#6c4f8a"></span><span style="background:#241a33"></span><span style="background:#e8c987"></span></div>
+        <div class="applied"><div class="holder"></div><small>Suggested button: silver-violet ring, amethyst fill, dusk glow.</small></div>
+      </div>
+    </article>
+  </div>
+
+  <footer>SVG concept sets · <strong>Reply A, B, C, D or E</strong> to choose a direction, or mix elements from several.</footer>
+</main>
+
+<script>
+  const baseGlyphs = [
+    ['g-sword', 'Attack'],
+    ['g-dash', 'Dash'],
+    ['g-potion', 'Potion'],
+  ];
+  function medallion([id, label]) {
+    return `<svg class="icon" viewBox="0 0 64 64" role="img" aria-label="${label}">
+      <circle class="disc" cx="32" cy="32" r="29"/>
+      <circle class="bevel" cx="32" cy="32" r="24.5"/>
+      <path class="shine" d="M13 22a21 21 0 0 1 15-11"/>
+      <circle class="gem" cx="32" cy="5.5" r="1.7"/>
+      <circle class="gem" cx="58.5" cy="32" r="1.4"/>
+      <circle class="gem" cx="32" cy="58.5" r="1.4"/>
+      <circle class="gem" cx="5.5" cy="32" r="1.7"/>
+      <use href="#${id}" x="16" y="16" width="32" height="32"/>
+    </svg>`;
+  }
+  for (const card of document.querySelectorAll('.card')) {
+    const glyphs = [...baseGlyphs, [card.dataset.ability, card.dataset.abilityName]];
+    const large = card.querySelector('.icons.large');
+    const small = card.querySelector('.icons.small');
+    const holder = card.querySelector('.holder');
+    large.innerHTML = glyphs.map(([id, label]) =>
+      `<div class="icon-cell">${medallion([id, label])}<span>${label}</span></div>`).join('');
+    small.innerHTML = glyphs.map(medallion).join('');
+    holder.innerHTML = medallion(glyphs[0]);
+  }
+</script>
+</body>
+</html>

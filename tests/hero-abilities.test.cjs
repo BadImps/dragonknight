@@ -131,11 +131,25 @@ test('ability keys 1-5 are wired to the current hero only', () => {
 
 test('an on-screen ability button casts the current hero ability', () => {
   const html = fs.readFileSync(path.join(root, '3d/index.html'), 'utf8');
-  assert.match(html, /<div id="btnAbility" class="tbtn"[^>]*>✦<span id="abilityTimer"><\/span><\/div>/);
+  assert.match(html, /<div id="btnAbility" class="tbtn"[^>]*><svg aria-hidden="true"><use id="abilityGlyph" href="#g-ability"\/><\/svg><span id="abilityTimer"><\/span><\/div>/);
   assert.match(html, /bindControl\('btnAbility', dk => dk\.tryAbility\(\)\);/);
   assert.match(html, /#btnAbility \{[^}]*width: 66px; height: 66px/);
   assert.match(game, /const abilityBtn = \(\) => btnZone\('btnAbility'\);/);
   assert.match(game, /if \(inCircle\(p, abilityBtn\(\)\)\) \{ tryAbility\(\); continue; \}/);
+});
+
+test('each hero HUD theme maps to its named ability glyph', () => {
+  for (const [id, glyph, name] of [
+    ['classic', 'g-divine-shield', 'Divine Shield'],
+    ['auric', 'g-stone-berserker', 'Stone Berserker'],
+    ['auricf', 'g-vanish', 'Vanish'],
+    ['scout', 'g-hunter-prey', 'Hunter & Prey'],
+    ['sentinel', 'g-life-barrier', 'Life Barrier'],
+  ]) {
+    assert.match(game, new RegExp(id + ':\\s*\\{[^}]*ability: \\x27' + glyph + '\\x27,\\s*name: \\x27' + name + '\\x27'));
+  }
+  assert.match(game, /buildPlayerCharacter\(\);\n  applyHudTheme\(\);/);
+  assert.match(game, /glyph\.setAttribute\('href', '#' \+ theme\.ability\);/);
 });
 
 test('the ability button counts down the duration, then the greyed-out cooldown', () => {

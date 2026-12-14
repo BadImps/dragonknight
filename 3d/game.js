@@ -364,6 +364,16 @@ const ABILITIES = [
 ];
 const abilityById = id => ABILITIES.find(a => a.id === id) || null;
 const abilityByKey = {}; for (const a of ABILITIES) abilityByKey[a.key] = a.id;
+/* One icon-set palette per hero: the HUD medallions and the ability glyph
+   follow the selected hero. Values mirror the preview icon sheet. */
+const HERO_HUD = {
+  classic:  { ring: '#e5c27c', fill: '#2c554e', glass: '#173634', glyph: '#f3dfae', glow: '#e5c27c55', ability: 'g-divine-shield',  name: 'Divine Shield' },
+  auric:    { ring: '#c96a35', fill: '#5a2a16', glass: '#1a1210', glyph: '#ffc07a', glow: '#ff6a2a55', ability: 'g-stone-berserker', name: 'Stone Berserker' },
+  auricf:   { ring: '#bfa6e0', fill: '#4b3968', glass: '#241a33', glyph: '#efe3ff', glow: '#b98aff55', ability: 'g-vanish',         name: 'Vanish' },
+  scout:    { ring: '#cfe9f4', fill: '#2b5a70', glass: '#17303f', glyph: '#e6f8ff', glow: '#7fd4ff55', ability: 'g-hunter-prey',    name: 'Hunter & Prey' },
+  sentinel: { ring: '#cfe0b8', fill: '#3f5c3c', glass: '#1d2e26', glyph: '#f1eacb', glow: '#9fe08a55', ability: 'g-life-barrier',   name: 'Life Barrier' },
+};
+const DEFAULT_HUD = { ring: '#f7efdc', fill: '#33413c', glass: '#15221e', glyph: '#f7efdc', glow: '#f7efdc33', ability: 'g-ability', name: 'Hero ability' };
 /* World units / second, damage / landed hit, incoming damage reduction, and
    effective strike distance. These values drive gameplay as well as the Index. */
 const CLASS_STATS = {
@@ -426,6 +436,7 @@ window.__dk3forge = { LOADOUTS, getLoadout, buildPlayerCharacter, setLoadout(id)
   selectedLoadout = id;
   try { localStorage.setItem('dk3_loadout', id); } catch (e) {}
   buildPlayerCharacter();
+  applyHudTheme();
   return true;
 } };
 
@@ -1227,14 +1238,21 @@ function slashFlash(facing) {
   slashFx = new THREE.Mesh(geo, mat);
   if (weapon === 'staff') {
     slashFx.position.set(player.x + Math.sin(facing) * 3.2, 1.5, player.z + Math.cos(facing) * 3.2);
-    slashFx.rotation.y = facing;
   } else if (weapon === 'crossbow') {
     slashFx.position.set(player.x + Math.sin(facing) * 2.5, 1.45, player.z + Math.cos(facing) * 2.5);
-    slashFx.rotation.y = facing - Math.PI / 2;
   } else {
     slashFx.position.set(player.x + Math.sin(facing) * 2.1, 1.6, player.z + Math.cos(facing) * 2.1);
-    slashFx.rotation.y = facing;
   }
+  // Billboard the flourish so it never turns edge-on to the camera, then tilt it
+  // in screen space so the arc still opens along the hero's facing direction.
+  slashFx.quaternion.copy(camera.quaternion);
+  const dir = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const sx = dir.dot(right), sy = dir.dot(up);
+  // Facing straight into or out of the screen has no meaningful screen direction.
+  const screenAngle = Math.hypot(sx, sy) > 0.01 ? Math.atan2(sy, sx) : Math.PI / 2;
+  slashFx.rotateZ(weapon === 'staff' ? 0 : weapon === 'crossbow' ? screenAngle : screenAngle - Math.PI / 2);
   scene.add(slashFx);
   setTimeout(() => {
     if (slashFx) {
@@ -1547,6 +1565,7 @@ function refreshAbilityButton() {
   const text = ability ? String(Math.ceil(ability.left))
     : abilityCd > 0 ? String(Math.ceil(abilityCd)) : '';
   abilityBtnEl.classList.toggle('cooling', cooling);
+  abilityBtnEl.classList.toggle('counting', text !== '');
   if (abilityTimerEl && text !== abilityBtnText) {
     abilityTimerEl.textContent = text;
     abilityBtnText = text;
@@ -1809,6 +1828,23 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+/* Paint the HUD medallions in the selected hero's icon-set colours and
+   swap the ability glyph to match that hero's ability. */
+function applyHudTheme() {
+  if (typeof document === 'undefined') return;
+  const theme = HERO_HUD[getLoadout().id] || DEFAULT_HUD;
+  const style = document.documentElement.style;
+  style.setProperty('--set-ring', theme.ring);
+  style.setProperty('--set-fill', theme.fill);
+  style.setProperty('--set-glass', theme.glass);
+  style.setProperty('--set-glyph', theme.glyph);
+  style.setProperty('--set-glow', theme.glow);
+  const glyph = document.getElementById('abilityGlyph');
+  if (glyph) glyph.setAttribute('href', '#' + theme.ability);
+  const btn = document.getElementById('btnAbility');
+  if (btn) btn.setAttribute('aria-label', theme.name);
+}
+
 /* build the forge UI on the menu */
 function buildLoadoutUI() {
   const strip = document.getElementById('loadoutStrip');
@@ -1910,6 +1946,7 @@ loadAllModels().then(() => mapAssetsReady).then(() => {
   buildPlayerCharacter();
   buildLoadoutUI();
   buildMapUI();
+  applyHudTheme();
   state.screen = 'menu';
   ui.loading.classList.add('hidden');
   if (launch && GameProgress.isUnlocked(GameProgress.read(), launch.map)) {

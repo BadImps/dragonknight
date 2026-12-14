@@ -28,10 +28,12 @@ public final class MainActivity extends Activity {
     private static final String GAME_PREFIX = "/game/";
     private static final String START_URL = "https://" + ASSET_HOST + GAME_PREFIX + "mobile.html";
     private WebView game;
+    private NearbyGames nearbyGames;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        nearbyGames = new NearbyGames(this);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -81,6 +83,21 @@ public final class MainActivity extends Activity {
     }
 
     private final class GameControls {
+        @JavascriptInterface
+        public void scanNearbyGames() {
+            runOnUiThread(nearbyGames::start);
+        }
+
+        @JavascriptInterface
+        public String nearbyGames() {
+            return nearbyGames.results();
+        }
+
+        @JavascriptInterface
+        public void stopNearbyGames() {
+            runOnUiThread(nearbyGames::stop);
+        }
+
         @JavascriptInterface
         public void quit() {
             runOnUiThread(() -> finishAndRemoveTask());
@@ -145,6 +162,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        nearbyGames.stop();
         game.onPause();
         super.onPause();
     }
