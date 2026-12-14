@@ -58,9 +58,11 @@ server):
     npm install
     npm start          # ws://localhost:8787/ws, GET /health
 
-Players join an invite-code room, the host starts a run, and the server
-simulates waves at 20 Hz, broadcasting snapshots at 10 Hz. Only validated input
-is accepted; enemies, damage, rewards and wave state are server-owned. Tests:
+Players join an invite-code room. The default mode is the **social hub**:
+a peaceful shared battlefield for up to 12 knights, with late join/leave and
+chat. The host can switch to the **co-op arena**, where the server simulates
+waves at 20 Hz and broadcasts snapshots at 10 Hz. Only validated input is
+accepted; enemies, damage, rewards and wave state are server-owned. Tests:
 
     node --test tests/coop-sim.test.cjs
     node --test server/test/room.test.cjs
@@ -75,7 +77,8 @@ In the APK, enter your PC's LAN address in the lobby, e.g.
 `ws://192.168.86.112:8787/ws` (in an emulator, `ws://10.0.2.2:8787/ws`). The
 prototype permits cleartext `ws://` for LAN play; use `wss://` for any public
 server. Touch controls (joystick, attack, potion) and WASD/Space/Q on desktop
-drive the same input intents.
+drive the same input intents. In the hub, the chat panel sends messages to
+everyone in the room and the HUD shows the knight count instead of waves.
 
 ## 2D — `index.html`
 GBA 3/4 top-down view, canvas-drawn shaded sprites, tile world with camera.

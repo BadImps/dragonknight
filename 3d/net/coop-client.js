@@ -12,7 +12,7 @@
     const client = {
       url: options.url || '',
       ws: null, id: null, room: null, hostId: null,
-      seed: null, mapId: null, difficulty: null, started: false,
+      seed: null, mapId: null, difficulty: null, mode: null, started: false,
       handlers: new Map(),
     };
     const emit = (type, payload) => {
@@ -56,10 +56,12 @@
           client.hostId = message.hostId;
           client.mapId = message.mapId;
           client.difficulty = message.difficulty;
+          client.mode = message.mode;
         } else if (message.t === 'started') {
           client.seed = message.seed;
           client.mapId = message.mapId;
           client.difficulty = message.difficulty;
+          client.mode = message.mode;
           client.started = true;
         }
         emit(message.t, message);
@@ -76,7 +78,8 @@
     };
 
     client.join = data => send({ t: 'join', room: data && data.room, name: data && data.name, loadout: data && data.loadout });
-    client.configure = (mapId, difficulty) => send({ t: 'configure', mapId, difficulty });
+    client.configure = (mapId, difficulty, mode) => send({ t: 'configure', mapId, difficulty, mode });
+    client.chat = text => send({ t: 'chat', text });
     client.ready = () => send({ t: 'ready' });
     client.start = () => send({ t: 'start' });
     client.sendInput = input => send({ t: 'input', ...input });

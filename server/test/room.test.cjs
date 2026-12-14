@@ -50,7 +50,7 @@ test('two players join, start a run and share authoritative snapshots', async t 
   assert.equal(lobby.hostId, joined.id);
   assert.deepEqual(lobby.players.map(player => player.name).sort(), ['Guest', 'Host']);
 
-  host.send(JSON.stringify({ t: 'configure', mapId: 'forge', difficulty: 'Hard' }));
+  host.send(JSON.stringify({ t: 'configure', mapId: 'forge', difficulty: 'Hard', mode: 'coop' }));
   const configured = await waitFor(hostInbox, message =>
     message.t === 'lobby' && message.mapId === 'forge' && message.difficulty === 'Hard');
   assert.equal(configured.mapId, 'forge');

@@ -12,7 +12,8 @@ const Sim = require('../3d/sim/coop.js');
 const TICK_MS = 50;              // 20 Hz authoritative simulation
 const TICK_DT = TICK_MS / 1000;
 const SNAPSHOT_EVERY = 2;        // 10 Hz state broadcasts
-const MAX_PLAYERS = 3;
+const MAX_PLAYERS = 3;          // co-op arena
+const MAX_HUB_PLAYERS = 12;     // social hub
 const MAX_MESSAGE = 4096;        // bytes, enforced by ws
 const MAX_MESSAGES_PER_SECOND = 60;
 
@@ -51,6 +52,7 @@ class Room {
     this.hostId = null;
     this.mapId = 'highland';
     this.difficulty = 'Normal';
+    this.mode = 'hub';
     this.started = false;
     this.world = null;
     this.timer = null;
@@ -67,7 +69,8 @@ class Room {
   lobby() {
     this.broadcast({
       t: 'lobby', room: this.code, hostId: this.hostId,
-      mapId: this.mapId, difficulty: this.difficulty, started: this.started,
+      mapId: this.mapId, difficulty: this.difficulty, mode: this.mode, started: this.started,
+      maxPlayers: this.mode === 'hub' ? MAX_HUB_PLAYERS : MAX_PLAYERS,
       players: [...this.clients.values()].map(client => ({
         id: client.id, name: client.name, ready: client.ready, loadout: client.loadout,
       })),
@@ -75,8 +78,9 @@ class Room {
   }
 
   join(client, data) {
-    if (this.started) return 'Match already started';
-    if (this.clients.size >= MAX_PLAYERS) return 'Room is full';
+    const hub = this.mode === 'hub';
+    if (this.started && !hub) return 'Match already started';
+    if (this.clients.size >= (hub ? MAX_HUB_PLAYERS : MAX_PLAYERS)) return 'Room is full';
     client.name = cleanName(data.name);
     client.loadout = typeof data.loadout === 'string' ? data.loadout.slice(0, 24) : 'classic';
     client.ready = false;
@@ -84,7 +88,16 @@ class Room {
     this.clients.set(client.id, client);
     if (!this.hostId) this.hostId = client.id;
     send(client.ws, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId });
-    this.lobby();
+    if (this.started && this.world) {
+      // The hub stays open: late arrivals slip into the running world.
+      Sim.addPlayer(this.world, { id: client.id, name: client.name, loadout: client.loadout });
+      send(client.ws, {
+        t: 'started', mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
+        seed: this.world.seed, tickRate: 1000 / TICK_MS, late: true,
+      });
+    } else {
+      this.lobby();
+    }
     return null;
   }
 
@@ -111,6 +124,7 @@ class Room {
         this.mapId = message.mapId;
       }
       if (Sim.DIFFICULTY[message.difficulty]) this.difficulty = message.difficulty;
+      if (message.mode === 'hub' || message.mode === 'coop') this.mode = message.mode;
     }
     this.lobby();
   }
@@ -129,11 +143,12 @@ class Room {
     for (const member of this.clients.values()) {
       Sim.addPlayer(this.world, { id: member.id, name: member.name, loadout: member.loadout });
     }
-    Sim.startRun(this.world);
+    // The hub is a peaceful shared space: no waves, late join allowed.
+    if (this.mode === 'coop') Sim.startRun(this.world);
     this.started = true;
     this.tickCount = 0;
     this.broadcast({
-      t: 'started', seed, mapId: this.mapId, difficulty: this.difficulty,
+      t: 'started', mode: this.mode, seed, mapId: this.mapId, difficulty: this.difficulty,
       tickRate: 1000 / TICK_MS,
     });
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -142,6 +157,18 @@ class Room {
   input(client, message) {
     if (!this.started || !this.world) return;
     Sim.applyInput(this.world, client.id, message);
+  }
+
+  chat(client, message) {
+    const now = Date.now();
+    if (client.lastChat && now - client.lastChat < 400) return; // simple anti-spam
+    client.lastChat = now;
+    const text = String(message.text == null ? '' : message.text)
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .trim()
+      .slice(0, 140);
+    if (!text) return;
+    this.broadcast({ t: 'chat', id: client.id, name: client.name, text });
   }
 
   tick() {
@@ -211,6 +238,7 @@ function createGameServer() {
       case 'ready': if (client.room) client.room.ready(client); return;
       case 'start': if (client.room) client.room.start(client); return;
       case 'input': if (client.room) client.room.input(client, message); return;
+      case 'chat': if (client.room) client.room.chat(client, message); return;
       case 'leave':
         if (client.room) { client.room.leave(client.id); client.room = null; }
         return;

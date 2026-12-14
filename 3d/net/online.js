@@ -14,7 +14,8 @@
     lobby: $('lobby'), joinPanel: $('joinPanel'), roomPanel: $('roomPanel'),
     serverUrl: $('serverUrl'), playerName: $('playerName'), roomCode: $('roomCode'),
     joinBtn: $('joinBtn'), lobbyStatus: $('lobbyStatus'), roomCodeLabel: $('roomCodeLabel'),
-    mapSelect: $('mapSelect'), difficultySelect: $('difficultySelect'),
+    mapSelect: $('mapSelect'), difficultySelect: $('difficultySelect'), modeSelect: $('modeSelect'),
+    chat: $('chat'), chatLog: $('chatLog'), chatForm: $('chatForm'), chatInput: $('chatInput'), hubLeave: $('hubLeave'),
     lobbyPlayers: $('lobbyPlayers'), readyBtn: $('readyBtn'), startBtn: $('startBtn'),
     leaveBtn: $('leaveBtn'), backBtn: $('backBtn'),
     hud: $('hud'), playerHud: $('playerHud'), waveText: $('waveText'), goldText: $('goldText'),
@@ -70,7 +71,7 @@
 
   let client = null;
   let buffer = null;
-  let inMatch = false, ended = false, lastWave = 0, bannerUntil = 0;
+  let inMatch = false, ended = false, lastWave = 0, bannerUntil = 0, matchMode = 'coop';
   let inputTimer = 0, sequence = 0;
 
   function wireClient(c) {
@@ -85,6 +86,7 @@
     c.on('lobby', message => renderLobby(message));
     c.on('started', message => beginMatch(message));
     c.on('snap', message => { if (buffer) buffer.push(message); });
+    c.on('chat', message => addChat(message));
     c.on('error', message => { setStatus(message.message, true); ui.joinBtn.disabled = false; });
     c.on('close', () => {
       if (inMatch) showToast('Disconnected from the server');
@@ -103,10 +105,13 @@
     }));
     ui.mapSelect.value = message.mapId;
     ui.difficultySelect.value = message.difficulty;
+    ui.modeSelect.value = message.mode || 'hub';
     const host = client && client.id === message.hostId;
     ui.startBtn.classList.toggle('hidden', !host);
+    ui.startBtn.textContent = ui.modeSelect.value === 'hub' ? 'Enter hub' : 'Start match';
     ui.mapSelect.disabled = !host;
     ui.difficultySelect.disabled = !host;
+    ui.modeSelect.disabled = !host;
   }
 
   function joinRoom() {
@@ -132,8 +137,17 @@
   }
   ui.joinBtn.onclick = joinRoom;
   ui.roomCode.addEventListener('keydown', event => { if (event.key === 'Enter') joinRoom(); });
-  ui.mapSelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value);
-  ui.difficultySelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value);
+  ui.mapSelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value, ui.modeSelect.value);
+  ui.difficultySelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value, ui.modeSelect.value);
+  ui.modeSelect.onchange = () => client && client.configure(ui.mapSelect.value, ui.difficultySelect.value, ui.modeSelect.value);
+  ui.chatForm.onsubmit = event => {
+    event.preventDefault();
+    const text = ui.chatInput.value.trim();
+    if (!text || !client) return;
+    client.chat(text);
+    ui.chatInput.value = '';
+  };
+  ui.hubLeave.onclick = () => { if (client) client.close(); location.reload(); };
   ui.readyBtn.onclick = () => client && client.ready();
   ui.startBtn.onclick = () => client && client.start();
   ui.leaveBtn.onclick = () => {
@@ -146,6 +160,16 @@
   };
   ui.backBtn.onclick = () => { location.href = 'index.html'; };
   ui.endBtn.onclick = () => location.reload();
+
+  function addChat(message) {
+    const line = document.createElement('p');
+    const name = document.createElement('strong');
+    name.textContent = message.name + ': ';
+    line.append(name, document.createTextNode(message.text));
+    ui.chatLog.append(line);
+    while (ui.chatLog.children.length > 60) ui.chatLog.firstChild.remove();
+    ui.chatLog.scrollTop = ui.chatLog.scrollHeight;
+  }
 
   /* ---------------- three.js scene ---------------- */
   let renderer, scene, camera, hemi, sun, sky, currentMap = null, lastTs = 0;
@@ -427,15 +451,17 @@
       row.append(name, mini);
       return row;
     }));
-    ui.waveText.textContent = 'WAVE ' + state.wave + ' / ' + Sim.MAX_WAVE;
+    ui.waveText.textContent = matchMode === 'hub'
+      ? 'HUB · ' + state.players.length + (state.players.length === 1 ? ' knight' : ' knights')
+      : 'WAVE ' + state.wave + ' / ' + Sim.MAX_WAVE;
     ui.goldText.textContent = 'Gold ' + state.gold;
-    const boss = state.enemies.find(enemy => enemy.boss);
+    const boss = matchMode === 'hub' ? null : state.enemies.find(enemy => enemy.boss);
     ui.bossWrap.classList.toggle('hidden', !boss);
     if (boss) {
       ui.bossName.textContent = ((Sim.ENEMY_STATS[boss.type] || {}).name || 'Dragon').toUpperCase();
       ui.bossFill.style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
     }
-    if (state.wave !== lastWave && state.wave > 0) {
+    if (matchMode !== 'hub' && state.wave !== lastWave && state.wave > 0) {
       lastWave = state.wave;
       ui.banner.textContent = 'WAVE ' + state.wave;
       ui.banner.classList.remove('hidden');
@@ -479,10 +505,13 @@
     inMatch = true;
     ended = false;
     lastWave = 0;
+    matchMode = message.mode === 'hub' ? 'hub' : 'coop';
     buffer = Buffer.createBuffer({ delay: 120 });
     ui.lobby.classList.add('hidden');
     ui.hud.classList.remove('hidden');
     ui.touch.classList.remove('hidden');
+    ui.chat.classList.toggle('hidden', matchMode !== 'hub');
+    ui.chatLog.replaceChildren();
     ui.end.classList.add('hidden');
     ui.banner.classList.add('hidden');
     Promise.all([modelsReady, mapAssetsReady]).then(() => {

@@ -50,6 +50,7 @@ test('client joins a room, starts a match and receives interpolatable snapshots'
   assert.equal(guest.isHost(), false);
 
   const started = next(guest, 'started');
+  host.configure('highland', 'Normal', 'coop');
   host.start();
   const launch = await started;
   assert.ok(launch.seed > 0);
