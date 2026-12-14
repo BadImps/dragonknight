@@ -92,7 +92,9 @@ test('Back returns to the previous page with a game-home fallback', () => {
 });
 test('desktop shows the same 390px phone frame as the mobile preview', () => {
   const html = fs.readFileSync(file, 'utf8');
-  const frame = html.match(/@media\(min-width:700px\)\{([\s\S]*?)\n\}/)?.[1] || '';
+  // Desktop (fine pointer) keeps the fixed phone frame; coarse-pointer devices
+  // such as phones in landscape use the full viewport.
+  const frame = html.match(/@media\(min-width:700px\)(?: and \(pointer:fine\))?\{([\s\S]*?)\n\}/)?.[1] || '';
   assert.ok(frame, 'desktop phone-frame rule exists');
   for (const token of ['width:390px', 'height:min(844px,94vh)', 'border-radius:26px',
     'padding:12px', 'padding:24px 20px']) {
