@@ -44,6 +44,26 @@ Accounts, PvP and cross-device co-op are **not implemented** in the offline
 APK. They need identity, session synchronization, matchmaking and a network
 service; local campaign gold is not a secure multiplayer currency.
 
+## Co-op server (prototype)
+
+The authoritative multiplayer foundation lives in `3d/sim/coop.js` (headless
+simulation shared by Node and the browser) and `server/` (WebSocket room
+server):
+
+    cd server
+    npm install
+    npm start          # ws://localhost:8787/ws, GET /health
+
+Players join an invite-code room, the host starts a run, and the server
+simulates waves at 20 Hz, broadcasting snapshots at 10 Hz. Only validated input
+is accepted; enemies, damage, rewards and wave state are server-owned. Tests:
+
+    node --test tests/coop-sim.test.cjs
+    node --test server/test/room.test.cjs
+
+The 3D client does not render online rooms yet; the next step is connecting the
+existing renderer to snapshots and adding a lobby screen.
+
 ## 2D — `index.html`
 GBA 3/4 top-down view, canvas-drawn shaded sprites, tile world with camera.
 Single self-contained file — open it directly, works offline.
