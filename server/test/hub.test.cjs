@@ -109,6 +109,8 @@ test('a hub portal sends only the ready party to its own configured arena', asyn
   const { room } = await request(leader, { t: 'join' }, 'joined');
   await request(leader, { t: 'start' }, 'started');
   for (const c of [ally, third, observer]) await request(c, { t: 'join', room }, 'started');
+  const positions = [...server.rooms.get(room).world.players.values()].map(p => `${p.x.toFixed(2)},${p.z.toFixed(2)}`);
+  assert.equal(new Set(positions).size, 4, 'a fourth hero should not spawn inside the host');
   const portal = (c, action, type = 'portal', data = {}) =>
     request(c, { t: 'portal', action, ...data }, type);
   await portal(leader, 'join');
