@@ -140,6 +140,7 @@ window.CharacterPreview = (() => {
       }
       o.castShadow = true;
     });
+    Toon.heraldry(root);
     // Keep the same thin ink edge as the in-game hero.
     const outlines = Toon.addOutlines(root, 0.018);
     for (const shell of outlines) materials.add(shell.material);

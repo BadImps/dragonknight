@@ -2,15 +2,15 @@
 // Ground pigment, masonry and vegetation are baked or instanced once.
 window.Vale = (() => {
   function floor(radius, random, paintSideRoads) {
-    const size = 1536, span = 172;
+    const size = 2048, span = 172;
     const c = document.createElement('canvas'); c.width = c.height = size;
     const g = c.getContext('2d');
     g.scale(size / span, size / span); g.translate(span / 2, span / 2);
-    g.fillStyle = '#52634b'; g.fillRect(-86,-86,172,172);
+    g.fillStyle = '#456d47'; g.fillRect(-86,-86,172,172);
     for (let i=0; i<1900; i++) {
       const x=random()*172-86, z=random()*172-86, r=1+random()*6;
       const patch=g.createRadialGradient(x,z,0,x,z,r);
-      patch.addColorStop(0,i%2?'#89975d77':'#294a436e'); patch.addColorStop(1,'#53624900');
+      patch.addColorStop(0,i%2?'#afc45288':'#153d4088'); patch.addColorStop(1,'#53624900');
       g.fillStyle=patch; g.fillRect(x-r,z-r,r*2,r*2);
     }
     // The old pilgrim road. Staggered, chipped flagstones on dark mortar.

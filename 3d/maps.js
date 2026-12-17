@@ -90,7 +90,7 @@ window.GameMaps = (() => {
      snow can frost the pines and Castleville can mute its foliage. */
   const ART = {
     highland: { tint: 0xd8c8b0, outline: 0x191a12, mountain: 0xc2d2c2, rock: 0xe0d6bc, leaf: 0x2f5f46,
-      washBuild: 0.22, washStone: 0.18, washLeaf: 0.65, washMountain: 0.12,
+      washBuild: 0.07, washStone: 0.14, washLeaf: 0.38, washMountain: 0.12,
       shadeBuild: 0.9, shadeStone: 0.86, shadeLeaf: 0.62, shadeMountain: 0.86 },
     forge: { tint: 0xa0877c, outline: 0x0f0a08, mountain: 0x8a655a, rock: 0x4a3a36, leaf: null,
       washBuild: 0.34, washStone: 0.6, washLeaf: 0, washMountain: 0.3,
@@ -199,8 +199,13 @@ window.GameMaps = (() => {
     const g = c.getContext('2d');
     const w2c = x => (x / 172 + 0.5) * S, z2c = z => (z / 172 + 0.5) * S;
     g.fillStyle = m.base; g.fillRect(0, 0, S, S);
-    const T = 16; g.fillStyle = m.alt;
-    for (let y = 0; y < S / T; y++) for (let x = 0; x < S / T; x++) if ((x + y) % 2 === 0) g.fillRect(x * T, y * T, T, T);
+    // Broad overlapping washes rather than a checkerboard beneath the grass.
+    for (let i = 0; i < 520; i++) {
+      const x = rng() * S, y = rng() * S, r = 15 + rng() * 64;
+      const wash = g.createRadialGradient(x, y, 0, x, y, r);
+      wash.addColorStop(0, i % 3 ? m.alt : '#10203624'); wash.addColorStop(1, m.base + '00');
+      g.fillStyle = wash; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
     for (let i = 0; i < 4200; i++) {
       g.fillStyle = rng() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)';
       g.fillRect(rng() * S, rng() * S, 2.5, 2.5);
@@ -367,8 +372,9 @@ window.GameMaps = (() => {
         if (cx > 0 && i > 3 && i < 9) continue;
         const angle = (i + 0.5) * Math.PI / 11;
         items.push({ x: cx + 2.55 * Math.cos(angle) * Math.cos(az), y: 3.98 + 2.55 * Math.sin(angle),
-          z: cz - 2.55 * Math.cos(angle) * Math.sin(az), w: 0.81, h: 0.69, d: 1.12,
-          az: angle - Math.PI / 2 + az, color: i === 5 ? accent : stone });
+          z: cz - 2.55 * Math.cos(angle) * Math.sin(az), w: .73, h: i === 5 ? 1.0 : .71, d: i === 5 ? 1.22 : 1.02,
+          az, tilt: angle - Math.PI / 2,
+          color: new THREE.Color(i === 5 ? accent : stone).convertSRGBToLinear().multiplyScalar(.72 + (i % 3) * .065) });
       }
     }
     if (useAssets) {
@@ -376,7 +382,13 @@ window.GameMaps = (() => {
       placeAsset(root, 'columnBroken', debris, { outline: true, outlineColor: a.outline, tint: a.rock || a.tint, wash: a.washStone, shade: a.shadeStone });
     }
     if (items.length) {
-      instances(root, new THREE.BoxGeometry(1, 1, 1),
+      // Taper each voussoir toward the arch centre, instead of rotating boxes
+      // around the vertical axis and leaving gaps under the crown.
+      const wedge = new THREE.BoxGeometry(1, 1, 1);
+      const pos = wedge.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) * (1 + pos.getY(i) * .26));
+      wedge.computeVertexNormals();
+      instances(root, wedge,
         new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), items, true);
     }
   }
@@ -518,30 +530,6 @@ window.GameMaps = (() => {
           { x: -38.4, z: 34.2, h: 1.0, rot: 0.1 }, { x: -25.6, z: 34.2, h: 1.0, rot: -0.1 },
         ], { outline: false });
         placeAsset(root, 'cart', [{ x: -26.6, z: 29.5, h: 1.15, rot: 1.2 }], { outline: false });
-        /* The authored windmill is the tower and yard; the turning sails are
-           added here so the landmark reads as a mill from the arena. */
-        const hub = new THREE.Group();
-        hub.name = 'mill-sails';
-        hub.position.set(-31.6, 8.2, 32.5);
-        const sailWood = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.85, flatShading: true });
-        const sailCloth = new THREE.MeshStandardMaterial({ color: 0xd6c9ad, roughness: 0.95, flatShading: true, side: THREE.DoubleSide });
-        for (let i = 0; i < 4; i++) {
-          const blade = new THREE.Group();
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5.6, 0.14), sailWood);
-          arm.position.y = 2.8;
-          arm.castShadow = true;
-          blade.add(arm);
-          const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.55, 4.3, 0.06), sailCloth);
-          cloth.position.set(0.95, 3.0, 0.02);
-          cloth.castShadow = true;
-          blade.add(cloth);
-          blade.rotation.z = i * Math.PI / 2;
-          hub.add(blade);
-        }
-        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 8), sailWood);
-        axle.rotation.x = Math.PI / 2;
-        hub.add(axle);
-        group.add(hub);
       }
       colliders.push({ x: -32, z: 30, r: 3.3 });
     } else if (m.id === 'forge') {
@@ -818,6 +806,8 @@ window.GameMaps = (() => {
     const mesh = new THREE.Mesh(new THREE.CircleGeometry(rx + 0.5, 32), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.scale.y = rz / (rx + 0.5);
+    mesh.name = 'lake';
+    mesh.receiveShadow = true;
     mesh.position.set(x, 0.05, z);
     root.add(mesh);
     return { x, z, rx: rx + 0.5, rz };
@@ -826,15 +816,18 @@ window.GameMaps = (() => {
   /* Village life: carts, wells, market stalls, barrels, fences and fires.
      These are decoration only; they never add colliders or change pathing. */
   function scatterProps(root, colliders, rng, key, count, minR, maxR, height, options) {
-    if (!assetInfo(key)) return;
+    const info = assetInfo(key);
+    if (!info) return;
     const items = [];
+    const spacing = height * info.radius / info.height * 1.12;
     for (let i = 0; i < count; i++) {
-      for (let attempt = 0; attempt < 14; attempt++) {
+      for (let attempt = 0; attempt < 30; attempt++) {
         const angle = rng() * TAU, r = minR + rng() * (maxR - minR);
         const x = Math.cos(angle) * r, z = Math.sin(angle) * r;
-        if (Math.abs(x) < 7 || Math.abs(z) < 7) continue;
+        if (roadClearance(root.userData.palette, x, z) < spacing + .3) continue;
         if (Math.hypot(x - 46, z + 34) < 20) continue;
-        if (!fits(colliders, x, z, 0.45, 12)) continue;
+        if (!fits(colliders, x, z, spacing, 12)) continue;
+        colliders.push({ x, z, r: spacing });
         items.push({ x, z, h: height * (0.9 + rng() * 0.2), rot: rng() * TAU });
         break;
       }
@@ -844,7 +837,7 @@ window.GameMaps = (() => {
 
   function addVillageLife(root, colliders, rng, m) {
     const a = art(m.id);
-    const small = { outline: false };
+    const small = { outline: true, outlineColor: a.outline };
     const fire = { tint: null, outline: false };
     if (m.kind === 'grass' || m.kind === 'gothic') {
       scatterProps(root, colliders, rng, 'well', 1, 13, 19, 1.35, small);
@@ -905,8 +898,8 @@ window.GameMaps = (() => {
       scatterProps(root, colliders, rng, 'bush2', 14, 14, 50, 0.85, opts);
       scatterProps(root, colliders, rng, 'bush3', 12, 14, 50, 0.9, opts);
       if (m.kind === 'grass') {
-        scatterProps(root, colliders, rng, 'flower1', 30, 14, 48, 0.45, { outline: false });
-        scatterProps(root, colliders, rng, 'flower2', 24, 14, 48, 0.55, { outline: false });
+        scatterProps(root, colliders, rng, 'flower1', 95, 14, 68, 0.57, { outline: false, shadow: false });
+        scatterProps(root, colliders, rng, 'flower2', 78, 14, 68, 0.68, { outline: false, shadow: false });
       }
     } else if (m.kind === 'sand') {
       scatterProps(root, colliders, rng, 'cactus1', 22, 14, 52, 1.15, opts);
@@ -943,7 +936,8 @@ window.GameMaps = (() => {
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     const mat = new THREE.MeshToonMaterial({
-      color: m.grassColor, gradientMap: window.Toon ? window.Toon.init() : null, side: THREE.DoubleSide
+      color: new THREE.Color(m.grassColor).convertSRGBToLinear(),
+      gradientMap: window.Toon ? window.Toon.init() : null, side: THREE.DoubleSide
     });
     const player = { value: new THREE.Vector3(999, 0, 999) };
     const clock = { value: 0 };
@@ -955,6 +949,11 @@ window.GameMaps = (() => {
         #include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 gp = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          #ifdef USE_INSTANCING_COLOR
+            float edge = smoothstep(0., .85, transformed.y);
+            float meadow = .5 + .5*sin(gp.x*.82 + sin(gp.z*.66)*2.);
+            vColor.rgb *= mix(vec3(.42,.57,.65),vec3(1.6,1.38,.94),edge)*(.73+.55*meadow);
+          #endif
           vec2 away = gp.xz - uPlayer.xz;
           float part = 1.0 - smoothstep(0.1, 2.9, length(away));
           float gust = sin(uTime * 2.5 + dot(gp.xz, vec2(0.44, 0.31)));
@@ -1098,7 +1097,7 @@ window.GameMaps = (() => {
     const count = 64;
     const step = TAU / count;
     const span = 2 * radius * Math.tan(step / 2);
-    const stone = new THREE.Color(m.wall);
+    const stone = new THREE.Color(m.wall).convertSRGBToLinear().multiplyScalar(.78);
     const trim = stone.clone().multiplyScalar(m.kind === 'ember' ? 0.65 : 1.26);
     for (let i = 0; i < count; i++) {
       const az = i * step;
@@ -1115,8 +1114,9 @@ window.GameMaps = (() => {
           w: span * 0.24, h: 1.05, d: 1.4, az, color: stone });
       }
     }
-    instances(group, new THREE.BoxGeometry(1, 1, 1),
+    const blocks = instances(group, new THREE.BoxGeometry(1, 1, 1),
       new THREE.MeshStandardMaterial({ roughness: 0.93 }), masonry, false);
+    blocks.name = 'rampart';
     root.add(group);
   }
 
@@ -1177,6 +1177,7 @@ window.GameMaps = (() => {
   function build(scene, id, arenaR, rng) {
     const m = MAPS.find(x => x.id === id) || MAPS[0];
     const root = new THREE.Group();
+    root.userData.palette = m;
     const colliders = [];
     const styleRng = mulberry32Like(rng);
 
@@ -1199,19 +1200,23 @@ window.GameMaps = (() => {
     addTrees(root, colliders, styleRng, m, arenaR, pond);
     addMountains(root, styleRng, m.peak, m);
     addRocks(root, colliders, styleRng, m.kind === 'ember' ? 0x2e2320 : m.wall, m);
-    addVillageLife(root, colliders, styleRng, m);
-    addGroundCover(root, colliders, styleRng, m);
+    // Reserve decorative footprints separately so they don't change combat pathing.
+    const dressing = colliders.slice();
+    addVillageLife(root, dressing, styleRng, m);
+    addGroundCover(root, dressing, styleRng, m);
     if (m.wallHeight) addBoundaryWall(root, m, arenaR);
-    const millSails = root.getObjectByName('mill-sails');
     if (window.Toon) window.Toon.applyToObject(root);
+    const updateArt = window.WorldArt?.install(root, m, mulberry32Like(styleRng), ground, root.getObjectByName('lake'));
+    const millSails = root.getObjectByName('mill-sails');
     // Custom GPU effects must keep their own materials through map assembly.
-    const updateGrass = addGrass(root, m, styleRng, arenaR, colliders, pond);
+    const updateGrass = addGrass(root, m, styleRng, arenaR, dressing, pond);
     const updateSnow = addSnow(root, m, styleRng);
     const updateStorm = m.edgeWeather ? addBoundaryStorm(root, m, arenaR) : null;
 
     scene.add(root);
     return { id: m.id, name: m.name, root, colliders, pond, palette: m,
       update: (time, px, pz) => {
+        if (updateArt) updateArt(time);
         updateGrass(time, px, pz); updateSnow(time, px, pz);
         if (updateStorm) updateStorm(time);
         if (millSails) millSails.rotation.z = time * 0.4;

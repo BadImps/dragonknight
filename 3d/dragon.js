@@ -696,36 +696,39 @@ window.DragonFactory = (() => {
 
   /* ---------- equirect ember-dusk sky for IBL ---------- */
   function makeSkyTexture() {
-    const W = 1024, H = 512, c = document.createElement('canvas');
+    const W = 2048, H = 1024, c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#1a2c4e');
-    grad.addColorStop(0.30, '#3b4f72');
-    grad.addColorStop(0.46, '#7a5560');
-    grad.addColorStop(0.54, '#c97a3c');
-    grad.addColorStop(0.60, '#eba65a');
+    grad.addColorStop(0, '#1c4581');
+    grad.addColorStop(0.30, '#4c95cb');
+    grad.addColorStop(0.46, '#a7d7df');
+    grad.addColorStop(0.50, '#ffe2ae');
+    grad.addColorStop(0.60, '#c48659');
     grad.addColorStop(0.67, '#6e4020');
     grad.addColorStop(1, '#120a07');
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
-    const sun = g.createRadialGradient(W * 0.22, H * 0.55, 2, W * 0.22, H * 0.55, 150);
+    const sun = g.createRadialGradient(W * .22, H * .43, 12, W * .22, H * .43, 270);
     sun.addColorStop(0, '#fff8dc');
     sun.addColorStop(0.18, '#ffd98a');
     sun.addColorStop(0.5, 'rgba(255,160,70,0.5)');
     sun.addColorStop(1, 'rgba(255,140,60,0)');
     g.fillStyle = sun; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 40; i++) {
-      const y = H * (0.3 + Math.random() * 0.32);
-      const w = 60 + Math.random() * 250;
-      g.fillStyle = 'rgba(255,' + Math.floor(120 + Math.random() * 110) + ',80,' + (0.04 + Math.random() * 0.12) + ')';
-      g.beginPath(); g.ellipse(Math.random() * W, y, w, 3 + Math.random() * 6, 0, 0, TAU); g.fill();
+    // Layer the cloud banks in paint passes and wrap them at the meridian.
+    for (let i = 0; i < 32; i++) {
+      const x = W * ((i * .618) % 1), y = H * (.28 + .21 * ((i * .37) % 1));
+      const size = 21 + 15 * Math.sin(i * 91);
+      for (const offset of [-W, 0, W]) {
+        if (x + offset < -220 || x + offset > W + 220) continue;
+        for (let k = 0; k < 3; k++) {
+          g.fillStyle = ['#769ec590', '#ffedcfaf', '#fff9dfbb'][k];
+          for (let j = -4; j <= 4; j++) {
+            const r = size * (.9 + .27 * Math.cos(j * 87 + i)) * (1 - Math.abs(j) * .16);
+            g.beginPath(); g.ellipse(x + offset + size * j, y - r - k * size * .21, r * 2, r, 0, 0, TAU); g.fill();
+          }
+        }
+      }
     }
-    // posterise the sky into flat cel bands
-    const img = g.getImageData(0, 0, W, H);
-    for (let i = 0; i < img.data.length; i += 4) {
-      for (let k = 0; k < 3; k++) img.data[i + k] = Math.round(img.data[i + k] / 48) * 48;
-    }
-    g.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(c);
     tex.mapping = THREE.EquirectangularReflectionMapping;
     tex.encoding = THREE.sRGBEncoding;

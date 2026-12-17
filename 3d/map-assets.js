@@ -108,7 +108,19 @@ window.GameMapAssets = (() => {
   function colorize(geometry, material) {
     const pos = geometry.getAttribute('position');
     if (!pos) return;
-    const source = material && material.color ? material.color : WHITE;
+    const source = material && material.color ? material.color.clone() : WHITE.clone();
+    // The original material groups survive here, before batching. Preserve
+    // contrast between terracotta shingles, lime plaster and dark beams.
+    const name = material?.name || '';
+    if (/RoofTiles_Red/i.test(name)) source.setRGB(.47, .085, .039);
+    else if (/RoofTiles/i.test(name)) source.setRGB(.048, .16, .22);
+    else if (/Plaster/i.test(name)) source.setRGB(.69, .53, .32);
+    else if (/Fabric/i.test(name)) source.setRGB(.92, .74, .43);
+    else if (/Leaves/i.test(name)) source.setRGB(.17, .44, .068);
+    const masonry = /Wood|Plaster|Stone|Roof|Rock/i.test(name);
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    const span = Math.max(.001, box.max.y - box.min.y);
     const authored = geometry.getAttribute('color');
     const colors = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
@@ -116,7 +128,10 @@ window.GameMapAssets = (() => {
       if (authored) {
         r *= authored.getX(i); g *= authored.getY(i); b *= authored.getZ(i);
       }
-      colors[i * 3] = r; colors[i * 3 + 1] = g; colors[i * 3 + 2] = b;
+      const height = (pos.getY(i) - box.min.y) / span;
+      const grain = Math.sin((pos.getX(i) * 72 + pos.getZ(i) * 113 + pos.getY(i) * 47) / span);
+      const wash = masonry ? .75 + .32 * height + grain * .085 : .74 + .38 * height;
+      colors[i * 3] = r * wash; colors[i * 3 + 1] = g * wash; colors[i * 3 + 2] = b * wash;
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   }
@@ -147,6 +162,23 @@ window.GameMapAssets = (() => {
     }
     if (!geo.getAttribute('normal')) geo.computeVertexNormals();
     return geo;
+  }
+
+  // The source leaves are split at every flat face. Weld only their normals
+  // so the toon ramp follows each crown without softening angular branches.
+  function softenLeaves(geometry) {
+    const { position, normal } = geometry.attributes;
+    const totals = new Map(), normals = [];
+    for (let i = 0; i < position.count; i++) {
+      const key = [position.getX(i), position.getY(i), position.getZ(i)]
+        .map(x => Math.round(x * 10000)).join(',');
+      if (!totals.has(key)) totals.set(key, new THREE.Vector3());
+      const sum = totals.get(key);
+      sum.x += normal.getX(i); sum.y += normal.getY(i); sum.z += normal.getZ(i);
+      normals.push(sum);
+    }
+    for (const sum of totals.values()) sum.normalize();
+    normals.forEach((n, i) => normal.setXYZ(i, n.x, n.y, n.z));
   }
 
   /* Expand a geometry along its normals for the inverted-hull outline. */
@@ -196,6 +228,7 @@ window.GameMapAssets = (() => {
       if (Array.isArray(o.material)) return;
       const name = (o.material && o.material.name) || '';
       const geo = cleanGeometry(o.geometry, o.matrixWorld);
+      if (/^Leaves$/i.test(name)) softenLeaves(geo);
       if (isGlowMaterial(o.material || {}, name)) {
         const base = glowColor(name);
         const pos = geo.getAttribute('position');
@@ -242,7 +275,7 @@ window.GameMapAssets = (() => {
     }
     const height = Math.max(0.001, box.max.y - box.min.y);
     const radius = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
-    const ink = Math.max(0.012, height * 0.009);
+    const ink = height * 0.005;
 
     const parts = [];
     if (bodyGeo) {
@@ -300,7 +333,7 @@ window.GameMapAssets = (() => {
     const asset = assets.get(key);
     if (!asset || !items || !items.length) return null;
     const opt = options || {};
-    const tint = opt.tint ? new THREE.Color(opt.tint) : null;
+    const tint = opt.tint ? new THREE.Color(opt.tint).convertSRGBToLinear() : null;
     const variation = opt.variation !== undefined ? opt.variation : 0.045;
     const group = new THREE.Group();
     group.name = 'map-asset-' + key;
@@ -324,7 +357,8 @@ window.GameMapAssets = (() => {
         if (variation || item.color !== undefined) {
           color.set(item.color !== undefined ? item.color : 0xffffff);
           if (variation) {
-            const noise = Math.sin(i * 12.9898 + key.length * 78.233) * 43758.5453 % 1;
+            const n = Math.sin(i * 12.9898 + key.length * 78.233) * 43758.5453;
+            const noise = n - Math.floor(n);
             color.offsetHSL(0, 0, noise * variation * 2 - variation);
           }
           mesh.setColorAt(i, color);

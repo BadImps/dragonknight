@@ -10,7 +10,7 @@ window.Toon = (() => {
 
   function init() {
     if (gradient) return gradient;
-    const steps = [52, 124, 196, 255];
+    const steps = [32, 86, 166, 255];
     const data = new Uint8Array(steps.length * 4);
     steps.forEach((v, i) => { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v; data[i * 4 + 3] = 255; });
     gradient = new THREE.DataTexture(data, steps.length, 1, THREE.RGBAFormat);
@@ -20,10 +20,61 @@ window.Toon = (() => {
     return gradient;
   }
 
+  // A narrow, stepped edge light keeps silhouettes readable in shadow.
+  function edgeLight(shader) {
+    shader.fragmentShader = shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight,', `
+      float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      float rim = smoothstep(.63,.7,edge) + .65*smoothstep(.88,.93,edge);
+      outgoingLight += rim * (.21*outgoingLight + vec3(.027,.034,.044));
+      gl_FragColor = vec4( outgoingLight,`);
+  }
+
+  // KayKit's capes share a local pattern space, including the hooded rogue.
+  // Draw the embroidery before skinning so it follows the cloth through poses.
+  function heraldry(root) {
+    const hooded = !!root.getObjectByName('Rogue_Head_Hooded');
+    const colors = {
+      Knight_Cape: [0x08595c, 0xffcc70],
+      Barbarian_Cape: [0x8f2819, 0xff9b46],
+      Rogue_Cape: hooded ? [0x251739, 0xcc98fe] : [0x274273, 0xb2ebff],
+      Mage_Cape: [0x135342, 0x94ffd0],
+    };
+    root.traverse(o => {
+      const palette = colors[o.name];
+      if (!palette || !o.isMesh || !o.material.isMeshToonMaterial) return;
+      const [cloth, thread] = palette.map(hex => new THREE.Color(hex).convertSRGBToLinear());
+      o.material.onBeforeCompile = shader => {
+        edgeLight(shader);
+        shader.uniforms.cloth = { value: cloth };
+        shader.uniforms.thread = { value: thread };
+        shader.vertexShader = 'varying vec2 stitch;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+          #include <begin_vertex>
+          stitch = vec2(abs(position.x),-position.y);
+        `);
+        shader.fragmentShader = 'varying vec2 stitch; uniform vec3 cloth, thread;\n' +
+          shader.fragmentShader.replace('#include <color_fragment>', `
+          #include <color_fragment>
+          float fold = .84 + .16*cos(stitch.x*29.);
+          float diamond = stitch.x*1.55 + abs(stitch.y-.58);
+          float hem = stitch.y + stitch.x*.085;
+          float gold = 1.-smoothstep(.022,.033,abs(diamond-.275));
+          gold = max(gold,1.-smoothstep(.075,.09,diamond));
+          gold = max(gold,1.-smoothstep(.016,.024,abs(hem-1.035)));
+          gold = max(gold,1.-smoothstep(.012,.018,abs(hem-.974)));
+          diffuseColor.rgb = mix(cloth*fold,thread,gold);
+        `);
+      };
+    });
+  }
+
   function toonMaterial(mat) {
     if (!mat || converted.has(mat)) return converted.get(mat);
     // Basic/unlit materials (eyes, glow, projectiles) stay unlit.
-    if (mat.isMeshBasicMaterial || mat.isMeshToonMaterial) { converted.set(mat, mat); return mat; }
+    if (mat.isMeshBasicMaterial || mat.isMeshToonMaterial) {
+      if (mat.isMeshToonMaterial && mat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile)
+        mat.onBeforeCompile = edgeLight;
+      converted.set(mat, mat); return mat;
+    }
     const m = new THREE.MeshToonMaterial({
       color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
       map: mat.map || null,
@@ -48,6 +99,7 @@ window.Toon = (() => {
       alphaTest: mat.alphaTest || 0,
       fog: mat.fog !== false,
     });
+    m.onBeforeCompile = edgeLight;
     if (mat.userData && mat.userData.shader) m.userData.shader = mat.userData.shader;
     converted.set(mat, m);
     return m;
@@ -96,6 +148,7 @@ window.Toon = (() => {
         }
       }
     });
+    heraldry(root);
     return root;
   }
 
@@ -134,5 +187,5 @@ window.Toon = (() => {
     return outlines;
   }
 
-  return { init, toonMaterial, applyToObject, addOutlines, blackUniform, get gradient() { return gradient; } };
+  return { init, toonMaterial, applyToObject, addOutlines, blackUniform, heraldry, get gradient() { return gradient; } };
 })();
