@@ -69,3 +69,95 @@ test('the hub stays open for late arrivals and relays chat', async t => {
   const message = await chat;
   assert.equal(message.name, 'Guest');
 });
+
+async function setup(t, count, options) {
+  const server = createGameServer(options);
+  const port = await server.listen(0, '127.0.0.1');
+  const clients = Array.from({ length: count }, () => createClient({ WebSocket }));
+  t.after(async () => {
+    for (const client of clients) client.close();
+    await server.close();
+  });
+  await Promise.all(clients.map(c => c.connect(`ws://127.0.0.1:${port}/ws`)));
+  return { clients, server };
+}
+
+async function request(client, data, type) {
+  const result = next(client, 'message', m => m.t === type || m.t === 'error');
+  client.ws.send(JSON.stringify(data));
+  const reply = await result;
+  assert.equal(reply.t, type, reply.message);
+  return reply;
+}
+
+test('only advertised joinable rooms appear; a stale listing cannot create a room', async t => {
+  const { clients: [a, b, visitor] } = await setup(t, 3);
+  await request(a, { t: 'join', room: 'PRIV' }, 'joined');
+  await request(b, { t: 'join', listed: true }, 'joined');
+  await request(b, { t: 'configure', mode: 'coop', mapId: 'forge' }, 'lobby');
+  const list = await request(visitor, { t: 'rooms' }, 'rooms');
+  assert.deepEqual(list.rooms.map(r => [r.room, r.mapId, r.count, r.capacity]), [[b.room, 'forge', 1, 3]]);
+  await request(b, { t: 'start' }, 'started');
+  assert.deepEqual((await request(visitor, { t: 'rooms' }, 'rooms')).rooms, []);
+  await request(visitor, { t: 'join', room: 'GONE', fromList: true }, 'error');
+  await request(visitor, { t: 'join', room: 'PRIV', fromList: true }, 'error');
+  await request(visitor, { t: 'join', room: 'PRIV' }, 'joined');
+});
+
+test('a hub portal sends only the ready party to its own configured arena', async t => {
+  const { clients: [leader, ally, third, observer], server } = await setup(t, 4);
+  const { room } = await request(leader, { t: 'join' }, 'joined');
+  await request(leader, { t: 'start' }, 'started');
+  for (const c of [ally, third, observer]) await request(c, { t: 'join', room }, 'started');
+  const portal = (c, action, type = 'portal', data = {}) =>
+    request(c, { t: 'portal', action, ...data }, type);
+  await portal(leader, 'join');
+  await portal(ally, 'join');
+  await portal(third, 'join');
+  await portal(observer, 'join', 'error');
+  await portal(ally, 'configure', 'error', { mapId: 'winterfell' });
+  await portal(ally, 'ready');
+  const changed = await portal(leader, 'configure', 'portal', { mapId: 'forge', difficulty: 'Hard' });
+  assert.ok(changed.players.every(p => !p.ready));
+  await portal(leader, 'launch', 'error');
+  for (const c of [leader, ally, third]) await portal(c, 'ready');
+  await portal(ally, 'launch', 'error');
+  const launch = next(ally, 'started');
+  await portal(leader, 'launch', 'started');
+  const run = await launch;
+  assert.deepEqual([run.mode, run.mapId, run.difficulty], ['coop', 'forge', 'Hard']);
+  assert.notEqual(ally.room, room);
+  assert.equal(server.rooms.get(ally.room).world.players.size, 3);
+  assert.deepEqual([...server.rooms.get(room).world.players.keys()], [observer.id]);
+  assert.equal((await next(observer, 'snap')).wave, 0);
+});
+
+test('lost sockets can reclaim their hero once; reservations expire and leave releases immediately', async t => {
+  const { clients: [a, b, stranger], server } = await setup(t, 3, { reserveMs: 500 });
+  const { room, id, token } = await request(a, { t: 'join', reconnect: true }, 'joined');
+  assert.ok(token);
+  await request(a, { t: 'start' }, 'started');
+  const world = server.rooms.get(room).world;
+  world.players.get(id).hp = 42;
+  const closed = next(a, 'close');
+  a.ws.terminate();
+  await closed;
+  const resume = { t: 'resume', room, token };
+  await request(stranger, { ...resume, token: 'invalid' }, 'error');
+  const started = next(b, 'started');
+  const joined = await request(b, resume, 'joined');
+  assert.equal(joined.id, id);
+  assert.notEqual(joined.token, token);
+  assert.equal((await started).seed, world.seed);
+  assert.equal((await next(b, 'snap')).players[0].hp, 42);
+  await request(stranger, resume, 'error');
+  b.ws.terminate();
+  await new Promise(resolve => setTimeout(resolve, 650));
+  assert.equal(server.rooms.size, 0);
+  await request(stranger, { ...resume, token: joined.token }, 'error');
+  await request(stranger, { t: 'join', reconnect: true }, 'joined');
+  await request(stranger, { t: 'start' }, 'started');
+  stranger.leave();
+  await request(stranger, { t: 'ping' }, 'pong');
+  assert.equal(server.rooms.size, 0);
+});

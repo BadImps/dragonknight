@@ -106,6 +106,30 @@ test('clearing a wave advances the run and winning wave 10 ends it', () => {
   assert.equal(Sim.snapshot(w).won, true);
 });
 
+test('a teammate can revive in place; leaving range interrupts aid and highlights count effective damage', () => {
+  const w = world();
+  const down = knight(w), helper = knight(w, 'p2');
+  down.downed = true; down.hp = 0; down.reviveTimer = 8;
+  helper.x = down.x + 1; helper.z = down.z;
+  const advance = seconds => { for (let i = 0; i < seconds * 20; i++) Sim.step(w, .05); };
+  advance(1);
+  assert.ok(Sim.snapshot(w).players[0].aid > 0);
+  helper.x += 8;
+  advance(1);
+  helper.x -= 8;
+  advance(1.5);
+  assert.ok(down.downed);
+  advance(.6);
+  assert.equal(down.downed, false);
+  assert.equal(down.z, 6);
+  const enemy = Sim.spawnEnemy(w, 'goblin', helper);
+  enemy.hp = 3;
+  Sim.applyInput(w, helper.id, { attack: true });
+  advance(.1);
+  const stats = Sim.snapshot(w).players[1];
+  assert.deepEqual([stats.revives, stats.kills, stats.damageDealt], [1, 1, 3]);
+});
+
 test('the same seed and inputs produce the same snapshot', () => {
   const run = () => {
     const w = world({ seed: 1234 });
