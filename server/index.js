@@ -360,7 +360,19 @@ function createGameServer(options = {}) {
   });
   const wss = new WebSocketServer({ server: httpServer, path: '/ws', maxPayload: MAX_MESSAGE });
 
+  // Wi-Fi can disappear without a TCP close. Bound stale sessions so the
+  // normal disconnect/reservation path also runs for silent drops.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      if (ws.awaitingPong) ws.terminate();
+      else { ws.awaitingPong = true; ws.ping(); }
+    }
+  }, 6000);
+  heartbeat.unref();
+  wss.once('close', () => clearInterval(heartbeat));
   wss.on('connection', ws => {
+    ws.on('pong', () => { ws.awaitingPong = false; });
     const client = {
       id: crypto.randomBytes(4).toString('hex'), ws, room: null,
       windowStart: Date.now(), count: 0,

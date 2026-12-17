@@ -113,10 +113,14 @@
     if (!data.id) throw new Error('player id required');
     const existing = world.players.get(data.id);
     if (existing) return existing;
-    const index = world.players.size;
-    const angle = Math.PI / 2 + index * (TAU / 3);
+    // Keep the original triangle for the arena. Fill gaps between those
+    // three heroes for later hub arrivals, reusing spots vacated by leavers.
+    const occupied = new Set([...world.players.values()].map(p => p.slot));
+    let slot = 0;
+    while (occupied.has(slot)) slot++;
+    const angle = Math.PI / 2 + (slot % 3) * (TAU / 3) + Math.floor(slot / 3) * (TAU / 12);
     const player = {
-      id: String(data.id),
+      id: String(data.id), slot,
       name: cleanName(data.name),
       loadout: data.loadout || 'classic',
       x: Math.cos(angle) * 6, z: Math.sin(angle) * 6, facing: angle,

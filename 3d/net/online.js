@@ -76,9 +76,51 @@
   const nearbyBridge = window.DragonknightNative;
   let nearbyTimer = 0;
   const nearbyButtons = new Map();
+  const probes = new Map();
 
-  function stopNearbyScan() {
+  function browseRooms(url, output, nearby) {
+    probes.get(output)?.();
+    output.textContent = 'Looking for rooms…';
+    const probe = CoopClient.createClient({ url });
+    const timer = setTimeout(() => finish('Room list unavailable.'), 4500);
+    function finish(status) {
+      if (probes.get(output) !== finish) return;
+      clearTimeout(timer);
+      probes.delete(output);
+      probe.close();
+      output.textContent = status || '';
+    }
+    probes.set(output, finish);
+    probe.on('rooms', message => {
+      const rooms = Array.isArray(message.rooms) ? message.rooms.slice(0, 24) : [];
+      finish(rooms.length ? '' : 'No open rooms listed.');
+      for (const room of rooms) {
+        if (!room || !/^[A-Z0-9]{4}$/.test(room.room)) continue;
+        const map = GameMaps.MAPS.find(m => m.id === room.mapId);
+        if (!map) continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn wide room-option';
+        button.textContent = `${map.name} · ${room.mode === 'hub' ? 'Social hub' : 'Co-op arena'} · ${room.count}/${room.capacity}`;
+        const detail = document.createElement('small');
+        detail.textContent = `Join ${room.room} · ${room.difficulty}`;
+        button.append(detail);
+        button.onclick = () => joinRoom(nearby ? url : null, room.room);
+        output.append(button);
+      }
+    });
+    probe.on('error', () => finish('Room list unavailable.'));
+    probe.connect().then(() => probe.rooms()).catch(() => finish('Cannot reach this server.'));
+  }
+  $('browseBtn').onclick = () => browseRooms(ui.serverUrl.value.trim(), $('manualResults'), false);
+  ui.serverUrl.oninput = () => {
+    probes.get($('manualResults'))?.();
+    $('manualResults').replaceChildren();
+  };
+
+  function stopNearbyScan(cancelProbes = true) {
     clearInterval(nearbyTimer);
+    if (cancelProbes) for (const finish of probes.values()) finish();
     nearbyTimer = 0;
     if (nearbyBridge?.stopNearbyGames) nearbyBridge.stopNearbyGames();
   }
@@ -100,18 +142,25 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn primary wide';
-        button.textContent = name;
+        button.textContent = `${name} · Join / Create`;
         button.onclick = () => joinRoom(url);
-        $('nearbyList').append(button);
+        const results = document.createElement('div');
+        results.className = 'room-results hint';
+        $('nearbyList').append(button, results);
+        browseRooms(url, results, true);
         nearbyButtons.set(url, button);
       }
       for (const [url, button] of nearbyButtons) {
-        if (!seen.has(url)) { button.remove(); nearbyButtons.delete(url); }
+        if (!seen.has(url)) {
+          const results = button.nextElementSibling;
+          probes.get(results)?.();
+          results.remove(); button.remove(); nearbyButtons.delete(url);
+        }
       }
       const finished = performance.now() >= deadline;
-      if (seen.size) $('nearbyStatus').textContent = 'Tap a server to join or create a room.';
+      if (seen.size) $('nearbyStatus').textContent = 'Choose a nearby room or tap a server to use a code or create a room.';
       if (finished) {
-        stopNearbyScan();
+        stopNearbyScan(false);
         $('nearbyRefresh').disabled = false;
         if (!seen.size) $('nearbyStatus').textContent = 'No servers found. Check that your PC server is running on the same Wi-Fi.';
       }
@@ -133,7 +182,7 @@
     c.on('joined', message => {
       stopNearbyScan();
       ui.joinPanel.classList.add('hidden');
-      ui.roomPanel.classList.remove('hidden');
+      if (!inMatch) ui.roomPanel.classList.remove('hidden');
       ui.roomCodeLabel.textContent = 'ROOM ' + message.room;
       ui.joinBtn.disabled = false;
       setStatus('');
@@ -142,11 +191,35 @@
     c.on('started', message => beginMatch(message));
     c.on('snap', message => { if (buffer) buffer.push(message); });
     c.on('chat', message => addChat(message));
-    c.on('error', message => { setStatus(message.message, true); ui.joinBtn.disabled = false; });
-    c.on('close', () => {
-      if (inMatch) showToast('Disconnected from the server');
-      else setStatus('Disconnected from the server', true);
+    c.on('portal', renderPortal);
+    c.on('error', message => {
+      if ($('portal').open) $('partyHint').textContent = message.message;
+      else if (inMatch) showToast(message.message);
+      else setStatus(message.message, true);
       ui.joinBtn.disabled = false;
+    });
+    c.on('reconnecting', () => {
+      resetControls();
+      $('portal').close();
+      $('connection').textContent = 'Reconnecting… Your spot is held for 30 seconds.';
+      $('connection').classList.remove('hidden');
+    });
+    c.on('close', () => {
+      if (ended) return;
+      $('connection').classList.add('hidden');
+      if (inMatch) {
+        ui.touch.classList.add('hidden');
+        ui.chat.classList.add('hidden');
+        $('portal').close();
+        ui.end.classList.remove('hidden');
+        ui.end.querySelector('h1').textContent = 'Disconnected';
+        $('victoryStats').textContent = 'Could not rejoin. Check your Wi-Fi and try again.';
+        clearInterval(inputTimer);
+        ended = true;
+      } else {
+        ui.leaveBtn.click();
+        setStatus('Disconnected from the server', true);
+      }
     });
   }
 
@@ -169,7 +242,7 @@
     ui.modeSelect.disabled = !host;
   }
 
-  function joinRoom(nearbyUrl) {
+  function joinRoom(nearbyUrl, listing) {
     if (ui.joinBtn.disabled) return;
     const url = nearbyUrl || ui.serverUrl.value.trim();
     if (!url) return setStatus('Enter the server address', true);
@@ -183,7 +256,8 @@
       // Discovered addresses are session-only; they must not change the OTA source.
       if (!nearbyUrl) write('dk3_server_url', url);
       client.join({
-        room: ui.roomCode.value.trim().toUpperCase(),
+        room: listing || ui.roomCode.value.trim().toUpperCase(),
+        fromList: !!listing, listed: $('listed').checked, reconnect: true,
         name: ui.playerName.value.trim(),
         loadout: 'classic',
       });
@@ -208,7 +282,10 @@
     client.chat(text);
     ui.chatInput.value = '';
   };
-  ui.hubLeave.onclick = () => { if (client) client.close(); location.reload(); };
+  ui.hubLeave.onclick = $('leaveArena').onclick = ui.endBtn.onclick = () => {
+    client?.close();
+    location.reload();
+  };
   ui.readyBtn.onclick = () => client && client.ready();
   ui.startBtn.onclick = () => client && client.start();
   ui.leaveBtn.onclick = () => {
@@ -220,8 +297,50 @@
     setStatus('');
     if (nearbyBridge?.scanNearbyGames) scanNearby();
   };
-  ui.backBtn.onclick = () => { location.href = 'index.html'; };
-  ui.endBtn.onclick = () => location.reload();
+  ui.backBtn.onclick = () => { client?.close(); location.href = 'index.html'; };
+
+  function statRow(label, value) {
+    const row = document.createElement('li');
+    const stat = document.createElement('strong');
+    stat.textContent = value;
+    row.append(document.createTextNode(label), stat);
+    return row;
+  }
+
+  for (const option of ui.mapSelect.options) $('portalMap').append(option.cloneNode(true));
+  for (const option of ui.difficultySelect.options) $('portalDifficulty').append(option.cloneNode(true));
+  $('portalBtn').onclick = () => {
+    resetControls();
+    $('portal').showModal();
+  };
+  $('portalClose').onclick = () => $('portal').close();
+  for (const action of ['Join', 'Leave', 'Ready', 'Launch']) {
+    $('party' + action).onclick = () => client.portal(action.toLowerCase());
+  }
+  $('portalMap').onchange = $('portalDifficulty').onchange = () =>
+    client.portal('configure', $('portalMap').value, $('portalDifficulty').value);
+
+  function renderPortal({ players, difficulty, mapId }) {
+    const me = players.find(p => p.id === client.id);
+    const leader = players[0]?.id === client.id;
+    $('partyCount').textContent = `${players.length} / 3 · ${players.length ? 'Party' : 'Form party'}`;
+    $('partyHint').textContent = players.length
+      ? `${players[0].name} leads. Everyone must ready up before entering.`
+      : 'Choose a battlefield with up to two other knights. The rest stay in the hub.';
+    $('portalMap').value = mapId;
+    $('portalDifficulty').value = difficulty;
+    $('portalMap').disabled = $('portalDifficulty').disabled = !leader;
+    $('partyList').replaceChildren(...players.map(p =>
+      statRow(p.name + (p === me ? ' · you' : ''), p.ready ? 'Ready' : 'Waiting')));
+    $('partyJoin').classList.toggle('hidden', !!me);
+    $('partyJoin').disabled = players.length >= 3;
+    $('partyJoin').textContent = players.length >= 3 ? 'Party full' : players.length ? 'Join party' : 'Form party';
+    $('partyReady').classList.toggle('hidden', !me);
+    $('partyReady').textContent = me?.ready ? 'Cancel ready' : 'Ready';
+    $('partyLeave').classList.toggle('hidden', !me);
+    $('partyLaunch').classList.toggle('hidden', !leader);
+    $('partyLaunch').disabled = !players.every(p => p.ready);
+  }
 
   function addChat(message) {
     const line = document.createElement('p');
@@ -289,6 +408,26 @@
     renderer.toneMappingExposure = palette.exposure;
   }
 
+  function makeGate() {
+    // A rotating ring of inlaid light over the compass, visible from above.
+    const gate = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial({ color: 0x63ffe1, transparent: true,
+      opacity: .88, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.12, 2.2, 64), material);
+    ring.rotation.x = -Math.PI / 2;
+    gate.add(ring);
+    const crystal = new THREE.OctahedronGeometry(.18);
+    for (let i = 0; i < 8; i++) {
+      const gem = new THREE.Mesh(crystal, material);
+      gem.position.set(2.16 * Math.cos(i * Math.PI / 4), .18, 2.16 * Math.sin(i * Math.PI / 4));
+      gem.scale.y = 2;
+      gate.add(gem);
+    }
+    gate.position.y = .15;
+    currentMap.root.add(gate);
+    return gate;
+  }
+  let gate = null;
   function initArena(mapId, seed) {
     if (!renderer) initRenderer();
     if (currentMap) { GameMaps.dispose(currentMap, scene); currentMap = null; }
@@ -298,6 +437,7 @@
     for (const el of labelEls.values()) el.remove();
     labelEls.clear();
     currentMap = GameMaps.build(scene, mapId, Sim.ARENA_R, mulberry32(seed || 1));
+    gate = matchMode === 'hub' ? makeGate() : null;
     applyPalette(currentMap.palette);
     camera.position.set(0, 21, 16);
     camera.lookAt(0, 0.6, 0);
@@ -420,6 +560,8 @@
       const moving = Math.hypot(player.x - entry.lastX, player.z - entry.lastZ) > 0.02;
       entry.lastX = player.x; entry.lastZ = player.z;
       entry.wrap.position.set(player.x, 0, player.z);
+      entry.wrap.rotation.z = player.downed ? Math.PI / 2 : 0;
+      if (player.downed) entry.wrap.position.y = .45;
       entry.wrap.rotation.y = player.facing;
       play(entry, moving ? entry.anim.run : entry.anim.idle);
       entry.mixer.update(dt);
@@ -479,8 +621,10 @@
       const key = 'p' + player.id;
       seen.add(key);
       const el = labelFor(key, 'player');
-      el.querySelector('span').textContent = player.name + (player.downed ? ' · DOWN' : '');
-      el.querySelector('i').style.width = clamp(player.hp / player.maxHp * 100, 0, 100) + '%';
+      const status = player.offline ? ' · Reconnecting' : !player.downed ? '' :
+        player.aid ? ` · Reviving ${Math.round(player.aid * 100)}%` : ` · Down ${Math.ceil(player.reviveTimer || 0)}s`;
+      el.querySelector('span').textContent = player.name + status;
+      el.querySelector('i').style.width = clamp((player.aid || player.hp / player.maxHp) * 100, 0, 100) + '%';
       positionLabel(el, player.x, 2.5, player.z);
     }
     for (const enemy of state.enemies) {
@@ -498,7 +642,8 @@
   }
 
   function updateHud(state) {
-    ui.playerHud.replaceChildren(...state.players.map(player => {
+    const team = matchMode === 'hub' ? state.players.filter(player => player.id === client.id) : state.players;
+    ui.playerHud.replaceChildren(...team.map(player => {
       const row = document.createElement('div');
       row.className = 'hud-player'
         + (client && player.id === client.id ? ' me' : '')
@@ -516,7 +661,7 @@
     ui.waveText.textContent = matchMode === 'hub'
       ? 'HUB · ' + state.players.length + (state.players.length === 1 ? ' knight' : ' knights')
       : 'WAVE ' + state.wave + ' / ' + Sim.MAX_WAVE;
-    ui.goldText.textContent = 'Gold ' + state.gold;
+    ui.goldText.textContent = matchMode === 'hub' ? 'Room ' + client.room : 'Gold ' + state.gold;
     const boss = matchMode === 'hub' ? null : state.enemies.find(enemy => enemy.boss);
     ui.bossWrap.classList.toggle('hidden', !boss);
     if (boss) {
@@ -535,11 +680,23 @@
     }
     const me = state.players.find(player => client && player.id === client.id);
     if (me) ui.potionCount.textContent = '×' + me.potions;
+    const fallen = state.players.find(p => p.downed && !p.offline && p !== me);
+    const hint = me?.downed ? `Returning in ${Math.ceil(me.reviveTimer || 0)}s` : fallen ?
+      (fallen.aid ? `Reviving ${fallen.name} · ${Math.round(fallen.aid * 100)}%` : `Stand by ${fallen.name} for 2s to revive`) : '';
+    if ($('aidHint').textContent !== hint) {
+      $('aidHint').textContent = hint;
+      $('aidHint').classList.toggle('hidden', !hint);
+    }
   }
 
   function followCamera(state, dt) {
     const me = state.players.find(player => client && player.id === client.id) || state.players[0];
     if (!me) return;
+    currentMap.update(lastTs * .001, me.x, me.z);
+    if (gate) {
+      gate.rotation.y = lastTs * .0004;
+      gate.position.y = .18 + Math.sin(lastTs * .002) * .08;
+    }
     camera.position.lerp(new THREE.Vector3(me.x, 21, me.z + 16), 1 - Math.pow(0.0015, dt));
     camera.lookAt(me.x, 0.6, me.z);
     sun.target.position.set(me.x, 0, me.z);
@@ -556,6 +713,10 @@
     followCamera(state, dt);
     if (state.won && !ended) {
       ended = true;
+      ui.toast.classList.remove('show');
+      $('victoryStats').textContent = `${state.wave} waves · ${state.score} points · ${state.gold} gold`;
+      $('highlights').replaceChildren(...state.players.map(p =>
+        statRow(p.name, `${p.kills} kills · ${p.damageDealt || 0} damage · ${p.revives || 0} revives`)));
       clearInterval(inputTimer);
       ui.touch.classList.add('hidden');
       ui.end.classList.remove('hidden');
@@ -564,6 +725,14 @@
 
   /* ---------------- match lifecycle ---------------- */
   function beginMatch(message) {
+    $('connection').classList.add('hidden');
+    $('portal').close();
+    if (message.resumed && currentMap && inMatch && matchMode === message.mode && currentMap.id === message.mapId) {
+      buffer.clear();
+      showToast('Rejoined room ' + client.room);
+      return;
+    }
+    resetControls();
     inMatch = true;
     ended = false;
     lastWave = 0;
@@ -573,6 +742,10 @@
     ui.hud.classList.remove('hidden');
     ui.touch.classList.remove('hidden');
     ui.chat.classList.toggle('hidden', matchMode !== 'hub');
+    $('portalBtn').classList.toggle('hidden', matchMode !== 'hub');
+    $('leaveArena').classList.toggle('hidden', matchMode === 'hub');
+    ui.btnAttack.classList.toggle('hidden', matchMode === 'hub');
+    ui.btnPotion.classList.toggle('hidden', matchMode === 'hub');
     ui.chatLog.replaceChildren();
     ui.end.classList.add('hidden');
     ui.banner.classList.add('hidden');
@@ -597,6 +770,13 @@
   /* ---------------- input ---------------- */
   const input = { joyX: 0, joyZ: 0, attack: false, potion: false };
   const keys = new Set();
+  function resetControls() {
+    keys.clear();
+    joyReset();
+    input.attack = input.potion = false;
+    ui.btnAttack.classList.remove('pressed');
+  }
+  addEventListener('blur', resetControls);
   function moveVector() {
     let x = input.joyX, z = input.joyZ;
     if (keys.has('a') || keys.has('arrowleft')) x -= 1;
@@ -608,6 +788,8 @@
     return { x, z };
   }
   addEventListener('keydown', event => {
+    if (!inMatch || ended || $('portal').open || event.target.closest('input,select')) return;
+    if (event.key === ' ' && event.target.closest('button')) return;
     const key = event.key.toLowerCase();
     keys.add(key);
     if (event.key === ' ') { input.attack = true; event.preventDefault(); }

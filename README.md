@@ -76,7 +76,19 @@ in a browser at `http://127.0.0.1:8123/3d/online.html`.
 In the Android app, open **Co-op Online → Nearby games** while the PC server
 is running. With both phones and the PC on the same Wi-Fi, enter your room
 code (leave it blank to create a room), then tap the PC server's name. Each
-phone must select the same server; the host shares the room code.
+phone must select the same server. To let others join without a code, check
+**List my new room on this server** before creating it. Open rooms appear under
+the server name or via **Browse rooms** for a manual address.
+
+In a running hub, tap **Co-op portal** to form or join a party of up to three.
+The party leader picks the map and difficulty. Everyone taps **Ready**, then
+the leader taps **Enter arena**. Changing the destination resets readiness.
+Knights outside the party stay in the hub.
+
+Stand beside a fallen teammate for two seconds to revive them in place. Without
+aid they return to the center after eight seconds. Victory shows kills, damage
+and revives. On connection loss, keep the game open: it automatically tries to
+reclaim the same hero for 30 seconds. Leaving intentionally releases the seat.
 
 The server announces `_dragonknight._tcp` via mDNS (UDP 5353) and listens for
 game connections on TCP 8787 by default. Allow Node.js on the PC's private
@@ -90,6 +102,10 @@ prototype permits cleartext `ws://` for LAN play; use `wss://` for any public
 server. Touch controls (joystick, attack, potion) and WASD/Space/Q on desktop
 drive the same input intents. In the hub, the chat panel sends messages to
 everyone in the room and the HUD shows the knight count instead of waves.
+
+## Offline world explorer — `world/index.html`
+Open the file directly in a browser for a self-contained tour of all six maps.
+It includes Three.js and the world models. No installation or server is needed.
 
 ## 2D — `index.html`
 GBA 3/4 top-down view, canvas-drawn shaded sprites, tile world with camera.
