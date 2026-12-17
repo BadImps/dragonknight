@@ -17,6 +17,7 @@
   const MAX_WAVE = 10;
   const WAVE_DELAY = 3;
   const REVIVE_TIME = 8;
+  const AID_TIME = 2, AID_RANGE = 3;
 
   const HERO = Object.freeze({
     speed: 7.6, damage: 16, maxHp: 120, range: 4.2,
@@ -121,7 +122,7 @@
       x: Math.cos(angle) * 6, z: Math.sin(angle) * 6, facing: angle,
       hp: HERO.maxHp, maxHp: HERO.maxHp, damage: HERO.damage,
       attackCd: 0, potions: DIFFICULTY[world.difficulty].potions,
-      kills: 0, downed: false, reviveTimer: 0,
+      kills: 0, damageDealt: 0, revives: 0, downed: false, reviveTimer: 0, aid: 0, offline: false,
       input: { moveX: 0, moveZ: 0, attack: false, potion: false, seq: 0 },
     };
     world.players.set(player.id, player);
@@ -191,7 +192,7 @@
   function nearestPlayer(world, enemy) {
     let best = null, bestDistance = Infinity;
     for (const player of world.players.values()) {
-      if (player.downed) continue;
+      if (player.downed || player.offline) continue;
       const distance = Math.hypot(player.x - enemy.x, player.z - enemy.z);
       if (distance < bestDistance) { bestDistance = distance; best = player; }
     }
@@ -202,6 +203,7 @@
     player.attackCd = HERO.attackCd;
     let target = null, bestDistance = Infinity;
     for (const enemy of world.enemies) {
+      if (enemy.dead) continue;
       const distance = Math.hypot(enemy.x - player.x, enemy.z - player.z) - enemy.r;
       if (distance <= HERO.range && distance < bestDistance) {
         bestDistance = distance; target = enemy;
@@ -209,6 +211,7 @@
     }
     if (!target) return null;
     player.facing = Math.atan2(target.x - player.x, target.z - player.z);
+    player.damageDealt += Math.min(target.hp, player.damage);
     target.hp -= player.damage;
     if (target.hp <= 0 && !target.dead) {
       target.dead = true;
@@ -219,19 +222,31 @@
     return target;
   }
 
+  function recover(world, player, dt) {
+    const helper = [...world.players.values()].find(other => !other.downed && !other.offline &&
+      Math.hypot(other.x - player.x, other.z - player.z) <= AID_RANGE);
+    player.aid = helper ? player.aid + dt : 0;
+    player.reviveTimer -= dt;
+    if (player.aid >= AID_TIME) {
+      helper.revives++;
+    } else if (player.reviveTimer <= 0) {
+      player.x = 0; player.z = 0;
+    } else return;
+    player.downed = false;
+    player.aid = player.reviveTimer = 0;
+    player.hp = Math.round(player.maxHp * .5);
+  }
+
   function step(world, dt) {
+    if (world.waveState === 'won') return world;
     dt = clamp(Number(dt) || 0, 0, 0.1);
     world.time += dt;
     world.tick++;
 
     for (const player of world.players.values()) {
+      if (player.offline) continue;
       if (player.downed) {
-        player.reviveTimer -= dt;
-        if (player.reviveTimer <= 0) {
-          player.downed = false;
-          player.x = 0; player.z = 0;
-          player.hp = Math.round(player.maxHp * 0.5);
-        }
+        recover(world, player, dt);
         continue;
       }
       const input = player.input;
@@ -258,6 +273,7 @@
     }
 
     for (const enemy of world.enemies) {
+      if (enemy.dead) continue;
       const target = nearestPlayer(world, enemy);
       if (!target) continue;
       const dx = target.x - enemy.x, dz = target.z - enemy.z;
@@ -316,6 +332,8 @@
         id: player.id, name: player.name, loadout: player.loadout,
         x: round2(player.x), z: round2(player.z), facing: round2(player.facing),
         hp: Math.round(player.hp), maxHp: player.maxHp, kills: player.kills,
+        damageDealt: Math.round(player.damageDealt), revives: player.revives,
+        aid: round2(player.aid / AID_TIME), reviveTimer: round2(player.reviveTimer), offline: player.offline,
         downed: player.downed, potions: player.potions,
       })),
       enemies: world.enemies.map(enemy => ({

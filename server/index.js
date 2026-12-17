@@ -47,10 +47,13 @@ const newCode = rooms => {
 };
 
 class Room {
-  constructor(code, hub) {
+  constructor(code, hub, listed = false) {
     this.code = code;
     this.hub = hub;
     this.clients = new Map();
+    this.listed = listed;
+    this.party = new Set();
+    this.destination = null;
     this.hostId = null;
     this.mapId = 'highland';
     this.difficulty = 'Normal';
@@ -79,6 +82,24 @@ class Room {
     });
   }
 
+  get listing() {
+    const capacity = this.mode === 'hub' ? MAX_HUB_PLAYERS : MAX_PLAYERS;
+    if (!this.listed || this.clients.size >= capacity || (this.started && this.mode === 'coop')) return null;
+    return { room: this.code, mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
+      count: this.clients.size, capacity };
+  }
+
+  welcome(client, resumed = false) {
+    if (client.reconnect) client.token = crypto.randomBytes(24).toString('hex');
+    send(client.ws, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId, token: client.token, resumed });
+    if (!this.started) return this.lobby();
+    send(client.ws, {
+      t: 'started', mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
+      seed: this.world.seed, tickRate: 1000 / TICK_MS, late: true, resumed,
+    });
+    if (this.mode === 'hub') this.portalState();
+  }
+
   join(client, data) {
     const hub = this.mode === 'hub';
     if (this.started && !hub) return 'Match already started';
@@ -86,27 +107,105 @@ class Room {
     client.name = cleanName(data.name);
     client.loadout = typeof data.loadout === 'string' ? data.loadout.slice(0, 24) : 'classic';
     client.ready = false;
+    client.reconnect = data.reconnect === true;
+    client.token = null;
     client.room = this;
     this.clients.set(client.id, client);
     if (!this.hostId) this.hostId = client.id;
-    send(client.ws, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId });
     if (this.started && this.world) {
       // The hub stays open: late arrivals slip into the running world.
       Sim.addPlayer(this.world, { id: client.id, name: client.name, loadout: client.loadout });
-      send(client.ws, {
-        t: 'started', mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
-        seed: this.world.seed, tickRate: 1000 / TICK_MS, late: true,
-      });
-    } else {
-      this.lobby();
     }
+    this.welcome(client);
     return null;
+  }
+
+  disconnect(client) {
+    if (!client.token || !this.started) return this.leave(client.id);
+    Sim.applyInput(this.world, client.id, {});
+    const player = this.world.players.get(client.id);
+    player.offline = true;
+    player.aid = 0;
+    client.expiry = setTimeout(() => this.leave(client.id), this.hub.reserveMs);
+    if (this.party.delete(client)) this.portalState();
+  }
+
+  resume(client, token) {
+    if (!this.started || typeof token !== 'string' || !token) return false;
+    const prior = [...this.clients.values()].find(member => member.token === token);
+    if (!prior) return false;
+    // A broken Wi-Fi connection can still appear open on the server.
+    clearTimeout(prior.expiry);
+    prior.room = null;
+    prior.ws.terminate();
+    this.party.delete(prior);
+    Object.assign(client, { id: prior.id, room: this, name: prior.name, loadout: prior.loadout, reconnect: true });
+    this.clients.set(client.id, client);
+    this.world.players.get(client.id).offline = false;
+    this.welcome(client, true);
+    return true;
+  }
+
+  portalState() {
+    if (!this.party.size) this.destination = null;
+    this.broadcast({ t: 'portal', ...(this.destination || { mapId: this.mapId, difficulty: this.difficulty }),
+      players: [...this.party].map(({ id, name, ready }) => ({ id, name, ready })) });
+  }
+
+  portal(client, message) {
+    const fail = message => send(client.ws, { t: 'error', message });
+    if (!this.started || this.mode !== 'hub') return fail('Enter a social hub first');
+    const leader = this.party.values().next().value;
+    switch (message.action) {
+      case 'join':
+        if (this.party.size >= MAX_PLAYERS) return fail('The portal party is full');
+        if (!leader) this.destination = { mapId: this.mapId, difficulty: this.difficulty };
+        this.party.add(client);
+        client.ready = false;
+        break;
+      case 'leave':
+        this.party.delete(client);
+        break;
+      case 'ready':
+        if (!this.party.has(client)) return fail('Join the party first');
+        client.ready = !client.ready;
+        break;
+      case 'configure':
+        if (leader !== client) return fail('Only the party leader can change the portal');
+        if (mapFor(message.mapId).id !== message.mapId ||
+            typeof message.difficulty !== 'string' || !Object.hasOwn(Sim.DIFFICULTY, message.difficulty)) {
+          return fail('Choose a battlefield and difficulty');
+        }
+        this.destination = { mapId: message.mapId, difficulty: message.difficulty };
+        for (const member of this.party) member.ready = false;
+        break;
+      case 'launch': {
+        if (leader !== client) return fail('Only the party leader can launch');
+        const party = [...this.party];
+        if (party.some(c => !c.ready || c.ws.readyState !== WebSocket.OPEN)) return fail('Waiting for the party');
+        const arena = new Room(newCode(this.hub.rooms), this.hub);
+        Object.assign(arena, this.destination, { mode: 'coop' });
+        this.hub.rooms.set(arena.code, arena);
+        this.party.clear();
+        for (const member of party) {
+          this.leave(member.id);
+          arena.join(member, member);
+        }
+        arena.start(leader);
+        break;
+      }
+      default: return fail('Unknown portal action');
+    }
+    this.portalState();
   }
 
   leave(id) {
     const client = this.clients.get(id);
     if (!client) return;
+    clearTimeout(client.expiry);
+    client.room = null;
     this.clients.delete(id);
+    if (this.party.delete(client)) this.portalState();
     if (this.world) Sim.removePlayer(this.world, id);
     if (this.hostId === id) this.hostId = this.clients.keys().next().value || null;
     if (this.clients.size === 0) {
@@ -125,7 +224,11 @@ class Room {
       if (typeof message.mapId === 'string' && mapFor(message.mapId).id === message.mapId) {
         this.mapId = message.mapId;
       }
-      if (Sim.DIFFICULTY[message.difficulty]) this.difficulty = message.difficulty;
+      if (message.mode === 'coop' && this.clients.size > MAX_PLAYERS) {
+        this.lobby();
+        return send(client.ws, { t: 'error', message: 'Use the hub portal to form a party of up to three' });
+      }
+      if (typeof message.difficulty === 'string' && Object.hasOwn(Sim.DIFFICULTY, message.difficulty)) this.difficulty = message.difficulty;
       if (message.mode === 'hub' || message.mode === 'coop') this.mode = message.mode;
     }
     this.lobby();
@@ -154,6 +257,7 @@ class Room {
       tickRate: 1000 / TICK_MS,
     });
     this.timer = setInterval(() => this.tick(), TICK_MS);
+    if (this.mode === 'hub') this.portalState();
   }
 
   input(client, message) {
@@ -174,13 +278,14 @@ class Room {
   }
 
   tick() {
-    if (!this.world) return;
+    if (!this.world || [...this.clients.values()].every(c => c.expiry)) return;
     Sim.step(this.world, TICK_DT);
     this.tickCount++;
     if (this.tickCount % SNAPSHOT_EVERY === 0) this.broadcast({ t: 'snap', ...Sim.snapshot(this.world) });
   }
 
   stop() {
+    for (const client of this.clients.values()) clearTimeout(client.expiry);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.started = false;
@@ -190,7 +295,7 @@ class Room {
 
 function createGameServer(options = {}) {
   const rooms = new Map();
-  const hub = { rooms };
+  const hub = { rooms, reserveMs: options.reserveMs ?? 30000 };
   const apkPath = options.apkPath || path.join(__dirname, '..', 'android', 'build', 'outputs', 'apk', 'release', 'dragonknight-android-release.apk');
   const buildFile = path.join(__dirname, '..', 'android', 'build.gradle');
   let apkCache = null;
@@ -273,18 +378,34 @@ function createGameServer(options = {}) {
       if (!message || typeof message !== 'object' || typeof message.t !== 'string') return;
       handle(client, message, hub);
     });
-    ws.on('close', () => { if (client.room) client.room.leave(client.id); client.room = null; });
+    ws.on('close', () => { if (client.room) client.room.disconnect(client); });
     ws.on('error', () => {});
   });
 
   function handle(client, message, hub) {
     switch (message.t) {
+      case 'rooms': {
+        const rooms = [];
+        for (const room of hub.rooms.values()) {
+          const listing = room.listing;
+          if (listing) rooms.push(listing);
+          if (rooms.length === 24) break;
+        }
+        return send(client.ws, { t: 'rooms', rooms });
+      }
+      case 'portal': return client.room?.portal(client, message);
+      case 'resume':
+        if (client.room || !hub.rooms.get(message.room)?.resume(client, message.token)) {
+          send(client.ws, { t: 'error', message: 'Rejoin expired. Join another room.' });
+        }
+        return;
       case 'join': {
         if (client.room) return send(client.ws, { t: 'error', message: 'Already in a room' });
-        let code = String(message.room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        let code = typeof message.room === 'string' ? message.room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) : '';
         if (!code) code = newCode(hub.rooms);
         let room = hub.rooms.get(code);
-        if (!room) { room = new Room(code, hub); hub.rooms.set(code, room); }
+        if (message.fromList && !room?.listing) return send(client.ws, { t: 'error', message: 'Room unavailable. Refresh the list.' });
+        if (!room) { room = new Room(code, hub, message.listed === true); hub.rooms.set(code, room); }
         const error = room.join(client, message);
         if (error) send(client.ws, { t: 'error', message: error });
         return;
