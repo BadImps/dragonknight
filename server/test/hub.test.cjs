@@ -115,7 +115,11 @@ test('a hub portal sends only the ready party to its own configured arena', asyn
   await portal(ally, 'join');
   await portal(third, 'join');
   await portal(observer, 'join', 'error');
+  await portal(observer, 'ready', 'error');
+  await portal(third, 'leave');
+  await portal(third, 'join');
   await portal(ally, 'configure', 'error', { mapId: 'winterfell' });
+  await portal(leader, 'configure', 'error', { mapId: 'forge', difficulty: 'constructor' });
   await portal(ally, 'ready');
   const changed = await portal(leader, 'configure', 'portal', { mapId: 'forge', difficulty: 'Hard' });
   assert.ok(changed.players.every(p => !p.ready));
@@ -139,9 +143,10 @@ test('lost sockets can reclaim their hero once; reservations expire and leave re
   await request(a, { t: 'start' }, 'started');
   const world = server.rooms.get(room).world;
   world.players.get(id).hp = 42;
-  const closed = next(a, 'close');
+  const closed = next(a, 'reconnecting');
   a.ws.terminate();
   await closed;
+  a.close(); // hand over to a fresh transport rather than retrying automatically
   const resume = { t: 'resume', room, token };
   await request(stranger, { ...resume, token: 'invalid' }, 'error');
   const started = next(b, 'started');
@@ -151,7 +156,10 @@ test('lost sockets can reclaim their hero once; reservations expire and leave re
   assert.equal((await started).seed, world.seed);
   assert.equal((await next(b, 'snap')).players[0].hp, 42);
   await request(stranger, resume, 'error');
+  const dropped = next(b, 'reconnecting');
   b.ws.terminate();
+  await dropped;
+  b.close();
   await new Promise(resolve => setTimeout(resolve, 650));
   assert.equal(server.rooms.size, 0);
   await request(stranger, { ...resume, token: joined.token }, 'error');

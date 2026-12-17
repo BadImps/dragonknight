@@ -44,6 +44,7 @@
     function sample() {
       if (!snapshots.length) return null;
       const latest = snapshots[snapshots.length - 1];
+      if (latest.won) return latest;
       const target = latest.time - delay / 1000;
       let a = snapshots[0], b = snapshots[0];
       if (target >= latest.time) {
