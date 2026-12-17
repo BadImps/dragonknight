@@ -71,3 +71,11 @@ test('clear empties the buffer', () => {
   assert.equal(buffer.size(), 0);
   assert.equal(buffer.sample(), null);
 });
+
+test('victory displays final highlights immediately even when simulation time stops', () => {
+  const buffer = Net.createBuffer({ delay: 120 });
+  buffer.push(snap(1, [player('p1', 0, 0)]));
+  buffer.push(snap(1.1, [{ ...player('p1', 1, 1), revives: 2 }], { won: true, waveState: 'won' }));
+  assert.equal(buffer.sample().won, true);
+  assert.equal(buffer.sample().players[0].revives, 2);
+});

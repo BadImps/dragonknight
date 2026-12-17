@@ -161,3 +161,27 @@ test('lost sockets can reclaim their hero once; reservations expire and leave re
   await request(stranger, { t: 'ping' }, 'pong');
   assert.equal(server.rooms.size, 0);
 });
+
+test('the game client browses rooms and resumes after a dropped connection', async t => {
+  const { clients: [a, b], server } = await setup(t, 2);
+  const joined = next(a, 'joined');
+  a.join({ name: 'Host', listed: true, reconnect: true });
+  const { room, id } = await joined;
+  const listing = next(b, 'rooms');
+  b.rooms();
+  assert.equal((await listing).rooms[0].room, room);
+  const launched = next(a, 'started');
+  a.start();
+  await launched;
+  const party = next(a, 'portal', m => m.players.length === 1);
+  a.portal('join');
+  assert.equal((await party).players[0].id, id);
+  const restored = next(a, 'started', m => m.resumed);
+  server.rooms.get(room).clients.get(id).ws.terminate();
+  await restored;
+  assert.equal(a.id, id);
+  assert.equal(a.started, true);
+  a.close();
+  await request(b, { t: 'ping' }, 'pong');
+  assert.equal(server.rooms.size, 0);
+});
