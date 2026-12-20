@@ -44,8 +44,8 @@ test('requested controls and vector hero are removed; local 3D stage replaces th
 });
 test('character selection follows the game menu theme and card format', () => {
   const html = fs.readFileSync(file, 'utf8');
-  for (const token of ['#121a24', '#08070d', 'rgba(231,200,130,.34)', '#e7c882',
-    'Georgia', 'Trebuchet MS', 'class="menu-card"', 'class="eyebrow"', 'class="title"', 'class="subtitle"']) {
+  for (const token of ['3d/ui/menu.css', 'var(--dk-ink)', 'var(--dk-sans)',
+    'class="menu-card"', 'class="eyebrow"', 'class="title"', 'class="subtitle"']) {
     assert.ok(html.includes(token), 'menu token present: ' + token);
   }
   assert.doesNotMatch(html, /data:font\/woff2|fonts\.googleapis/i);
@@ -70,9 +70,34 @@ test('Vexmourn is an archer and Zephyrax a mage; skeletons stay enemy-only', () 
     'skeletons remain wired to the enemy models');
   assert.match(game, /soldier: \{ model: 'soldier'/, 'undead soldier enemy still spawns');
 });
-test('Enter World launches the portrait game, not the old preview overlay', () => {
+test('Enter World needs a selected hero and a visible name', () => {
   const html = fs.readFileSync(file, 'utf8');
-  assert.ok(/location\.assign\(.*launch/i.test(html), 'Enter World navigates to the game launch URL');
+  const field = { value: '' };
+  const button = {};
+  let hero = {};
+  const context = { slot:null,nameInput: field, currentHero: () => hero, $: () => button };
+  vm.runInNewContext(html.match(/function enteredName\(\)[\s\S]*?function validateName\(\)[\s\S]*?\n}/)[0], context);
+  for (const value of ['', '   ', ' \u200b\u2060 ']) {
+    field.value = value;
+    context.validateName();
+    assert.equal(button.disabled, true);
+  }
+  field.value = '  Aria  ';
+  context.validateName();
+  assert.equal(context.enteredName(), 'Aria');
+  context.slot={name:'Lyra'};
+  assert.equal(context.enteredName(),'Lyra');
+  assert.equal(button.disabled, false);
+  hero = null;
+  context.validateName();
+  assert.equal(button.disabled, true);
+});
+test('saving a hero returns home before entering the world', () => {
+  const html = fs.readFileSync(file, 'utf8');
+  const handler = html.match(/\$\('enterWorld'\)\.onclick=\(\)=>\{([\s\S]*?)\n\};/)?.[1] || '';
+  assert.match(handler, /Warband\.save\(profile\)/);
+  assert.match(handler, /Warband\.select\(profile\.id\)/);
+  assert.match(handler, /returnHome\(\)/);
   assert.doesNotMatch(html, /\$\('enterWorld'\)\.onclick=\(\)=>showWorld/);
   const api = domain();
   for (const hero of api.SAMPLE_HEROES) {
@@ -80,13 +105,12 @@ test('Enter World launches the portrait game, not the old preview overlay', () =
     assert.ok(hero.map, hero.id + ' has an in-game map');
   }
 });
-test('Back returns to the previous page with a game-home fallback', () => {
+test('Back returns directly to the game home', () => {
   const html = fs.readFileSync(file, 'utf8');
   const handler = html.match(/\$\('back'\)\.onclick=\(\)=>\{([\s\S]*?)\n\};/)?.[1] || '';
   assert.ok(handler, 'Back handler exists');
-  assert.match(handler, /history\.back\(\)/, 'uses real browser back navigation');
-  assert.match(handler, /new URL\('mobile\.html',location\.href\)/, 'falls back to the game home');
-  assert.match(handler, /location\.assign\(home\.href\)/, 'fallback navigates');
+  assert.match(handler, /returnHome\(\)/);
+  assert.match(html, /new URL\('mobile\.html', location\.href\)/);
   assert.doesNotMatch(html, /You are at the character-selection screen/, 'no stale "already here" notice');
   assert.doesNotMatch(html, /historyIds/, 'removed the old roster-only back stack');
 });

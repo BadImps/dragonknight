@@ -37,6 +37,10 @@ final class Updater {
     private Updater() {}
 
     static void check(Activity activity, String manifestUrl) {
+        if (activity.getPackageName().endsWith(".preview")) {
+            toast(activity, "Preview builds update through your private download link.");
+            return;
+        }
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             try {

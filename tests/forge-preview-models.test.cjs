@@ -17,11 +17,10 @@ test('Forge previews clone gameplay models and pause on screen leave', () => {
   assert.match(game, /window\.__dk3forge\.createPreview = function/);
 });
 
-test('New Game has one-time launch URL and no Bestiary controls', () => {
+test('home launches once and has no Bestiary controls', () => {
   assert.match(read('mobile.html'), /history\.replaceState\(history\.state, '', clean\.href\)/);
-  assert.match(read('character-select.html'), /sessionStorage\.setItem\('dk3_launch_ticket',ticket\)/);
-  assert.match(read('mobile.html'), /sessionStorage\.getItem\('dk3_launch_ticket'\) === ticket/);
-  assert.match(read('mobile.html'), /sessionStorage\.removeItem\('dk3_launch_ticket'\)/);
+  assert.match(read('3d/ui/menu.js'), /sessionStorage\.setItem\('dk3_pending_config'/);
+  assert.match(read('3d/ui/menu.js'), /launch: '1', loadout: hero\.loadout, map/);
   assert.match(game, /for \(const key of \['launch', 'loadout', 'map'\]\) clean\.searchParams\.delete\(key\)/);
   assert.doesNotMatch(read('3d/ui/menu.js'), /bestiary/i);
   assert.doesNotMatch(read('3d/index.html'), /bestiary/i);
@@ -80,11 +79,13 @@ test('stronger, larger grey wolf and mutant variants spawn and appear in the For
   assert.match(game, /const t = ENEMY_TYPES\[type\]/);
 });
 
-test('resting joystick is visible in play and attack controls retain their hit zones at ten percent opacity', () => {
+test('resting joystick is visible in play and attack controls retain full hit zones at reduced opacity', () => {
   const html = read('3d/index.html');
-  assert.match(html, /#btnAttack, #btnDash, #btnPotion \{ opacity: 0\.1; \}/);
+  assert.match(html, /#btnAttack \{ opacity: 0\.35; \}/);
+  assert.match(html, /#btnDash, #btnPotion \{ opacity: 0\.25; \}/);
+  assert.match(html, /#btnAbility \{ opacity: 0\.5; \}/);
   assert.match(html, /body:not\(\.inGame\) #joyBase/);
   assert.doesNotMatch(html, /#joyBase \{[^}]*display: none/);
   assert.match(game, /function hideJoystick\(\)[\s\S]*removeProperty\('left'\)/);
-  assert.match(game, /if \(inCircle\(p, attackBtn\(\)\)\) \{ tryAttack\(\)/);
+  assert.match(game, /if \(inCircle\(p, attackBtn\(\)\)\) \{ beginCharge\(/);
 });

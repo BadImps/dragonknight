@@ -1,0 +1,320 @@
+'use strict';
+// Presentation only. The simulation owns strike timing, damage and dash targets.
+window.CombatFX = (() => {
+  const ice = 0x55deff, fire = 0xff6026, gold = 0xffc14a;
+  const TAU = 2*Math.PI;
+  const element = type => type === 'ice' ? ice : type === 'wyrm' ? 0xff3830 : fire;
+
+  function create(scene, camera) {
+    // A single dynamic triangle batch. Reserve space for telegraphs by drawing
+    // them first; under heavy load it is the decorative sparks that drop out.
+    const capacity = 12288;
+    const geo = new THREE.BufferGeometry();
+    const xyz = new THREE.BufferAttribute(new Float32Array(capacity*3),3);
+    const rgba = new THREE.BufferAttribute(new Uint8Array(capacity*4),4,true);
+    const halo = new THREE.BufferAttribute(new Int8Array(capacity*2),2);
+    geo.setAttribute('halo',halo.setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('position',xyz.setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('tint',rgba.setUsage(THREE.DynamicDrawUsage));
+    const mesh = new THREE.Mesh(geo,new THREE.ShaderMaterial({
+      side:THREE.DoubleSide, transparent:true, depthWrite:false,
+      vertexShader:`attribute vec4 tint; attribute vec2 halo; varying vec4 ink; varying vec2 offset;
+        void main(){ink=tint;offset=halo;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec4 ink; varying vec2 offset;
+        void main(){float f=max(0.,1.-dot(offset,offset));gl_FragColor=vec4(ink.rgb,ink.a*f*f*f);}`
+    }));
+    mesh.name='combat-strokes';
+    mesh.frustumCulled=false;
+    mesh.renderOrder=50;
+    mesh.visible=false;
+    scene.add(mesh);
+    const right=new THREE.Vector3(), up=new THREE.Vector3();
+    const scratch=Array.from({length:12},()=>new THREE.Vector3());
+    const sparks=[], events=[], flashes=new Map();
+    let count=0, reduced=false;
+    function vertex(p,c,a){
+      xyz.setXYZ(count,p.x,p.y,p.z);
+      halo.setXY(count,0,0);
+      rgba.setXYZW(count++,c>>>16,(c>>8)&255,c&255,255*a);
+    }
+    function quad(a,b,c,d,color,alpha,end=alpha){
+      if(count+6>capacity)return;
+      vertex(a,color,alpha);vertex(b,color,alpha);vertex(c,color,end);
+      vertex(a,color,alpha);vertex(c,color,end);vertex(d,color,end);
+    }
+    function ring(x,y,z,r,width,color,alpha){
+      const [a,b,c,d]=scratch;
+      const inner=Math.max(0,r-width);
+      a.set(x,y,z+inner); b.set(x,y,z+r);
+      for(let i=1;i<=36;i++){
+        const u=Math.sin(i*TAU/36),v=Math.cos(i*TAU/36);
+        c.set(x+r*u,y,z+r*v);d.set(x+inner*u,y,z+inner*v);
+        quad(a,b,c,d,color,alpha);a.copy(d);b.copy(c);
+      }
+    }
+    // Tapered billboards are built in the camera plane, even for head-on hits.
+    function flare(x,y,z,r,angle,color,alpha,aspect){
+      const [a,b,c,d,u,v]=scratch;
+      const s=Math.sin(angle),t=Math.cos(angle);
+      u.copy(right).multiplyScalar(t*r).addScaledVector(up,s*r);
+      v.copy(up).multiplyScalar(t*r*aspect).addScaledVector(right,-s*r*aspect);
+      a.set(x,y,z).add(u);b.set(x,y,z).add(v);
+      c.set(x,y,z).sub(u);d.set(x,y,z).sub(v);
+      quad(a,b,c,d,color,alpha);
+    }
+    // Soft light in the existing triangle batch, without a full-screen bloom pass.
+    function glow(x,y,z,r,color,alpha){
+      if(reduced||count+6>capacity)return;
+      const [a,b,c,d]=scratch;
+      a.set(x,y,z).addScaledVector(right,-r).addScaledVector(up,-r);
+      b.copy(a).addScaledVector(right,2*r);
+      c.copy(b).addScaledVector(up,2*r);
+      d.copy(a).addScaledVector(up,2*r);
+      const base=count;
+      quad(a,b,c,d,color,alpha);
+      halo.setXY(base,-1,-1);halo.setXY(base+1,1,-1);halo.setXY(base+2,1,1);
+      halo.setXY(base+3,-1,-1);halo.setXY(base+4,1,1);halo.setXY(base+5,-1,1);
+    }
+    function burst(x,y,z,color,n=10,speed=7){
+      const total=reduced?Math.min(3,n):n;
+      for(let i=0;i<total && sparks.length<144;i++){
+        const a=TAU*(i+Math.random()*.6)/total, s=speed*(.35+.65*Math.random());
+        sparks.push({x,y,z,vx:Math.cos(a)*s,vz:Math.sin(a)*s,vy:1+Math.random()*4,
+          life:.22+Math.random()*.28,color:i%4?color:0xfffadc,angle:a});
+      }
+    }
+    function emit(event){
+      if(events.length===32) events.shift();
+      event.age=0;
+      events.push(event);
+    }
+    function impact(x,y,z,color=gold,large=false){
+      emit({x,y,z,color,duration:large?.48:.22,large});
+      burst(x,y,z,color,large?32:9,large?10:6);
+    }
+    function strike(x,z,facing,range,weapon,combo=0){
+      const heavy=weapon==='greataxe'||weapon==='greatsword';
+      const dual=weapon==='dual-knives';
+      const color=dual?0xcb87ff:heavy?0xff9237:0x52e6ff;
+      emit({x,z,facing,range,dual,heavy,combo,color,duration:heavy?.31:dual?.18:.24});
+      if(heavy)ringEvent(x+Math.sin(facing)*range*.75,z+Math.cos(facing)*range*.75,color);
+    }
+    function ringEvent(x,z,color){
+      emit({x,z,color,duration:.32,ground:true});
+    }
+    function cut(e,t,side){
+      const [a,b,c,d]=scratch;
+      const fade=Math.min(1,(1-t)*1.65);
+      const head=reduced?1:Math.min(1,.38+t*2.1);
+      const tail=reduced?0:Math.max(0,(t-.28)*1.28);
+      for(let layer=0;layer<3;layer++){
+        for(let i=0;i<=24;i++){
+          const f=tail+(head-tail)*i/24;
+          const angle=e.facing+side*(f-.5)*(e.dual?1.98:2.46);
+          const u=Math.sin(angle),v=Math.cos(angle);
+          const curve=Math.sin(Math.PI*i/24);
+          const r=e.range*(.65+.27*Math.sin(f*Math.PI))*(layer===2?.77:1);
+          const w=curve*(layer===0?(e.heavy?.94:e.dual?.44:.72):layer===1?.16:.066);
+          const y=1.28+(f-.5)*(e.combo===1?1.25:.46)+(e.dual?side*.26:0);
+          c.set(e.x+u*r,y,e.z+v*r);d.set(e.x+u*(r-w),y-.2*w,e.z+v*(r-w));
+          if(i)quad(a,b,c,d,layer===1?0xfffee9:e.color,fade*(layer===0?.69:1));
+          a.copy(d);b.copy(c);
+        }
+      }
+    }
+    function flash(root,color,duration){
+      root.traverse(o=>{
+        const mat=o.material;
+        if(!o.isMesh||!mat?.emissive)return;
+        let f=flashes.get(mat);
+        if(!f){
+          f={base:mat.emissive.clone(),peak:new THREE.Color()};
+          flashes.set(mat,f);
+        }
+        f.peak.setHex(color);f.life=f.duration=duration;
+      });
+    }
+    function windup(e,player){
+      const a=Math.atan2(player.x-e.x,player.z-e.z);
+      const r=e.r+player.r+.9, fill=1-e.strikeTime/.26;
+      const [p,q,b,c]=scratch;
+      for(let i=0;i<=16;i++){
+        const angle=a+(i/16-.5)*1.35, u=Math.sin(angle), v=Math.cos(angle);
+        b.set(e.x+r*u,.19,e.z+r*v);
+        c.set(e.x+(r-.14)*u,.19,e.z+(r-.14)*v);
+        if(i)quad(p,q,b,c,0xff4535,.48+.5*fill);
+        p.copy(c);q.copy(b);
+      }
+    }
+    const head=new THREE.Vector3();
+    function dragon(e,player){
+      const dash=e.dash, color=element(e.type);
+      if(dash && dash.phase!=='waiting'){
+        const dx=dash.targetX-e.x,dz=dash.targetZ-e.z;
+        const distance=Math.hypot(dx,dz);
+        const length=Math.min(distance,Math.max(24,e.speed*5)*(dash.phase==='warning'?.35:dash.time));
+        const u=dx/(distance||1),v=dz/(distance||1);
+        const x=e.x+u*length,z=e.z+v*length;
+        const [a,b,c,d]=scratch, r=e.r, y=.21;
+        const progress=dash.phase==='warning'?1-dash.time/.65:1;
+        for(const s of [-1,1]){
+          const edge=s*r;
+          a.set(e.x+v*edge,y,e.z-u*edge);b.set(e.x,y,e.z);
+          c.set(x,y,z);d.set(x+v*edge,y,z-u*edge);
+          quad(a,b,c,d,color,.12,.31);
+          b.copy(a);c.copy(d);
+          b.x-=s*v*.12;b.z+=s*u*.12;c.x-=s*v*.12;c.z+=s*u*.12;
+          quad(a,b,c,d,color,.85);
+        }
+        ring(x,y,z,r,.16,color,.94);
+        ring(x,y,z,r*(1-progress),.09,0xfff3dc,.9);
+        return;
+      }
+      const dx=player.x-e.x,dz=player.z-e.z, dist=Math.hypot(dx,dz);
+      if(e.canShoot===false||e.fireCd>.55||dist>=40)return;
+      const charge=1-Math.max(0,e.fireCd)/.55;
+      const u=dx/(dist||1),v=dz/(dist||1);
+      if(e.rig.head)e.rig.head.getWorldPosition(head);
+      else head.set(e.x+2*u,3.2,e.z+2*v);
+      const reach=e.type==='wyrm'?2.05:1.64;
+      const x=head.x+u*reach,z=head.z+v*reach,y=head.y-.38;
+      const radius=.41+.84*charge;
+      glow(x,y,z,radius*2.65,color,.68);
+      flare(x,y,z,radius*1.4,.32,color,.72,.47);
+      flare(x,y,z,radius,1.9,color,.85,.45);
+      flare(x,y,z,radius*.68,.32,0xffffdc,1,.65);
+      for(let i=0;i<7;i++){
+        const angle=i*TAU/7, d=2.2-1.35*charge;
+        flare(x+Math.cos(angle)*d,y+Math.sin(angle)*d,z,.17,angle,color,.9,.45);
+      }
+      // Project the launch direction onto the floor even if the boss faces
+      // away from the camera and its body occludes the charging mouth.
+      const [a,b,c,d]=scratch;
+      const end=Math.min(dist,36);
+      for(const side of [-1,1]){
+        const w=side*.54;
+        a.set(e.x+w*v,.19,e.z-w*u);b.set(e.x,.19,e.z);
+        c.set(e.x+end*u,.19,e.z+end*v);d.set(c.x+w*v,.19,c.z-w*u);
+        quad(a,b,c,d,color,.09,.12+.23*charge);
+      }
+      ring(player.x,.21,player.z,.76+(1-charge)*1.28,.09,color,.42+.52*charge);
+      for(let i=0;i<3;i++){
+        const distance=2.7+i*1.35, cx=e.x+u*distance,cz=e.z+v*distance;
+        for(const s of [-1,1]){
+          a.set(cx+s*v*.57,.2,cz-s*u*.57);b.copy(a);
+          c.set(cx+.6*u,.2,cz+.6*v);d.copy(c);
+          b.x-=u*.22;b.z-=v*.22;c.x-=u*.22;c.z-=v*.22;
+          quad(a,b,c,d,color,.54+.45*charge);
+        }
+      }
+    }
+    function aim(player,angle,range,progress){
+      const u=Math.sin(angle),v=Math.cos(angle), color=progress>=1?0xfff5bd:0xff984e;
+      const [a,b,c,d]=scratch;
+      function point(p,t,w){
+        return p.set(player.x+u*t+v*w,.38,player.z+v*t-u*w);
+      }
+      // Clip the whole indicator to the viewport, never its head alone.
+      const start=scratch[4].set(player.x,.38,player.z).applyMatrix4(camera.matrixWorldInverse);
+      const end=scratch[5].set(player.x+u*range,.38,player.z+v*range).applyMatrix4(camera.matrixWorldInverse);
+      const projection=camera.projectionMatrix.elements;
+      let tip=range;
+      for(const sign of [-1,1]){
+        for(const axis of ['x','y']){
+          const scale=sign*projection[axis==='x'?0:5];
+          const near=start[axis]*scale+.86*start.z, far=end[axis]*scale+.86*end.z;
+          if(near<0 && far>0)tip=Math.min(tip, range*near/(near-far));
+        }
+      }
+      for(let layer=0;layer<2;layer++){
+        const ink=layer?color:0x2a1226, pad=layer?0:.13, w=.14+pad;
+        quad(point(a,1.25,-w),point(b,1.25,w),point(c,tip-.35,w),point(d,tip-.35,-w),ink,.95);
+        for(const sign of [-1,1]){
+          quad(point(a,tip-1.3-pad,sign*(.96+pad)),point(b,tip-.86+pad,sign*(.96+pad)),
+            point(c,tip+pad,0),point(d,tip-.5-pad,0),ink,1);
+        }
+      }
+      ring(player.x,.2,player.z,1.28,.1,color,.5+.5*progress);
+    }
+    function trail(p){
+      const arrow=p.kind==='crossbow'||p.kind==='knife', staff=p.kind==='staff';
+      const color=p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind);
+      const speed=Math.hypot(p.vx,p.vz)||1, dx=p.vx/speed,dz=p.vz/speed;
+      const y=p.mesh.position.y, r=arrow?.14:p.r*.8;
+      const length=Math.min(arrow?4.3:3.4,p.travelled);
+      const [a,b,c,d]=scratch;
+      for(let j=0;j<3;j++){
+        const w=r*(j===0?1.1:.33),off=j===2?r*.68:0;
+        a.set(p.x+dz*w,y+off,p.z-dx*w);b.set(p.x-dz*w,y+off,p.z+dx*w);
+        c.set(p.x-dx*length,y+off,p.z-dz*length);
+        d.copy(c);
+        quad(a,b,c,d,j===1?0xfffbe3:color,j===0?.79:1,0);
+      }
+      if(!arrow){
+        const front=scratch[6].set(p.x,y,p.z).addScaledVector(scratch[7].set(0,0,1)
+          .applyQuaternion(camera.quaternion),r*1.22);
+        glow(front.x,front.y,front.z,r*3.3,color,.62);
+        flare(front.x,front.y,front.z,r*1.77,.48,color,.74,.63);
+        flare(front.x,front.y,front.z,r*1.3,-.48,0xfffdda,.95,.37);
+        for(let i=0;i<6;i++){
+          const f=(i/6+p.travelled*.21)%1, offset=Math.sin(i*2.4)*r*(1+f);
+          flare(p.x-dx*length*f+dz*offset,y+Math.cos(i*2.4)*r,p.z-dz*length*f-dx*offset,
+            r*(1-f)*.65,.78,color,.95,.52);
+        }
+        ring(p.x,.2,p.z,p.r,.09,color,.85);
+      }
+    }
+    function update(dt,quiet=false){
+      reduced=quiet;count=0;
+      right.set(1,0,0).applyQuaternion(camera.quaternion);
+      up.set(0,1,0).applyQuaternion(camera.quaternion);
+      for(const [mat,f] of flashes){
+        f.life-=dt;
+        mat.emissive.copy(f.base).lerp(f.peak,Math.max(0,f.life/f.duration)*(quiet?.19:.64));
+        if(f.life<=0)flashes.delete(mat);
+      }
+    }
+    function finish(dt){
+      for(let i=events.length-1;i>=0;i--){
+        const e=events[i], t=e.age/e.duration;
+        if(t>=1){events.splice(i,1);continue}
+        e.age+=dt;
+        if(e.range){
+          cut(e,t,!e.dual&&e.combo===1?-1:1);
+          if(e.dual)cut(e,t,-1);
+        }else{
+          const r=(e.large?2.2:1)*(1-t)*(reduced?.5:1);
+          if(!e.ground){
+            glow(e.x,e.y,e.z,r*1.9,e.color,.55*(1-t));
+            flare(e.x,e.y,e.z,r*1.42,.72,e.color,.98,.19);
+            flare(e.x,e.y,e.z,r,-.86,0xfffce0,1,.18);
+            flare(e.x,e.y,e.z,r*.43,0,0xffffff,1,.81);
+          }
+          if(e.large||e.ground)ring(e.x,.21,e.z,.5+Math.sqrt(t)*(e.large?5:1.8),.23*(1-t),e.color,1-t);
+        }
+      }
+      for(let i=sparks.length-1;i>=0;i--){
+        const p=sparks[i];
+        p.life-=dt;
+        if(p.life<=0||p.y<0){sparks.splice(i,1);continue}
+        p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;p.vy-=14*dt;
+        flare(p.x,p.y,p.z,p.life*.78,p.angle,p.color,Math.min(1,p.life*5),.22);
+      }
+      mesh.visible=count>0;
+      geo.setDrawRange(0,count);
+      if(count){
+        xyz.updateRange.count=count*3;rgba.updateRange.count=count*4;
+        xyz.needsUpdate=rgba.needsUpdate=true;
+        halo.updateRange.count=count*2;
+        halo.needsUpdate=true;
+      }
+    }
+    function clear(){
+      for(const [mat,f] of flashes)mat.emissive.copy(f.base);
+      flashes.clear();sparks.length=events.length=0;
+      mesh.visible=false;geo.setDrawRange(0,0);
+    }
+    return {burst,impact,strike,flash,windup,dragon,aim,trail,update,finish,clear};
+  }
+  return {create,element};
+})();

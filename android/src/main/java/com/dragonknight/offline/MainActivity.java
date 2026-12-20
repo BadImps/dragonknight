@@ -29,11 +29,14 @@ public final class MainActivity extends Activity {
     private static final String START_URL = "https://" + ASSET_HOST + GAME_PREFIX + "mobile.html";
     private WebView game;
     private NearbyGames nearbyGames;
+    private HostServer hostServer;
+    private final LanClients lan = new LanClients();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         nearbyGames = new NearbyGames(this);
+        hostServer = new HostServer(this);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 33) {
@@ -103,6 +106,47 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> finishAndRemoveTask());
         }
 
+        // The host phone runs a temporary relay; room rules stay in its WebView.
+        @JavascriptInterface public int lanConnect(String url) { return lan.connect(url); }
+        @JavascriptInterface public String lanPoll(int id) { return lan.poll(id); }
+        @JavascriptInterface public void lanSend(int id, String text) { lan.send(id, text); }
+        @JavascriptInterface public void lanClose(int id) { lan.close(id); }
+
+        @JavascriptInterface
+        public boolean hostGame() {
+            return hostServer.start();
+        }
+
+        @JavascriptInterface
+        public void stopHosting() {
+            hostServer.stop();
+        }
+
+        @JavascriptInterface
+        public String hostStatus() {
+            return hostServer.status();
+        }
+
+        @JavascriptInterface
+        public String pollHost() {
+            return hostServer.poll();
+        }
+
+        @JavascriptInterface
+        public void sendHost(String peer, String text) {
+            hostServer.send(peer, text);
+        }
+
+        @JavascriptInterface
+        public void broadcastHost(String text) {
+            hostServer.broadcast(text);
+        }
+
+        @JavascriptInterface
+        public void closeHostPeer(String peer) {
+            hostServer.closePeer(peer);
+        }
+
         @JavascriptInterface
         public void setOrientation(String orientation) {
             if (!"portrait".equals(orientation) && !"landscape".equals(orientation)) return;
@@ -137,6 +181,8 @@ public final class MainActivity extends Activity {
             case "js": return "text/javascript";
             case "json": return "application/json";
             case "png": return "image/png";
+            case "webp": return "image/webp";
+            case "woff2": return "font/woff2";
             case "svg": return "image/svg+xml";
             case "jpg": case "jpeg": return "image/jpeg";
             case "glb": return "model/gltf-binary";
@@ -191,6 +237,8 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        lan.stop();
+        hostServer.stop();
         setContentView(new View(this));
         game.destroy();
         super.onDestroy();

@@ -12,7 +12,7 @@ assert.ok(start !== -1 && end > start);
 function inputHarness() {
   const canvasEvents = {};
   const elements = {};
-  for (const id of ['joyBase', 'joyNub', 'btnAttack', 'btnDash', 'btnPotion', 'btnAbility']) {
+  for (const id of ['joyBase', 'joyNub', 'btnAttack', 'btnDash', 'btnPotion', 'btnAbility', 'btnInteract']) {
     elements[id] = {
       style: { removeProperty(property) { delete this[property]; } },
       getBoundingClientRect: () => ({ left: 280, top: 500, width: 50, height: 50 }),
@@ -29,7 +29,9 @@ function inputHarness() {
     document: { getElementById: id => elements[id], addEventListener() {} },
     window: { innerWidth: 390 },
     state: { screen: 'play' },
+    interior: { prompt: '' },
     AudioSys: { unlock() {} },
+    aimCharge() {}, releaseCharge() {},
   };
   vm.runInNewContext(source.slice(start, end) + '\nthis.readMovement = moveInput;', context);
   const send = (type, x, y, pointerType = 'mouse') => {
@@ -53,6 +55,22 @@ test('mouse drag on the visible joystick moves, clamps, and resets when released
   send('pointerup', 220, 580);
   assert.equal(context.readMovement().active, false);
   assert.equal(elements.joyBase.style.left, undefined);
+});
+
+test('right-side movement mirrors the active zone, not movement direction', () => {
+  const { send, context, canvasEvents } = inputHarness();
+  context.window.TouchLayout = {moveRight:true};
+  send('pointerdown', 82, 580);
+  send('pointermove', 125, 580);
+  assert.equal(context.readMovement().active, false);
+  send('pointerdown', 310, 580);
+  send('pointermove', 248, 580);
+  assert.equal(context.readMovement().x, -1);
+  send('pointerup', 248, 580);
+  const touch = x => ({ preventDefault() {}, changedTouches: [{identifier:1,clientX:x,clientY:580}] });
+  canvasEvents.touchstart(touch(310));
+  canvasEvents.touchmove(touch(372));
+  assert.equal(context.readMovement().x, 1);
 });
 
 test('touch input remains on its original touch path without double-handling pointer events', () => {

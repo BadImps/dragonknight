@@ -3,10 +3,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Progress = require('../3d/progression.js');
 
+test('level scaling keeps pace with hero upgrades without compounding each level', () => {
+  assert.deepEqual(Progress.enemyLevelScale(1), { hp: 1, damage: 1 });
+  for (const level of [2, 5, 10, 25, 50]) {
+    const { hp, damage } = Progress.enemyLevelScale(level);
+    // Compare hits to kill in both directions for an ungeared knight.
+    const durability = hp * 16 / (16 + 5 * (level - 1));
+    const pressure = damage * 120 / (120 + 18 * (level - 1));
+    assert.ok(durability > 1 && durability < 1.15);
+    assert.ok(pressure > 1 && pressure < 1.15);
+  }
+});
+
 test('six stages require sequential ten-wave victories and cumulative banked coins', () => {
   assert.deepEqual(Progress.STAGES.map(s => s.id),
     ['highland', 'forge', 'desert', 'stormwall', 'winterfell', 'castleville']);
-  assert.deepEqual(Progress.STAGES.map(s => s.coins), [0, 1500, 2350, 3200, 4050, 4900]);
+  assert.deepEqual(Progress.STAGES.map(s => s.coins), [0, 3000, 6500, 10500, 15000, 20000]);
   const fresh = Progress.normalize(null);
   assert.equal(Progress.isUnlocked(fresh, 'highland'), true);
   assert.equal(Progress.isUnlocked(fresh, 'forge'), false);
@@ -17,13 +29,25 @@ test('six stages require sequential ten-wave victories and cumulative banked coi
   result = Progress.complete(result, 'highland', 10, 100);
   assert.equal(result.coins, 100);
   assert.equal(Progress.isUnlocked(result, 'forge'), false);
-  result = Progress.addCoins(result, 1400);
+  result = Progress.addCoins(result, 2900);
   assert.equal(Progress.isUnlocked(result, 'forge'), true);
   result = Progress.complete(result, 'forge', 10, 200);
-  assert.equal(result.coins, 1700);
+  assert.equal(result.coins, 3200);
   assert.equal(Progress.isUnlocked(result, 'desert'), false);
-  result = Progress.addCoins(result, 650);
+  result = Progress.addCoins(result, 3300);
   assert.equal(Progress.isUnlocked(result, 'desert'), true);
+});
+
+test('old unlocks survive migration and spending never reverses milestones',()=>{
+  const old=Progress.normalize({coins:1500,cleared:['highland']});
+  assert.ok(Progress.isUnlocked(old,'forge'));
+  const paid=Progress.spend(old,1400);
+  assert.equal(paid.coins,100);
+  assert.ok(Progress.isUnlocked(paid,'forge'));
+  const won=Progress.complete(paid,'forge',10,5000);
+  assert.equal(won.coins,5100);
+  assert.ok(Progress.isUnlocked(won,'desert'));
+  assert.equal(Progress.spend(won,5101),null);
 });
 
 test('addCoins keeps match gold and rejects invalid amounts', () => {
@@ -51,6 +75,18 @@ test('enemy hierarchy holds advanced enemies until their wave and dragons until 
   assert.equal(Progress.waveRoster(6, roster, 'dragon').includes('brute'), false);
   assert.equal(Progress.waveRoster(7, roster, 'dragon').includes('brute'), true);
   assert.equal(Progress.waveRoster(10, roster, 'dragon').at(-1), 'dragon');
+});
+
+test('reinforcements keep wave openings and single final bosses intact', () => {
+  const roster = ['goblin', 'soldier', 'orc', 'brute'];
+  for (const wave of [1, 5, 10]) {
+    const queue = Progress.waveRoster(wave, roster, 'ice');
+    assert.equal(queue.length, { 1: 5, 5: 13, 10: 10 }[wave]);
+    assert.equal(queue.filter(type => type === 'ice').length, wave === 1 ? 0 : 1);
+    if (wave !== 1) assert.equal(queue.at(-1), 'ice');
+    assert.equal(Progress.spawnInterval(wave, true), 1.35 - wave * .09);
+    assert.ok(Progress.spawnInterval(wave, false) < Progress.spawnInterval(wave, true));
+  }
 });
 
 test('HP damage and speed compound by chosen difficulty each wave', () => {

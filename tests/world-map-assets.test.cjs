@@ -24,9 +24,9 @@ function manifest() {
   throw new Error('unterminated manifest');
 }
 
-test('world asset manifest lists 55 unique CC0 GLB props that all exist', () => {
+test('world asset manifest lists 78 unique CC0 GLBs including playable wildlife clips', () => {
   const entries = Object.entries(manifest());
-  assert.equal(entries.length, 55);
+  assert.equal(entries.length, 78);
   const files = new Set();
   for (const [key, rel] of entries) {
     assert.match(key, /^[a-zA-Z0-9]+$/, key);
@@ -40,6 +40,10 @@ test('world asset manifest lists 55 unique CC0 GLB props that all exist', () => 
     const jsonLength = bytes.readUInt32LE(12);
     const data = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength));
     assert.ok(data.meshes?.length, rel + ' has meshes');
+    if (['cow','donkey','horse','deer','stag'].includes(key)) {
+      assert.ok(data.skins?.length, key);
+      for(const clip of ['Idle','Eating']) assert.ok(data.animations.some(a=>a.name.endsWith('|'+clip)),key+' '+clip);
+    }
     assert.ok(!data.extensionsRequired?.includes('KHR_draco_mesh_compression'), rel);
     assert.ok(!data.extensionsRequired?.includes('EXT_meshopt_compression'), rel);
   }
@@ -91,12 +95,73 @@ test('each biome grades buildings, stone, foliage and mountains with cel shading
 });
 
 test('map-assets loads before maps and both before the game loop', () => {
-  const order = ['toon.js', 'map-assets.js', 'maps.js', 'game.js']
+  const order = ['toon.js', 'map-assets.js', 'villagers.js', 'maps.js', 'game.js']
     .map(file => html.indexOf(file + '?v='));
   assert.ok(order.every(i => i >= 0), 'all scripts present');
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.match(html, /map-assets\.js\?v=\d+/);
+  assert.match(html, /villagers\.js\?v=\d+/);
   assert.match(html, /maps\.js\?v=\d+/);
+  for (const file of ['3d/online.html', '3d/battlefield.html']) {
+    const page = read(file);
+    const seq = ['map-assets.js', 'villagers.js', 'maps.js'].map(name => page.indexOf(name + '?v='));
+    assert.ok(seq.every(i => i >= 0), file + ' scripts present');
+    assert.deepEqual(seq, [...seq].sort((a, b) => a - b), file + ' script order');
+  }
+});
+
+test('living settlement people are three CC0 skinned vertex-coloured rigs', () => {
+  const start = mapAssets.indexOf('const PEOPLE = {');
+  assert.ok(start >= 0, 'PEOPLE declaration');
+  const open = mapAssets.indexOf('{', start);
+  const people = vm.runInNewContext('(' + mapAssets.slice(open, mapAssets.indexOf('}', open) + 1) + ')');
+  assert.deepEqual(Object.keys(people).sort(), ['farmer', 'townsman', 'woman']);
+  let total = 0;
+  for (const [key, rel] of Object.entries(people)) {
+    assert.equal(rel, 'living/people/' + key + '.glb');
+    const full = path.join(root, '3d/models/world', rel);
+    assert.ok(fs.existsSync(full), 'missing ' + rel);
+    const bytes = fs.readFileSync(full);
+    assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
+    const data = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    assert.equal(data.meshes.length, 1, key + ' single mesh');
+    assert.equal(data.skins.length, 1, key + ' single skin');
+    assert.equal(data.images?.length || 0, 0, key + ' no textures');
+    assert.equal(data.animations?.length || 0, 0, key + ' static bind pose');
+    const joints = data.skins[0].joints.map(i => data.nodes[i].name);
+    for (const bone of ['Root', 'Hips', 'Chest', 'Head', 'UpperArm.L', 'UpperArm.R',
+      'LowerArm.L', 'Hand.L', 'Hand.R', 'UpperLeg.L', 'UpperLeg.R', 'LowerLeg.L', 'LowerLeg.R', 'Foot.L', 'Foot.R']) {
+      assert.ok(joints.includes(bone), key + ' bone ' + bone);
+    }
+    for (const prim of data.meshes[0].primitives) {
+      for (const attr of ['JOINTS_0', 'WEIGHTS_0', 'COLOR_0', 'POSITION', 'NORMAL']) {
+        assert.ok(prim.attributes[attr] !== undefined, key + ' ' + attr);
+      }
+      assert.equal(prim.attributes.TEXCOORD_0, undefined, key + ' untextured');
+    }
+    assert.ok(!data.extensionsRequired?.includes('KHR_draco_mesh_compression'), rel);
+    total++;
+  }
+  assert.equal(total, 3);
+  assert.match(mapAssets, /preload, has, info, place, dispose/);
+  assert.match(mapAssets, /person, roamer, animal, hasPerson/);
+});
+
+test('every map installs living villagers and forwards the combat threat flag', () => {
+  const villagers = read('3d/villagers.js');
+  for (const mapId of ['highland', 'forge', 'desert', 'stormwall', 'winterfell', 'castleville']) {
+    const start = villagers.indexOf(mapId + ': {');
+    assert.ok(start >= 0, 'PLAN ' + mapId);
+    const block = villagers.slice(start, villagers.indexOf('\n    },', start));
+    assert.match(block, /staff: \[/, mapId + ' staff');
+    assert.match(block, /residents: [1-9]/, mapId + ' residents');
+  }
+  assert.match(maps, /GameVillagers\?\.install\(root, m, \{/);
+  assert.match(maps, /villagers,\s+setThreat: on => \{ villagers\?\.setThreat\?\.\(on\); \}/);
+  assert.match(maps, /update: \(time, px, pz\) => \{\s+villagers\?\.update\?\.\(time\);/);
+  const game = read('3d/game.js');
+  assert.match(game, /currentMap\.setThreat\(state\.waveState === 'spawning' \|\| state\.waveState === 'fighting'\)/);
+  assert.match(read('3d/net/online.js'), /currentMap\?\.setThreat\?\.\(/);
 });
 
 test('all maps retain live grass shaders and the correct boundary without imported artwork', () => {
@@ -116,6 +181,9 @@ test('all maps retain live grass shaders and the correct boundary without import
   for (const palette of GameMaps.MAPS) {
     const scene = new THREE.Scene();
     const map = GameMaps.build(scene, palette.id, 76, () => 0.42);
+    assert.equal(typeof map.setThreat, 'function', palette.id + ' threat hook');
+    map.setThreat(true);
+    map.setThreat(false);
     const grass = map.root.getObjectByName('moving-grass');
     const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>' };
     grass.children[0].material.onBeforeCompile(shader);

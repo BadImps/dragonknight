@@ -5,50 +5,62 @@ import { Audio } from './audio.js';
 export function createMenuScreen() {
   const el = document.createElement('section');
   el.id = 'screen-menu';
-  el.innerHTML = `
-    <div class="menu-card">
-      <p class="eyebrow">A dragon sits on every throne</p>
-      <h1 class="title">DRAGON<br><span>KNIGHT</span></h1>
-      <p class="subtitle">Slay the armies. Fell the dragons.</p>
-      <div class="menu-actions">
-        <button class="btn primary" id="btn-new">New Game</button>
-        <button class="btn ghost" id="btn-forge">Character Forge</button>
-        <button class="btn ghost" id="btn-coop">Co-op Online</button>
-        <button class="btn ghost" id="btn-quit">Quit / Exit</button>
-      </div>
-      <p class="hint" id="menu-hint">Touch or tap to begin</p>
-    </div>
-  `;
+  el.innerHTML = window.LobbyHome?.markup();
 
-  el.querySelector('#btn-new').addEventListener('click', () => {
-    Audio.play('click');
-    Router.show(SCREENS.SETTINGS);
-  });
-
-  el.querySelector('#btn-forge').addEventListener('click', () => {
-    Audio.play('click');
-    if (window.__dk3) window.__dk3.showForge();
-  });
-
-  el.querySelector('#btn-coop').addEventListener('click', () => {
-    Audio.play('click');
-    location.assign('online.html');
-  });
-
-
-  el.querySelector('#btn-quit').addEventListener('click', () => {
-    Audio.play('click');
-    if (window.DragonknightNative) {
-      window.DragonknightNative.quit();
+  function openSelection(continuing) {
+    Audio.play('start');
+    try { sessionStorage.removeItem('dk3_name_draft'); } catch {}
+    try { sessionStorage.removeItem('dk3_hero_draft'); } catch {}
+    const target = new URL('../character-select.html' + (continuing ? '#continue' : ''), location.href).href;
+    try {
+      if (window.top !== window) { window.top.location.assign(target); return; }
+    } catch { /* Cross-origin embed: navigate inside the frame. */ }
+    location.assign(target);
+  }
+  el.querySelector('#btn-new').addEventListener('click', () => openSelection(Warband.list().length > 0));
+  el.querySelector('#btn-continue').addEventListener('click', () => {
+    const hero = Warband.selected();
+    if (!hero) { openSelection(false); return; }
+    const storedMap = (() => { try { return sessionStorage.getItem('dk3_campaign_map'); } catch { return null; } })();
+    const map = storedMap && GameProgress.isUnlocked(GameProgress.read(), storedMap) ? storedMap : (hero.map || 'highland');
+    if (!GameProgress.isUnlocked(GameProgress.read(), map)) {
+      el.querySelector('#menu-hint').textContent = 'Choose an unlocked battlefield before entering.';
       return;
     }
-    window.close();
-    const hint = el.querySelector('#menu-hint');
-    hint.textContent = 'Browsers cannot close this tab. Please close it yourself.';
-    hint.classList.add('flash');
-    setTimeout(() => { hint.classList.remove('flash'); hint.textContent = 'Touch or tap to begin'; }, 2600);
+    try {
+      sessionStorage.setItem('dk3_pending_config', JSON.stringify({ playerName: hero.name, heroId: hero.id, mode: hero.mode || 'campaign' }));
+    } catch {
+      el.querySelector('#menu-hint').textContent = 'Unable to start. Check device storage and try again.';
+      return;
+    }
+    const url = new URL('index.html', location.href);
+    url.search = new URLSearchParams({ launch: '1', loadout: hero.loadout, map }).toString();
+    location.assign(url.href);
   });
 
-  el.addEventListener('screenenter', () => { GameState.screen = SCREENS.MENU; });
+  let lobby;
+  function refreshSaves() {
+    if (Router.current !== el || !window.__dk3menu?.visible) return;
+    if (!lobby) lobby = LobbyHome.mount(el, window.__dk3.lobbyContext, {
+      refresh:refreshSaves,
+      party() { Audio.play('click'); location.assign('online.html'); },
+      map() { location.assign('battlefield.html'); },
+      index() { Audio.play('click'); window.__dk3.showForge(); },
+      options() { Audio.play('click'); Router.show(SCREENS.SETTINGS); },
+      quit() {
+        if (window.DragonknightNative) return window.DragonknightNative.quit();
+        window.close();
+        const hint=el.querySelector('#menu-hint');
+        hint.textContent='Close this browser tab to quit.';
+        setTimeout(()=>{hint.textContent=''},2600);
+      }
+    });
+    const hero=Warband.selected(), level=Warband.rank(hero?.xp).level;
+    lobby.update([{...hero,id:'self',self:true,name:hero?.name||'Knight',loadout:hero?.loadout||'classic',
+      level,status:'Lv. '+level+' · You'}],LobbyStage.selectedMap(hero));
+  }
+  window.addEventListener('pageshow', refreshSaves);
+  el.addEventListener('screenenter', () => { GameState.screen = SCREENS.MENU; refreshSaves(); });
+  el.addEventListener('screenleave', () => lobby?.hide());
   return el;
 }

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dragonknight — logo &amp; icon concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Cinzel+Decorative:wght@700;900&family=Grenze+Gotisch:wght@600;800&family=MedievalSharp&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Press+Start+2P&family=Almendra+Display&family=Metamorphous&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0810; font-family: system-ui, sans-serif; }
+  .concept {
+    position: relative; width: 1080px; height: 720px; overflow: hidden;
+    padding: 38px 44px; display: flex; flex-direction: column; color: #f4ecdc;
+  }
+  .concept + .concept { margin-top: 8px; }
+  header { display: flex; align-items: baseline; gap: 18px; }
+  header .num { font: 700 13px/1 ui-monospace, monospace; letter-spacing: .22em; opacity: .55; }
+  header h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+  header .mood { margin: 0; font-size: 13px; opacity: .62; }
+  header .fontchip { margin-left: auto; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+    padding: 7px 12px; border: 1px solid currentColor; border-radius: 999px; opacity: .75; }
+  .stage { flex: 1; display: flex; align-items: center; justify-content: center; gap: 64px; }
+  .icon { width: 230px; height: 230px; display: grid; place-items: center; flex: none; }
+  .icon svg { width: 100%; height: 100%; display: block; }
+  .lockup { text-align: left; }
+  .tagline { margin-top: 12px; font-size: 13px; letter-spacing: .42em; text-transform: uppercase; opacity: .6; }
+  footer { display: flex; gap: 34px; align-items: flex-end; font-size: 12px; }
+  .swatches { display: flex; gap: 8px; }
+  .swatches i { width: 26px; height: 26px; border-radius: 6px; display: block; }
+  .spec b { display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; opacity: .5; margin-bottom: 4px; }
+  .spec { max-width: 560px; line-height: 1.5; opacity: .85; }
+  .formats { margin-left: auto; text-align: right; opacity: .55; line-height: 1.6; }
+
+  /* 01 · Heraldic crest */
+  #c1 { background: radial-gradient(120% 110% at 50% 0%, #3a1d33 0%, #1c0d19 55%, #0c0510 100%); }
+  #c1 .wordmark { font-family: Cinzel, serif; font-weight: 900; font-size: 74px; line-height: .98; letter-spacing: .06em;
+    background: linear-gradient(180deg, #f3dfa6, #d9ae5f 55%, #8e6528); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #c1 .wordmark span { display: block; font-weight: 400; font-size: 46px; letter-spacing: .34em; margin-top: 6px; }
+  #c1 .fontchip { color: #d9ae5f; }
+
+  /* 02 · Gothic manuscript */
+  #c2 { background: radial-gradient(90% 120% at 20% 10%, #4c1712, #250b0c 60%, #12050a); }
+  #c2 .frame { position: absolute; inset: 18px; border: 2px solid rgba(238, 176, 92, .5); border-radius: 6px; pointer-events: none; }
+  #c2 .frame::after { content: ""; position: absolute; inset: 7px; border: 1px solid rgba(238, 176, 92, .22); border-radius: 3px; }
+  #c2 .wordmark { font-family: 'Grenze Gotisch', serif; font-weight: 800; font-size: 82px; line-height: .95; color: #f0b464;
+    text-shadow: 0 2px 0 #7d2c12, 0 0 34px rgba(240, 150, 60, .35); }
+  #c2 .wordmark span { color: #f5e5c3; }
+  #c2 .fontchip { color: #f0b464; }
+
+  /* 03 · Chibi storybook */
+  #c3 { background: linear-gradient(180deg, #ffd9a8 0%, #ff9f7a 42%, #d95f75 100%); color: #3a1424; }
+  #c3 header .fontchip { color: #6d2140; }
+  #c3 .wordmark { font-family: MedievalSharp, cursive; font-size: 84px; line-height: .95; color: #fff6e4;
+    text-shadow: 0 5px 0 #a83a4e, 0 10px 24px rgba(90, 20, 40, .4); }
+  #c3 .wordmark span { display: block; font-family: 'Almendra Display', serif; font-size: 52px; letter-spacing: .18em; color: #ffd76f;
+    text-shadow: 0 4px 0 #8e2a3d; }
+  #c3 .tagline { color: #601c36; opacity: .75; }
+  #c3 .formats { color: #601c36; }
+  #c3 .spec b { color: #601c36; }
+
+  /* 04 · Monogram */
+  #c4 { background: #0b0a0d; }
+  #c4 .wordmark { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 58px; letter-spacing: .5em;
+    text-transform: uppercase; color: #efe6d4; }
+  #c4 .wordmark span { display: block; font-size: 15px; letter-spacing: .62em; opacity: .5; margin-top: 14px; }
+  #c4 .fontchip { color: #d9ae5f; }
+  #c4 .icon svg { stroke: #d9ae5f; }
+
+  /* 05 · Pixel arcade */
+  #c5 { background: #140a26; image-rendering: pixelated; }
+  #c5::before { content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 5px); pointer-events: none; }
+  #c5 .wordmark { font-family: 'Press Start 2P', monospace; font-size: 40px; line-height: 1.5; color: #6ff3ff;
+    text-shadow: 4px 4px 0 #b5327a; }
+  #c5 .wordmark span { color: #ffd45e; text-shadow: 4px 4px 0 #7a2352; }
+  #c5 .tagline { color: #c7a4ff; }
+  #c5 .fontchip { color: #6ff3ff; }
+
+  /* 06 · Medallion */
+  #c6 { background: radial-gradient(120% 120% at 50% 0%, #24313d 0%, #121a22 55%, #07090d 100%); }
+  #c6 .wordmark { font-family: 'Cinzel Decorative', serif; font-weight: 900; font-size: 60px; line-height: 1;
+    background: linear-gradient(180deg, #ffe9b8, #d6a254 48%, #7d4f1c 78%, #eec67d); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 rgba(0,0,0,.6)); }
+  #c6 .wordmark span { display: block; font-family: Metamorphous, serif; font-size: 26px; letter-spacing: .4em; margin-top: 10px; }
+  #c6 .fontchip { color: #d6a254; }
+</style>
+</head>
+<body>
+
+<!-- 01 -->
+<section class="concept" id="c1">
+  <header><span class="num">01</span><div><h2>Heraldic Crest</h2><p class="mood">Classic high fantasy · regal, timeless, readable at any size</p></div><span class="fontchip">Cinzel</span></header>
+  <div class="stage">
+    <div class="icon"><svg viewBox="0 0 100 100" fill="none" stroke="#d9ae5f">
+      <circle cx="50" cy="50" r="45" stroke-width="1.4" opacity=".55"/>
+      <circle cx="50" cy="50" r="39" stroke-width=".7" opacity=".28"/>
+      <path d="M50 16 L76 26 V50 C76 66 64 78 50 84 C36 78 24 66 24 50 V26 Z" stroke-width="2.2"/>
+      <path d="M50 16 L76 26 V50 C76 66 64 78 50 84 C36 78 24 66 24 50 V26 Z" stroke-width=".8" opacity=".4" transform="translate(0 5) scale(1 .93) translate(0 -3)"/>
+      <path d="M50 30 L62 37 L58 44 L64 51 L56 56 L58 66 L50 72 L42 66 L44 56 L36 51 L42 44 L38 37 Z" fill="#d9ae5f" fill-opacity=".14" stroke-width="1.6"/>
+      <circle cx="45" cy="49" r="2" fill="#d9ae5f" stroke="none"/><circle cx="55" cy="49" r="2" fill="#d9ae5f" stroke="none"/>
+      <path d="M50 76 V60 M46 64 L50 58 L54 64" stroke-width="1.6"/>
+    </svg></div>
+    <div class="lockup">
+      <div class="wordmark">DRAGON<span>KNIGHT</span></div>
+      <div class="tagline">Rise against the horde</div>
+    </div>
+  </div>
+  <footer>
+    <div class="swatches"><i style="background:#d9ae5f"></i><i style="background:#8e6528"></i><i style="background:#3a1d33"></i><i style="background:#1c0d19"></i></div>
+    <div class="spec"><b>Use</b>Home hero, splash screen, store listing. Best contrast of the six; holds up at 48&nbsp;px.</div>
+    <div class="formats">SVG master · 512px PNG store icon<br>Adaptive: 108dp fg/bg + monochrome<br>Mipmaps 48–192px · WebP in-game</div>
+  </footer>
+</section>
+
+<!-- 02 -->
+<section class="concept" id="c2">
+  <div class="frame"></div>
+  <header><span class="num">02</span><div><h2>Gothic Manuscript</h2><p class="mood">Illuminated tome · dramatic, old-world, story-forward</p></div><span class="fontchip">Grenze Gotisch</span></header>
+  <div class="stage">
+    <div class="icon"><svg viewBox="0 0 100 100" fill="none" stroke="#f0b464">
+      <circle cx="50" cy="50" r="45" fill="#2a0d0e" stroke-width="1.6"/>
+      <circle cx="50" cy="50" r="39" stroke-width=".6" stroke-dasharray="2 3" opacity=".7"/>
+      <path d="M50 22 C66 26 70 40 62 50 C58 55 58 60 62 64 C50 70 38 62 36 50 C34 40 40 30 50 22 Z" stroke-width="1.8" fill="#f0b464" fill-opacity=".08"/>
+      <path d="M62 64 C68 68 66 76 58 78 C54 72 56 66 62 64 Z" stroke-width="1.4"/>
+      <circle cx="47" cy="45" r="2.4" fill="#f0b464" stroke="none"/>
+      <path d="M42 36 L46 42 M56 34 L52 41" stroke-width="1.6"/>
+      <path d="M50 78 L54 86 M50 78 L46 86" stroke-width="1.2" opacity=".7"/>
+    </svg></div>
+    <div class="lockup">
+      <div class="wordmark">DRAGON<span>KNIGHT</span></div>
+      <div class="tagline">Tales from the ember court</div>
+    </div>
+  </div>
+  <footer>
+    <div class="swatches"><i style="background:#f0b464"></i><i style="background:#f5e5c3"></i><i style="background:#4c1712"></i><i style="background:#12050a"></i></div>
+    <div class="spec"><b>Use</b>Lore screens, expedition chapters, event banners. Keep the seal icon for social avatars.</div>
+    <div class="formats">SVG master · 512px PNG store icon<br>Adaptive: 108dp fg/bg + monochrome<br>Raster fallback 1024px PNG</div>
+  </footer>
+</section>
+
+<!-- 03 -->
+<section class="concept" id="c3">
+  <header><span class="num">03</span><div><h2>Chibi Storybook</h2><p class="mood">Matches in-game art · friendly, warm, family audience</p></div><span class="fontchip">MedievalSharp + Almendra</span></header>
+  <div class="stage">
+    <div class="icon"><svg viewBox="0 0 100 100">
+      <rect x="5" y="5" width="90" height="90" rx="24" fill="#fff1d6"/>
+      <rect x="5" y="5" width="90" height="90" rx="24" fill="none" stroke="#8e2a3d" stroke-width="3"/>
+      <path d="M24 40 C18 26 30 20 36 30 Z" fill="#ffd76f" stroke="#8e2a3d" stroke-width="2.4"/>
+      <path d="M76 40 C82 26 70 20 64 30 Z" fill="#ffd76f" stroke="#8e2a3d" stroke-width="2.4"/>
+      <ellipse cx="50" cy="55" rx="28" ry="25" fill="#e96a5c" stroke="#8e2a3d" stroke-width="3"/>
+      <ellipse cx="50" cy="62" rx="17" ry="13" fill="#ffd9a8"/>
+      <circle cx="40" cy="50" r="5" fill="#3a1424"/><circle cx="60" cy="50" r="5" fill="#3a1424"/>
+      <circle cx="41.5" cy="48.5" r="1.6" fill="#fff"/><circle cx="61.5" cy="48.5" r="1.6" fill="#fff"/>
+      <ellipse cx="33" cy="60" rx="4.5" ry="2.8" fill="#ff9f7a" opacity=".85"/><ellipse cx="67" cy="60" rx="4.5" ry="2.8" fill="#ff9f7a" opacity=".85"/>
+      <path d="M44 64 Q50 70 56 64" stroke="#3a1424" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      <path d="M46 66 L45 70 M54 66 L55 70" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="22" y="86" width="18" height="3" rx="1.5" fill="#8e2a3d" opacity=".5"/>
+    </svg></div>
+    <div class="lockup">
+      <div class="wordmark">Dragonknight<span>Adventures await</span></div>
+      <div class="tagline">Forge your hero · tame the wilds</div>
+    </div>
+  </div>
+  <footer>
+    <div class="swatches"><i style="background:#ffd76f"></i><i style="background:#e96a5c"></i><i style="background:#d95f75"></i><i style="background:#3a1424"></i></div>
+    <div class="spec"><b>Use</b>Launcher icon, home page, character select. The only concept that matches the chibi 3D heroes.</div>
+    <div class="formats">SVG master · 512px PNG store icon<br>Adaptive: 108dp fg/bg + monochrome<br>WebP for in-game UI</div>
+  </footer>
+</section>
+
+<!-- 04 -->
+<section class="concept" id="c4">
+  <header><span class="num">04</span><div><h2>Minimal Monogram</h2><p class="mood">Premium &amp; quiet · scales to a favicon, feels modern</p></div><span class="fontchip">Cormorant Garamond</span></header>
+  <div class="stage">
+    <div class="icon"><svg viewBox="0 0 100 100" fill="none" stroke="#d9ae5f" stroke-width="2">
+      <path d="M30 18 V82"/>
+      <path d="M30 18 H52 C70 18 80 32 80 50 C80 68 70 82 52 82 H30"/>
+      <path d="M30 50 H44 C50 50 54 54 54 60 C54 66 50 70 44 70" stroke-width="1.6"/>
+      <path d="M54 60 L66 48 M54 60 L64 66" stroke-width="1.4"/>
+      <circle cx="58" cy="36" r="2" fill="#d9ae5f" stroke="none"/>
+      <path d="M30 82 L24 88" stroke-width="1.4" opacity=".6"/>
+    </svg></div>
+    <div class="lockup">
+      <div class="wordmark">Dragonknight<span>Fantasy action RPG</span></div>
+    </div>
+  </div>
+  <footer>
+    <div class="swatches"><i style="background:#d9ae5f"></i><i style="background:#efe6d4"></i><i style="background:#2a2a2e"></i><i style="background:#0b0a0d"></i></div>
+    <div class="spec"><b>Use</b>Wordmark on dark UI, social avatar, favicon. Pair with the chibi art for the store icon.</div>
+    <div class="formats">SVG master · monochrome PNG<br>Favicon: SVG + 32/16 ICO<br>180px apple-touch PNG</div>
+  </footer>
+</section>
+
+<!-- 05 -->
+<section class="concept" id="c5">
+  <header><span class="num">05</span><div><h2>Pixel Arcade</h2><p class="mood">Retro 16-bit · playful, community-friendly, great badge</p></div><span class="fontchip">Press Start 2P</span></header>
+  <div class="stage">
+    <div class="icon"><svg viewBox="0 0 100 100" shape-rendering="crispEdges">
+      <rect x="6" y="6" width="88" height="88" fill="#241042" stroke="#6ff3ff" stroke-width="2"/>
+      <rect x="10" y="10" width="80" height="80" fill="none" stroke="#b5327a" stroke-width="2"/>
+      <g fill="#6ff3ff">
+        <rect x="30" y="26" width="8" height="8"/><rect x="62" y="26" width="8" height="8"/>
+        <rect x="22" y="34" width="8" height="8"/><rect x="70" y="34" width="8" height="8"/>
+      </g>
+      <g fill="#ffd45e">
+        <rect x="30" y="34" width="40" height="8"/>
+        <rect x="22" y="42" width="56" height="20"/>
+        <rect x="30" y="62" width="40" height="8"/>
+        <rect x="38" y="70" width="24" height="6"/>
+      </g>
+      <g fill="#b5327a">
+        <rect x="34" y="48" width="8" height="8"/><rect x="58" y="48" width="8" height="8"/>
+      </g>
+      <g fill="#140a26">
+        <rect x="42" y="58" width="16" height="4"/>
+      </g>
+      <g fill="#6ff3ff" opacity=".8">
+        <rect x="18" y="78" width="6" height="6"/><rect x="76" y="78" width="6" height="6"/>
+      </g>
+    </svg></div>
+    <div class="lockup">
+      <div class="wordmark">DRAGON<span>KNIGHT</span></div>
+      <div class="tagline">Insert coin · endless horde</div>
+    </div>
+  </div>
+  <footer>
+    <div class="swatches"><i style="background:#6ff3ff"></i><i style="background:#ffd45e"></i><i style="background:#b5327a"></i><i style="background:#140a26"></i></div>
+    <div class="spec"><b>Use</b>Leaderboards, seasonal events, achievement badges. Render at exact multiples (1×, 2×, 4×) only.</div>
+    <div class="formats">PNG at 1×/2×/4× (no SVG scaling)<br>512px PNG store icon<br>Adaptive fg/bg layers, nearest-neighbour</div>
+  </footer>
+</section>
+
+<!-- 06 -->
+<section class="concept" id="c6">
+  <header><span class="num">06</span><div><h2>Metal Medallion</h2><p class="mood">AAA weight · premium store presence, cinematic splash</p></div><span class="fontchip">Cinzel Decorative + Metamorphous</span></header>
+  <div class="stage">
+    <div class="icon"><svg viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="bronze" cx="38%" cy="30%" r="80%">
+          <stop offset="0%" stop-color="#ffe9b8"/><stop offset="40%" stop-color="#d6a254"/>
+          <stop offset="72%" stop-color="#7d4f1c"/><stop offset="100%" stop-color="#3f2408"/>
+        </radialGradient>
+        <radialGradient id="steel" cx="50%" cy="40%" r="80%">
+          <stop offset="0%" stop-color="#2c3b48"/><stop offset="100%" stop-color="#0b1016"/>
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="46" fill="url(#steel)" stroke="#d6a254" stroke-width="1.6"/>
+      <circle cx="50" cy="50" r="38" fill="url(#bronze)" stroke="#3f2408" stroke-width="1.2"/>
+      <circle cx="50" cy="50" r="32" fill="none" stroke="#3f2408" stroke-width=".8" opacity=".55"/>
+      <path d="M50 26 C62 30 68 40 64 50 C61 57 63 62 68 65 C58 72 44 68 38 56 C32 44 38 32 50 26 Z" fill="#3f2408" fill-opacity=".72"/>
+      <path d="M68 65 C72 70 70 77 63 79 C60 73 62 67 68 65 Z" fill="#3f2408" fill-opacity=".72"/>
+      <circle cx="47" cy="44" r="2.6" fill="#ffe9b8"/>
+      <path d="M40 34 L45 40 M56 33 L51 40" stroke="#ffe9b8" stroke-width="1.4" opacity=".7"/>
+      <path d="M14 50 A36 36 0 0 1 50 14" stroke="#fff" stroke-opacity=".35" stroke-width="1.4" fill="none"/>
+    </svg></div>
+    <div class="lockup">
+      <div class="wordmark">DRAGONKNIGHT<span>The ember age</span></div>
+      <div class="tagline">Claim the crown of ash</div>
+    </div>
+  </div>
+  <footer>
+    <div class="swatches"><i style="background:#ffe9b8"></i><i style="background:#d6a254"></i><i style="background:#7d4f1c"></i><i style="background:#121a22"></i></div>
+    <div class="spec"><b>Use</b>Splash screen, promotional key art, premium icon. Keep the flat variant for small sizes.</div>
+    <div class="formats">SVG master · 512px PNG store icon<br>Adaptive: 108dp fg/bg + monochrome<br>1024px PNG for press kit</div>
+  </footer>
+</section>
+
+</body>
+</html>

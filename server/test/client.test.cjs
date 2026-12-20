@@ -66,3 +66,91 @@ test('client joins a room, starts a match and receives interpolatable snapshots'
   const left = await next(host, 'left');
   assert.equal(left.id, guest.id);
 });
+
+test('the lobby shares selected heroes, map and cosmetics with every socket',async t=>{
+  const server=createGameServer();
+  const port=await server.listen(0,'127.0.0.1');
+  const players=Array.from({length:4},()=>createClient({WebSocket}));
+  t.after(async()=>{ for (const p of players)p.close();await server.close(); });
+  for(const p of players){
+    await p.connect('ws://127.0.0.1:'+port+'/ws');
+    const joined=next(p,'joined');
+    p.join({name:'Aria',room:'HERO',loadout:'classic',mapId:p===players[0]?'winterfell':'highland'});
+    await joined;
+  }
+  const changed=players.map(p=>next(p,'lobby',m=>m.players[1]?.loadout==='sentinel'));
+  players[1].hero({loadout:'sentinel',level:9,look:{armor:3,hair:200},bag:[{worn:true,slot:1,tier:3,element:2}]});
+  for(const m of await Promise.all(changed)){
+    assert.equal(m.mapId,'winterfell');
+    assert.deepEqual(m.players.map(p=>p.id),players.map(p=>p.id));
+    assert.deepEqual(m.players[1].look,{style:0,skin:0,hair:0,armor:3});
+    assert.equal(m.players[1].level,9);
+    assert.equal(m.players[1].bag[0].tier,3);
+  }
+  const left=players.slice(1).map(p=>next(p,'lobby',m=>m.players.length===3));
+  players[0].close();
+  for(const m of await Promise.all(left))assert.equal(m.hostId,players[1].id);
+});
+
+test('version 2.7 clients share the host-clock countdown and relay emotes', async t => {
+  const server = createGameServer();
+  const port = await server.listen(0, '127.0.0.1');
+  const url = `ws://127.0.0.1:${port}/ws`;
+  const host = createClient({ WebSocket });
+  const guest = createClient({ WebSocket });
+  t.after(async () => {
+    host.close();
+    guest.close();
+    await server.close();
+  });
+
+  await host.connect(url);
+  const hostJoined = next(host, 'joined');
+  host.join({ name: 'Host', lobbyVersion: 27 });
+  const joined = await hostJoined;
+
+  await guest.connect(url);
+  const guestJoined = next(guest, 'joined');
+  const hostLobby = next(host, 'lobby', message => message.players.length === 2);
+  guest.join({ room: joined.room, name: 'Guest', lobbyVersion: 27 });
+  await guestJoined;
+  const lobby = await hostLobby;
+  assert.equal(lobby.lobbyVersion, 27);
+  assert.equal(lobby.countdown, null);
+  assert.equal(typeof lobby.serverTime, 'number');
+  assert.ok(Math.abs(host.hostTime() - Date.now()) < 2000, 'host clock is calibrated');
+
+  const emotes = [next(host, 'emote'), next(guest, 'emote')];
+  guest.emote('dance');
+  for (const emote of await Promise.all(emotes)) {
+    assert.equal(emote.id, guest.id);
+    assert.equal(emote.kind, 'dance');
+  }
+
+  // One ready player is not enough to begin the countdown.
+  const lonely = next(host, 'lobby', message => message.players.find(p => p.id === host.id)?.ready);
+  host.ready(true);
+  assert.equal((await lonely).countdown, null);
+
+  const counting = [
+    next(host, 'lobby', message => !!message.countdown),
+    next(guest, 'lobby', message => !!message.countdown),
+  ];
+  guest.ready(true);
+  const [hostCountdown, guestCountdown] = await Promise.all(counting);
+  assert.deepEqual(hostCountdown.countdown, guestCountdown.countdown);
+  const { countdown } = hostCountdown;
+  assert.equal(countdown.launchAt - countdown.endsAt, 3500);
+  assert.ok(hostCountdown.serverTime - countdown.endsAt >= -5000 && hostCountdown.serverTime - countdown.endsAt < 0,
+    'countdown ends five seconds after the host clock snapshot');
+
+  const cancelled = [
+    next(host, 'lobby', message => message.countdown === null),
+    next(guest, 'lobby', message => message.countdown === null),
+  ];
+  guest.ready(false);
+  const [hostCancel, guestCancel] = await Promise.all(cancelled);
+  assert.equal(hostCancel.players.find(p => p.id === host.id).ready, true);
+  assert.equal(hostCancel.players.find(p => p.id === guest.id).ready, false);
+  assert.equal(guestCancel.players.find(p => p.id === guest.id).ready, false);
+});

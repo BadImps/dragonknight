@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dragonknight · The six realms</title>
+<!-- Original Dragonknight environments. World props by Quaternius (CC0 1.0).
+Three.js r128, Copyright 2010-2021 Three.js Authors. MIT license:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101c29;color:#fff3d9;font:14px system-ui;user-select:none;overflow:hidden}
+canvas{display:block;width:100%;height:100%;position:fixed;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,aside,#show,#pad{position:fixed}header{inset:20px 22px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:#efc77b}button,select{border:0;background:none;padding:10px 14px;min-height:42px}button:hover,select:hover{color:#ffe098;background:#ffffff12}option{background:#142337;color:white}
+.glass,aside{background:#0e1b2bee;border:1px solid #dabb7b99;box-shadow:0 4px 16px #09132145,inset 0 0 0 3px #11202c;border-radius:8px;pointer-events:auto}
+.row{display:flex;align-items:center}.crest{width:39px;margin:0 1px 0 14px;stroke:#efd291;fill:none;stroke-width:1.5}
+small{display:block;color:#efd291;font-size:10px;letter-spacing:3px;font-weight:650;margin:11px 12px 0}
+#realm{font:24px Georgia;width:218px;padding:2px 8px 9px;min-height:36px}nav button+button{border-left:1px solid #dcc79640}
+aside{right:22px;top:74px;width:min(294px,94vw);padding:18px;max-height:calc(100dvh - 90px);overflow:auto;z-index:3}h2{font:22px Georgia;margin:0 0 14px}
+label{display:block;margin-top:14px}aside select,input{display:block;margin:6px 0;width:100%}aside select{background:#ffffff0c;border:1px solid #eed39655;border-radius:4px}output{float:right;color:#efd291}
+details{border-top:1px solid #dcc79640;margin-top:18px;padding-top:12px;font-size:12px;line-height:1.6;color:#e3e5ea}summary{cursor:pointer;color:#efd291}
+footer{bottom:20px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:95vw;pointer-events:none}
+footer .row{width:max-content;margin:auto;padding:4px}footer button{min-width:85px;border-radius:4px;font:17px Georgia}
+button[aria-pressed=true]{background:#eed39a;color:#1b2330}#hint{margin:10px auto 0;text-shadow:0 1px 3px #000,0 1px 8px #000;font-weight:550;color:white;font-size:13px}
+#show{top:12px;right:12px;opacity:.4}#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#101c29;font:26px Georgia;color:#efd291;z-index:6}
+#pad{display:none;bottom:80px;left:20px;touch-action:none}#pad button{width:46px;padding:0}
+[hidden]{display:none!important}
+@media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,46px)}#hint{display:none}footer{bottom:10px}}
+@media(max-width:650px),(max-height:490px){header{inset:10px 9px auto}aside{right:9px;top:63px;max-height:calc(100dvh - 72px)}.crest{display:none}#realm{width:167px;font-size:18px}small{font-size:8px;letter-spacing:2px;margin-top:6px}nav button{padding:8px}footer button{min-height:36px;padding:5px}#pad{bottom:65px;left:8px}}
+</style>
+<body>
+<canvas id="view" aria-label="Dragonknight landscape"></canvas>
+<div id="hud">
+<header><div class="glass row"><svg class="crest" viewBox="0 0 40 50"><path d="M20 2 38 24 20 48 2 24Z M20 8 20 42 M7 24H33"/><path fill="#eed297" d="M20 12 24 21 31 24 24 27 20 37 16 27 9 24 16 21Z"/></svg><div><small>DRAGONKNIGHT</small><select id="realm" aria-label="Realm"></select></div></div>
+<nav class="glass row"><button id="settings" aria-expanded="false">☼ &nbsp;Scene</button><button id="hide" title="Hide interface (H)">Hide</button></nav></header>
+<aside hidden id="panel"><h2>Scene settings</h2>
+<label>Viewpoint<select id="shot"><option>Landmark</option><option>Courtyard</option><option>Keep</option><option>Water’s edge</option><option>Bird’s-eye</option></select></label>
+<label>Time of day <output id="hour"></output><input id="time" type="range" min="0" max="23.983333" step="any" value="15.5"></label>
+<label>Day cycle<select id="cycle"><option value="0">Paused</option><option value="1" selected>Normal · 8 minutes</option><option value="4">Fast · 2 minutes</option><option value="16">Timelapse · 30 seconds</option></select></label>
+<label>Atmosphere<select id="weather"><option>Wind</option><option>Dust</option><option>Embers</option><option>Rain</option><option>Snow</option><option>Clear</option><option>Mist</option><option value="Auto" selected>Local weather</option></select></label>
+<label>Ink width <output id="widthOut"></output><input id="ink" type="range" min="0" max="2" step=".05" value=".65"></label>
+<details><summary>Scale &amp; reference notes</summary><p>Dragonknight v1.5 · original terrain seed, landmark coordinates and prop models. Aeloria: 2.05 units tall, combat radius 1.15, sprint 7.6 units/s.</p>Estimated: walking radius 0.41, eyes 1.84, jump, camera angles, sky, weather and supplemental dressing. Doors and steps are exterior model details, not measured interiors. World models: Quaternius, CC0.</details>
+</aside>
+<footer><div class="row glass" id="modes"><button>Orbit</button><button>Walk</button><button>Fly</button></div><div id="hint"></div></footer>
+<div id="pad" class="glass" hidden><button data-k="ShiftLeft">Run</button><button data-k="KeyW">▲</button><button data-k="Space">↑</button><button data-k="KeyA">◀</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button><button data-k="KeyQ">↓</button></div>
+</div>
+<button hidden class="glass" id="show">Show</button><div id="load">Dragonknight<small>PREPARING THE REALMS</small></div>
+<script>/*bundle*/</script>
+<script>/*viewer*/</script></body></html>

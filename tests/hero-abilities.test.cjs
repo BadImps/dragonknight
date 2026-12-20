@@ -45,13 +45,26 @@ test('the five heroes each have one ability with key, duration and cooldown', ()
 
 test('currentStats applies Stone Berserker scaling while it is active', () => {
   const code = 'let ability = { id: "auric" };\n' + extractFn('currentStats') + '\nthis.out = currentStats();';
-  const ctx = { getLoadout: () => ({ stats: { moveSpeed: 7.8, attackCooldown: 0.46, attackDamage: 16, defence: 0.2 } }) };
+  const ctx = { state: { boons: {} }, getLoadout: () => ({ stats: { moveSpeed: 7.8, attackCooldown: 0.46, attackDamage: 16, defence: 0.2 } }) };
   vm.runInNewContext(code, ctx);
   const s = ctx.out;
-  assert.equal(s.moveSpeed, 7.8 * 0.05);
+  assert.equal(s.moveSpeed, 7.8, 'Stone Berserker does not slow the hero');
   assert.equal(s.attackCooldown, 0.46 * 1.15);
   assert.equal(s.attackDamage, 16 * 1.15);
   assert.equal(s.defence, 0.2);
+});
+
+test('shop boons scale damage, defence and speed without mutating the loadout', () => {
+  const code = 'let ability = null;\n' + extractFn('currentStats') + '\nthis.out = currentStats();';
+  const stats = { moveSpeed: 7.8, attackCooldown: 0.46, attackDamage: 16, defence: 0.2 };
+  const ctx = { state: { boons: { damage: 0.2, defence: 0.08, speed: 0.12 } },
+    getLoadout: () => ({ stats }) };
+  vm.runInNewContext(code, ctx);
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' ≈ ' + b);
+  close(ctx.out.attackDamage, 19.2);
+  close(ctx.out.defence, 0.28);
+  close(ctx.out.moveSpeed, 8.736);
+  assert.equal(stats.attackDamage, 16, 'base loadout untouched');
 });
 
 test('Divine Shield blocks damage and Stone Berserker halves received damage', () => {
@@ -70,10 +83,11 @@ test('Vanish fades the hero to 3% and enemies neither move nor attack', () => {
   assert.match(game, /ghost\.opacity = 0\.03; \/\/ Vanish: the hero fades to 3% opacity/);
   assert.match(game, /if \(ability && ability\.id === 'auricf'\) return; \/\/ Vanish: enemies cannot see or reach the hero/);
   assert.match(game, /const vanishActive = ability && ability\.id === 'auricf';/);
-  assert.match(game, /if \(advancing && !vanishActive && d > e\.r \+ player\.r \+ 0\.25\) \{/);
-  assert.match(game, /const dir = vanishActive \? 0 :/);
-  assert.match(game, /if \(e\.fireCd <= 0 && d < 40 && !vanishActive && \(!dash \|\| dash\.phase === 'waiting'\)\)/);
-  assert.match(game, /if \(d < e\.r \+ player\.r \+ 0\.65 && e\.attackCd <= 0 && e\.hitFlash <= 0 && !vanishActive\) \{/);
+  assert.match(game, /if \(advancing && !vanishActive && \(!sight \|\| e\.retreat>0 \|\| d > e\.r \+ player\.r \+ 0\.25\)\) \{/);
+  assert.match(game, /if\(e\.elite && !vanishActive && d<16/);
+  assert.match(game, /const dir = focusHold \|\| vanishActive \? 0 :/);
+  assert.match(game, /if \(sight && e\.fireCd <= 0 && d < 40 && !vanishActive && !focusHold && \(!dash \|\| dash\.phase === 'waiting'\)\)/);
+  assert.match(game, /if \(sight && d < e\.r \+ player\.r \+ 0\.65 && e\.attackCd <= 0 && \(e\.veteran \|\| e\.hitFlash <= 0\) && !vanishActive\) \{/);
   assert.match(game, /player\.hp = Math\.min\(player\.maxHp, player\.hp \+ 2\);/);
   assert.match(game, /abilityState\.vanishRegen -= 1;/);
 });
@@ -133,7 +147,7 @@ test('an on-screen ability button casts the current hero ability', () => {
   const html = fs.readFileSync(path.join(root, '3d/index.html'), 'utf8');
   assert.match(html, /<div id="btnAbility" class="tbtn"[^>]*><svg aria-hidden="true"><use id="abilityGlyph" href="#g-ability"\/><\/svg><span id="abilityTimer"><\/span><\/div>/);
   assert.match(html, /bindControl\('btnAbility', dk => dk\.tryAbility\(\)\);/);
-  assert.match(html, /#btnAbility \{[^}]*width: 66px; height: 66px/);
+  assert.match(html, /\.tbtn\{width:var\(--key\);height:var\(--key\)/);
   assert.match(game, /const abilityBtn = \(\) => btnZone\('btnAbility'\);/);
   assert.match(game, /if \(inCircle\(p, abilityBtn\(\)\)\) \{ tryAbility\(\); continue; \}/);
 });

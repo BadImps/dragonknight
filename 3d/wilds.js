@@ -1,0 +1,272 @@
+'use strict';
+// Battlefield effects run on the gameplay clock. A single group owns the transient art.
+const Wilds=(()=>{
+  const group=new THREE.Group();
+  const ring=new THREE.RingGeometry(.88,1,36);
+  const disk=new THREE.CircleGeometry(1,36);
+  const spike=new THREE.OctahedronGeometry(1);
+  const zones=[],props=[],marks=[],trail=[];
+  const light=new THREE.PointLight(0xff7733,0,8);
+  // The cloak and ascension feathers live with the hero, not the shared GLB.
+  function dress(){
+    const ch=player.character;
+    if(!ch.regalia){
+      const cape=new THREE.Mesh(new THREE.PlaneGeometry(1,1,4,6),
+        new THREE.MeshToonMaterial({side:THREE.DoubleSide}));
+      cape.castShadow=true;
+      const wings=[-1,1].map(sign=>{
+        const wing=new THREE.Group();
+        wing.position.set(sign*.22,1.35,-.34);
+        for(let i=0;i<4;i++){
+          const feather=new THREE.Mesh(spike,new THREE.MeshBasicMaterial({
+            color:i%2?0xffdf85:0xfff5ca,transparent:true,opacity:.83
+          }));
+          feather.scale.set(.15,.88-i*.09,.065);
+          feather.position.set(sign*(.62+i*.075),.59-i*.29,0);
+          feather.rotation.z=-sign*(.72+i*.29);
+          wing.add(feather);
+        }
+        ch.wrap.add(wing);
+        return wing;
+      });
+      ch.wrap.add(cape);
+      ch.regalia={cape,wings,original:ch.root.getObjectByName('Knight_Cape')};
+      const dispose=ch.dispose;
+      ch.dispose=()=>{
+        cape.geometry.dispose();cape.material.dispose();
+        wings.forEach(w=>w.children.forEach(m=>m.material.dispose()));
+        dispose();
+      };
+    }
+    const {cape,wings,original}=ch.regalia;
+    const cloak=Equipment.equipped(state.hero,7);
+    cape.visible=!!cloak;
+    if(original)original.visible=!cloak;
+    if(cloak)cape.material.color.set(Equipment.sparks[cloak.element]).convertSRGBToLinear();
+    for(const wing of wings)wing.visible=state.build.mastery;
+    animateDress();
+  }
+  function animateDress(){
+    const gear=player.character.regalia;
+    if(!gear)return;
+    const {cape,wings}=gear;
+    const t=state.reduceMotion?0:state.time;
+    const moving=player.moving&&!state.reduceMotion;
+    if(cape.visible){
+      const pos=cape.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const v=Math.floor(i/5)/6,u=(i%5)/4-.5;
+        const wind=Math.sin(t*6-4*v+u*2)*.09;
+        pos.setXYZ(i,u*(.8+.36*v),1.48-v*(moving?.9:1.19),
+          -.27-v*((moving?.85:.3)+wind)+.06*Math.cos(u*12));
+      }
+      pos.needsUpdate=true;cape.geometry.computeVertexNormals();
+    }
+    wings.forEach((wing,i)=>wing.rotation.y=(i?1:-1)*(.36+.23*Math.sin(t*4)));
+  }
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const land=()=>Chronicle.lands[selectedMap];
+  function mesh(geometry,color,opacity=1){
+    const m=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+      color,transparent:opacity<1,opacity,depthWrite:opacity===1,side:THREE.DoubleSide
+    }));
+    group.add(m);
+    return m;
+  }
+  function release(m){
+    group.remove(m);
+    m.material.dispose();
+  }
+  function clear(){
+    group.remove(light);
+    for(const m of [...group.children])release(m);
+    group.parent?.remove(group);
+    zones.length=props.length=marks.length=trail.length=0;
+    light.intensity=0;
+  }
+  function reset(){
+    clear();
+    scene.add(group);group.add(light);
+    state.field={next:12,poison:0,tick:0,slow:0,freeze:0,found:0,night:false,trail:0};
+    // Crystal outcrops appear off the initial spawn, only on navigable ground.
+    for(let i=0;i<48&&props.length<8;i++){
+      const angle=i*2.4,r=11+i%24,x=Math.sin(angle)*r,z=Math.cos(angle)*r;
+      if(!currentMap.navigation.reachable(x,z)||inPond(x,z))continue;
+      const m=mesh(spike,land()[3]);
+      m.scale.set(.49,1.1,.49);m.position.set(x,.83,z);m.rotation.z=.23;
+      m.castShadow=true;
+      props.push({m,x,z});
+    }
+  }
+  function smash(){
+    for(let i=props.length-1;i>=0;i--){
+      const p=props[i];
+      if(distance(p,player)>4 || !currentMap.navigation.clear(player,p))continue;
+      burst(p.x,1,p.z,land()[3],12,5);
+      release(p.m);props.splice(i,1);
+      if(state.hero){
+        state.hero.shards=(state.hero.shards||0)+1;
+        Warband.save(state.hero);
+      }
+      addFloater(p.x,2,p.z,'+1 shard','#ffde95',16);
+    }
+  }
+  function mark(e){
+    const color=e.warden?0xff4064:0xffbe46;
+    const halo=mesh(ring,color,.86);
+    halo.rotation.x=-Math.PI/2;
+    halo.scale.setScalar(e.r*1.52);
+    const crest=mesh(spike,color);
+    crest.scale.set(.16,.3,.16);
+    const plates=[];
+    for(const sign of [-1,1]){
+      const plate=mesh(spike,e.warden?0xa01c45:0x95632c);
+      plate.scale.set(.32,.44,.37);
+      plate.rotation.z=-sign*.5;
+      plates.push(plate);
+    }
+    marks.push({e,halo,crest,plates});
+  }
+  function zone(x,z,r,delay,kind,amount,color,life=.32){
+    if(zones.length>=24)return;
+    const rim=mesh(ring,color,.92),fill=mesh(disk,color,.12);
+    for(const m of [rim,fill]){
+      m.position.set(x,.11,z);m.rotation.x=-Math.PI/2;m.scale.setScalar(r);
+    }
+    zones.push({x,z,r,delay,kind,amount,color,life,rim,fill});
+  }
+  function apply(zone){
+    const f=state.field;
+    const old=player.hp;
+    damagePlayer(zone.amount);
+    if(player.hp>=old || state.screen!=='play')return;
+    const kind=zone.kind;
+    if(kind==='Venom'){f.poison=3;f.tick=1;}
+    if(kind==='Ice fracture'||kind==='Frost'){f.freeze=.65;f.slow=2;}
+    if(kind==='Briar snare'||kind==='Quicksand'||kind==='Tidal crush')f.slow=2.4;
+    if(kind==='Soul drain')for(const e of enemies){
+      if(!e.dead&&distance(e,zone)<10)e.hp=Math.min(e.maxHp,e.hp+Math.round(zone.amount*.55));
+    }
+    addFloater(player.x,3,player.z,kind,'#ffb4be',15);
+  }
+  function tick(dt){
+    const f=state.field;
+    f.slow=Math.max(0,f.slow-dt);f.freeze=Math.max(0,f.freeze-dt);
+    if(f.poison>0 && (f.tick-=dt)<=0){
+      f.tick=1;f.poison--;damagePlayer(4+player.level);
+      if(state.screen!=='play')return;
+    }
+    const hour=(15.5+state.time/20)%24;
+    f.night=hour>=20||hour<6;
+    if(state.waveState==='fighting'&&state.time>=f.next){
+      const [kind,,,color]=land();
+      f.next=state.time+(state.mode==='nightmare'?7:14);
+      const r=kind==='Lightning'?2.25:kind==='Quicksand'?4:3;
+      zone(player.x,player.z,r,1.55,kind,9+player.level*2,color,kind==='Lava vent'?3:.5);
+      addFloater(player.x,3,player.z,kind+'!','#ffe39e',16);
+    }
+    light.intensity=0;
+    for(let i=zones.length-1;i>=0;i--){
+      const a=zones[i];
+      if(a.delay>0){
+        a.delay-=dt;a.fill.material.opacity=.12+.16*(1+Math.cos(a.delay*9));
+        if(a.delay<=0)burst(a.x,.3,a.z,a.color,10,5);
+        continue;
+      }
+      a.fill.material.opacity=.54;
+      if(!state.reduceMotion && !light.intensity){
+        light.position.set(a.x,1.5,a.z);light.color.setHex(a.color);light.intensity=1.35;
+      }
+      if(!a.hit && distance(a,player)<a.r && ability?.id!=='auricf'){
+        a.hit=true;apply(a);
+        if(state.screen!=='play')return;
+      }
+      if((a.life-=dt)<=0){release(a.fill);release(a.rim);zones.splice(i,1);}
+    }
+    for(let i=marks.length-1;i>=0;i--){
+      const {e,halo,crest,plates}=marks[i];
+      if(e.dead){
+        [halo,crest,...plates].forEach(release);marks.splice(i,1);continue;
+      }
+      const h=ENEMY_TYPES[e.type].height*e.char.wrap.scale.y;
+      halo.position.set(e.x,.1,e.z);crest.position.set(e.x,h+.22,e.z);
+      if(!state.reduceMotion)crest.rotation.y=state.time*2;
+      plates.forEach((p,k)=>{
+        const shift=(k?1:-1)*e.r*.83;
+        p.position.set(e.x+Math.cos(e.char.wrap.rotation.y)*shift,h*.56,e.z-Math.sin(e.char.wrap.rotation.y)*shift);
+      });
+    }
+    // Follow the attack arc with short-lived elemental sparks.
+    if(!state.reduceMotion && player.attackAnim>0 && state.time>=f.trail){
+      f.trail=state.time+.045;
+      const angle=player.facing+clamp(player.attackAnim*6-1.25,-1.2,1.2);
+      const color=Equipment.sparks[Equipment.equipped(state.hero,0)?.element]||'#ffcb82';
+      const m=mesh(spike,color,.83);
+      m.position.set(player.x+Math.sin(angle)*2,1.25,player.z+Math.cos(angle)*2);
+      m.scale.set(.08,.08,.54);m.rotation.y=angle+Math.PI/2;trail.push(m);
+    }
+    for(let i=trail.length-1;i>=0;i--){
+      if((trail[i].material.opacity-=dt*4)<=0){release(trail[i]);trail.splice(i,1);}
+    }
+  }
+  function enemy(e,dt,d,sight){
+    if(e.boss){
+      const fraction=e.hp/e.maxHp;
+      if(state.mode==='raid' && !e.reinforced && fraction<.75){
+        e.reinforced=true;state.spawnQueue.push(...currentMap.palette.enemies);
+      }
+      if(!e.enraged && fraction<=.5){
+        e.enraged=true;e.damage*=1.2;e.speed*=1.15;
+        e.name+=' · Enraged';
+        if(state.mode==='raid')state.spawnQueue.push(...currentMap.palette.enemies);
+        burst(e.x,2,e.z,CombatFX.element(e.type),26,8);
+        AudioSys.roar();
+      }
+      if(!e.enraged||e.focusPhase!=='idle')return;
+    }
+    if(!sight || d>(e.boss?32:12) || state.time<(e.specialAt??=state.time+1.2))return;
+    e.specialAt=state.time+(e.warden?3:e.boss?5:7);
+    const amount=Math.max(5,Math.round(e.damage*(e.boss?.38:.8)));
+    const cast=(kind,r,delay,color,life,x=player.x,z=player.z)=>zone(x,z,r,delay,kind,amount,color,life);
+    switch(e.type){
+      case 'thornBoar':
+        e.chargeUntil=state.time+.7;cast('Briar snare',2.45,.8,0xc2e358);break;
+      case 'fireWolf':
+        for(let i=0;i<4;i++)cast('Burn',1.35,.4,0xff6523,2.4,e.x+(player.x-e.x)*i/4,e.z+(player.z-e.z)*i/4);
+        break;
+      case 'fireGolem':cast('Molten slam',4,1.4,0xff632b,1,e.x,e.z);break;
+      case 'sunScorpion':cast('Venom',2.6,1,0xbaff43);break;
+      case 'tideCrab':cast('Tidal crush',3,1.2,0x40cdea);break;
+      case 'iceStag':case 'ice':cast('Frost',3,1.2,0x8feaff);break;
+      case 'duskBat':cast('Soul drain',2.5,1,0xdf6dff);break;
+      case 'dragon':cast('Ashfall',3.6,1.35,0xffbd51,2);break;
+      case 'wyrm':
+        for(let i=-1;i<=1;i++)cast('Inferno',2.4,1.25,0xff5a21,1,player.x+i*4,player.z);
+        break;
+    }
+  }
+  function cache(){
+    if(++state.field.found!==3)return;
+    const e=spawnEnemy(land()[2],true);
+    e.secret=true;e.name='Vault keeper · '+land()[1];e.maxHp=e.hp*=1.4;
+    addFloater(player.x,3.5,player.z,'The vault keeper awakens!','#ffcb76',19);
+  }
+  function vault(){
+    if(!state.field?.key || interior.active || state.screen!=='play')return;
+    if(!enterInterior({kind:'vault'}))return;
+    state.field.key=false;
+    const room=interior.active;
+    room.shop={name:land()[1]+' vault',keeper:'Treasure keeper',items:[]};
+    if(!room.treasure){
+      room.treasure=new THREE.Group();
+      room.root.add(room.treasure);
+      for(let i=0;i<18;i++){
+        const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.3),new THREE.MeshToonMaterial({color:i%3?0xffbb48:land()[3]}));
+        gem.position.set((i%6-2.5)*.63,1.6+Math.sin(i)*.2,room.counter.z-1.6-Math.floor(i/6)*.6);
+        room.treasure.add(gem);
+      }
+    }
+    room.treasure.visible=true;
+  }
+  return {tick,enemy,clear,reset,mark,smash,cache,vault,dress,animateDress};
+})();

@@ -3,6 +3,7 @@
 /* Lightweight, transparent character stage. Reuses the game's vendored
    engine, KayKit GLBs and Toon materials; it does not boot the game world. */
 window.CharacterPreview = (() => {
+  const models = new URL('models/fantasy/', document.currentScript.src);
   const canvas = document.getElementById('heroCanvas');
   const host = document.getElementById('modelStage');
   const message = document.getElementById('modelMessage');
@@ -75,7 +76,7 @@ window.CharacterPreview = (() => {
   function loadModel(name) {
     if (!allowedModels.has(name)) return Promise.reject(new Error('Unknown character model'));
     if (!cache.has(name)) {
-      const promise = loader.loadAsync('3d/models/fantasy/' + name + '?v=1')
+      const promise = loader.loadAsync(new URL(name + '?v=1',models).href)
         .catch(error => { cache.delete(name); throw error; });
       cache.set(name, promise);
     }
@@ -141,6 +142,12 @@ window.CharacterPreview = (() => {
       o.castShadow = true;
     });
     Toon.heraldry(root);
+    Toon.equipKnight(root);
+    const portrait = dressHero(root, spec.look);
+    if (spec.bag) Equipment.paint(root,spec);
+    if (portrait) materials.add(portrait.material);
+    const blade = root.getObjectByName('1H_Sword');
+    if (blade) materials.add(blade.material);
     // Keep the same thin ink edge as the in-game hero.
     const outlines = Toon.addOutlines(root, 0.018);
     for (const shell of outlines) materials.add(shell.material);
@@ -167,6 +174,7 @@ window.CharacterPreview = (() => {
     return {
       root, mixer, width: fitted.max.x - fitted.min.x,
       dispose() {
+        portrait?.geometry.dispose();
         scene.remove(root);
         mixer.stopAllAction();
         mixer.uncacheRoot(root);
@@ -226,6 +234,7 @@ window.CharacterPreview = (() => {
       const next = makeInstance(gltf, spec, donor);
       if (active) active.dispose();
       active = next;
+      active.root.rotation.y = turn;
       scene.add(active.root);
       modelWidth = next.width;
       host.dataset.model = spec.model;
@@ -251,6 +260,23 @@ window.CharacterPreview = (() => {
     }
   }
 
+  let dragX, turn = 0;
+  canvas.addEventListener('pointerdown', e => { dragX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    if (dragX === undefined || !active || !canvas.hasPointerCapture(e.pointerId)) return;
+    turn += (e.clientX - dragX) * .022;
+    dragX = e.clientX;
+    active.root.rotation.y = turn;
+    resize();
+  });
+  canvas.addEventListener('lostpointercapture', () => { dragX = undefined; });
+  function zoom(step) {
+    if (!camera) return;
+    camera.zoom = Math.max(.75, Math.min(1.8, camera.zoom + step));
+    camera.position.y = 2.25 + (camera.zoom - 1) * .72;
+    resize();
+  }
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(-Math.sign(e.deltaY) * .15); }, {passive:false});
   retry.addEventListener('click', () => { if (selected) select(selected); });
   new ResizeObserver(resize).observe(host);
   document.addEventListener('visibilitychange', resume);
@@ -266,7 +292,7 @@ window.CharacterPreview = (() => {
     if (selected) select(selected);
   });
   return {
-    select,
+    select, zoom,
     setPaused(value) { paused = !!value; resume(); },
     get model() { return active; },
     get renderer() { return renderer; },

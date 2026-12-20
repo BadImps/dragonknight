@@ -12,6 +12,27 @@ const readPendingConfig = pendingSource
   ? vm.runInNewContext('(' + pendingSource + ')', {})
   : () => null;
 const loadouts = ['classic', 'auric', 'auricf', 'scout', 'sentinel'];
+test('solo and multiplayer restore independent nameplate preferences across page loads', () => {
+  const code = fs.readFileSync(require('node:path').join(__dirname, '../3d/preferences.js'), 'utf8');
+  const storage = new Map();
+  function load() {
+    const window = {};
+    vm.runInNewContext(code, { window, localStorage: {
+      getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+    } });
+    return window.GamePreferences;
+  }
+  const prefs = load();
+  assert.ok(prefs.read().ownNameplate && prefs.read().otherNameplates);
+  for (const ownNameplate of [true, false]) {
+    prefs.save({ difficulty: 'Hard', sound: false, music: true, ownNameplate, otherNameplates: !ownNameplate });
+    const restored = load().read();
+    assert.equal(restored.ownNameplate, ownNameplate);
+    assert.equal(restored.otherNameplates, !ownNameplate);
+    assert.equal(restored.difficulty, 'Hard');
+    assert.equal(restored.sound, false);
+  }
+});
 const maps = ['highland', 'forge', 'desert', 'winterfell', 'castleville'];
 test('valid requested loadout/map can launch directly', () => {
   const result = readWorldLaunch('?launch=1&loadout=scout&map=winterfell', loadouts, maps);
@@ -34,13 +55,49 @@ test('New Game choices survive character selection without class or map size', (
   assert.equal(readPendingConfig('null'), null);
   assert.equal(readPendingConfig(JSON.stringify({ difficulty: 'Impossible' })), null);
 });
-test('New Game page asks for a character instead of class/map size', () => {
+test('New Game routes straight to the selector and Options only saves preferences', () => {
+  const menu = fs.readFileSync(require('node:path').join(__dirname, '../3d/ui/menu.js'), 'utf8');
+  const start = menu.slice(menu.indexOf("function openSelection"), menu.indexOf("el.querySelector('#btn-continue')"));
+  assert.match(start, /character-select\.html/);
+  assert.doesNotMatch(start, /SCREENS.SETTINGS/);
   const settings = fs.readFileSync(require('node:path').join(__dirname, '../3d/ui/settings.js'), 'utf8');
   assert.doesNotMatch(settings, /Character Class|Map Size/);
   assert.doesNotMatch(settings, /<h2>New Game<\/h2>/);
-  assert.match(settings, />Select A Character</);
-  assert.match(settings, /character-select\.html/);
+  assert.doesNotMatch(settings, /player-name|Select A Character|character-select\.html/);
+  assert.match(settings, /Save Options/);
   const back = settings.indexOf('id="btn-back"');
   assert.ok(back > settings.indexOf('id="settings-form"'), 'Back moved into the form');
   assert.ok(back < settings.indexOf('id="btn-start"'), 'Back sits directly above the primary action');
+});
+
+test('home launches the selected saved hero and battlefield with the saved mode', () => {
+  const code = fs.readFileSync(require('node:path').join(__dirname, '../3d/ui/menu.js'), 'utf8')
+    .replace(/^import .*;\s*$/gm, '').replace('export function createMenuScreen()', 'function createMenuScreen()');
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, {
+      addEventListener(type, callback) { this[type] = callback; },
+      classList: { add() {}, remove() {}, toggle() {} }, style: {}, textContent: '',
+    });
+    return elements.get(id);
+  }
+  const storage = new Map([['dk3_campaign_map', 'winterfell']]);
+  const sessionStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
+  const hero = { id: 'hero-1', name: 'Mira', loadout: 'scout', map: 'highland', mode: 'nightmare' };
+  const location = { href: 'https://game.test/3d/', assign(url) { this.assigned = url; } };
+  const ctx = vm.createContext({
+    URL, URLSearchParams, location, sessionStorage, localStorage: sessionStorage,
+    window: { addEventListener() {}, top: null },
+    document: { createElement() { return { querySelector: element, addEventListener() {}, set innerHTML(value) {} }; } },
+    Audio: { play() {} }, Router: {}, GameState: {}, SCREENS: {},
+    Warband: { selected: () => hero, list: () => [hero] },
+    GameProgress: { read: () => ({}), isUnlocked: (_, map) => ['highland', 'winterfell'].includes(map) },
+  });
+  vm.runInContext(code + '\ncreateMenuScreen();', ctx);
+  element('#btn-continue').click();
+  const url = new URL(location.assigned);
+  assert.equal(url.searchParams.get('loadout'), 'scout');
+  assert.equal(url.searchParams.get('map'), 'winterfell');
+  assert.equal(url.searchParams.get('launch'), '1');
+  assert.deepEqual(JSON.parse(storage.get('dk3_pending_config')), { playerName: 'Mira', heroId: 'hero-1', mode: 'nightmare' });
 });

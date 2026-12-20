@@ -69,9 +69,15 @@ export function createForgeScreen() {
       }
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (w && h) {
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
+        if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) ||
+            canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+          renderer.setSize(w, h, false);
+        }
+        if (camera.aspect !== w / h) {
+          camera.aspect = w / h;
+          camera.zoom = Math.min(1, camera.aspect);
+          camera.updateProjectionMatrix();
+        }
         renderer.render(scene, camera);
       }
     }
@@ -158,6 +164,7 @@ export function createForgeScreen() {
   }
 
   function renderDetail() {
+    detailEl.scrollTop = 0;
     const list = entries();
     const entry = list.find(e => e.id === selected[category]) || list[0] || null;
     detailEl.replaceChildren();
@@ -256,16 +263,35 @@ export function createForgeScreen() {
     tabs.heroes.tabIndex = isHeroes ? 0 : -1;
     tabs.enemies.tabIndex = isHeroes ? -1 : 0;
     panelEl.setAttribute('aria-labelledby', isHeroes ? 'tab-heroes' : 'tab-enemies');
-    renderList();
     renderDetail();
+    renderList();
+    listEl.querySelector('.active')?.scrollIntoView({block:'nearest'});
   }
 
   function select(id) {
     selected[category] = id;
     if (category === 'heroes' && window.__dk3forge && window.__dk3forge.setLoadout) {
       window.__dk3forge.setLoadout(id);
+      const hero = Warband.list().find(item => item.loadout === id);
+      if (hero) {
+        Warband.select(hero.id);
+        try { sessionStorage.removeItem('dk3_campaign_map'); } catch {}
+        Router.show(SCREENS.MENU);
+      } else {
+        try { sessionStorage.removeItem('dk3_hero_draft'); sessionStorage.removeItem('dk3_name_draft'); } catch {}
+        const target = new URL('../character-select.html', location.href);
+        target.searchParams.set('loadout', id);
+        try { if (window.top !== window) { window.top.location.assign(target.href); return; } } catch {}
+        location.assign(target.href);
+      }
+      return;
     }
-    render();
+    for (const button of listEl.children) {
+      const active = button.dataset.id === id;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    renderDetail();
   }
 
   function showCategory(next) {

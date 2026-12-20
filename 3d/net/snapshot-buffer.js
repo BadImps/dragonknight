@@ -71,6 +71,7 @@
         won: !!b.won,
         players: mergeList(a.players, b.players, t),
         enemies: mergeList(a.enemies, b.enemies, t),
+        fireballs: mergeList(a.fireballs, b.fireballs, t),
       };
     }
 

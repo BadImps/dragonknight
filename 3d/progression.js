@@ -3,11 +3,11 @@
 (function (root) {
   const STAGES = Object.freeze([
     { id: 'highland', name: 'Highland Q', coins: 0 },
-    { id: 'forge', name: 'Forged', coins: 1500 },
-    { id: 'desert', name: 'Desert Lands', coins: 2350 },
-    { id: 'stormwall', name: 'Stormwall City', coins: 3200 },
-    { id: 'winterfell', name: 'WinterFell', coins: 4050 },
-    { id: 'castleville', name: 'Castleville', coins: 4900 },
+    { id: 'forge', name: 'Forged', coins: 3000 },
+    { id: 'desert', name: 'Desert Lands', coins: 6500 },
+    { id: 'stormwall', name: 'Stormwall City', coins: 10500 },
+    { id: 'winterfell', name: 'WinterFell', coins: 15000 },
+    { id: 'castleville', name: 'Castleville', coins: 20000 },
   ]);
   const STORAGE_KEY = 'dk3_campaign_v1';
   const RATES = { Easy: .01, Normal: .015, Hard: .05 };
@@ -20,7 +20,12 @@
       if (!submitted.includes(stage.id)) break;
       cleared.push(stage.id);
     }
-    return { coins, cleared };
+    // Old saves only recorded the balance. Retain access to their next open stage.
+    const oldCosts = [0,1500,2350,3200,4050,4900];
+    const legacy = raw?.earned == null && coins >= oldCosts[cleared.length]
+      ? cleared.length : Number.isInteger(raw?.legacy) ? Math.min(cleared.length,raw.legacy) : 0;
+    const earned = Number.isSafeInteger(raw?.earned) ? Math.max(coins,raw.earned) : coins;
+    return { coins, cleared, earned, legacy };
   }
   function read() {
     try { return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
@@ -35,12 +40,18 @@
     if (i < 0) return false;
     if (i === 0) return true;
     const p = normalize(progress);
-    return p.cleared.includes(STAGES[i - 1].id) && p.coins >= STAGES[i].coins;
+    return i < p.cleared.length || (i === p.cleared.length && (i <= p.legacy || p.earned >= STAGES[i].coins));
   }
   function addCoins(progress, earned) {
     const p = normalize(progress);
     if (!Number.isSafeInteger(earned) || earned < 0) return p;
-    return { coins: Math.min(Number.MAX_SAFE_INTEGER, p.coins + earned), cleared: p.cleared };
+    return { ...p, coins: Math.min(Number.MAX_SAFE_INTEGER, p.coins + earned),
+      earned: Math.min(Number.MAX_SAFE_INTEGER,p.earned + earned) };
+  }
+  function spend(progress, price) {
+    const p=normalize(progress);
+    if(!Number.isSafeInteger(price) || price<0 || price>p.coins)return null;
+    return {...p,coins:p.coins-price};
   }
   function complete(progress, id, wave, earned) {
     const p = normalize(progress);
@@ -52,6 +63,12 @@
   }
   function waveMultiplier(difficulty, wave) {
     return Math.pow(1 + (RATES[difficulty] || RATES.Normal), Math.max(0, Math.floor(wave) - 1));
+  }
+  function enemyLevelScale(level) {
+    // Slightly outpace +5 attack / +18 HP on a 16 attack / 120 HP knight.
+    // Linear growth leaves gear, boons and temporary buffs worth earning.
+    const ranks = Math.max(0, level - 1);
+    return { hp: 1 + .35 * ranks, damage: 1 + .17 * ranks };
   }
   function waveRoster(wave, roster, boss) {
     const queue = [];
@@ -69,7 +86,15 @@
       add(2, Math.floor((wave - 1) * 1.3), 4);
       add(3, Math.floor((wave - 2) * .8), 7);
     }
+    // Reinforce the ordinary ranks, leaving the boss alone at the back.
+    const count = queue.length - Number(wave === 5 || wave === 10);
+    const extra = Math.ceil(count * .65);
+    for (let i = 0; i < extra; i++) queue.splice(count + i, 0, queue[Math.floor((i + .5) * count / extra)]);
     return queue;
+  }
+  function spawnInterval(wave, opening) {
+    const base = Math.max(.4, 1.35 - wave * .09);
+    return opening ? base : base * .75;
   }
   function createDragonDash(random = Math.random) {
     return { phase: 'waiting', cooldown: 2 + random() * 5, time: 0, targetX: 0, targetZ: 0 };
@@ -91,8 +116,40 @@
     }
     return dash.phase;
   }
-  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, addCoins, complete,
-    waveMultiplier, waveRoster, createDragonDash, tickDragonDash };
+  const beam = { length:46, radius:1.7, duration:.5, damage:800 };
+  function dragonFocus() {
+    return { fireCount:0, focus:0, focusPhase:'idle', focusTimer:0, beamAngle:0 };
+  }
+  function recordFireball(e, angle) {
+    if (!e.boss || e.dead || e.focusPhase !== 'idle') return false;
+    e.focus = ++e.fireCount / 10;
+    if (e.fireCount < 10) return false;
+    e.focusPhase = 'charge';
+    e.focusTimer = .9;
+    e.beamAngle = angle;
+    return true;
+  }
+  function tickFocus(e, dt) {
+    if (e.focusPhase === 'idle' || (e.focusTimer -= dt) > 1e-9) return false;
+    if (e.focusPhase === 'charge') {
+      e.focusPhase = 'beam';
+      e.focusTimer = beam.duration;
+      return true;
+    }
+    Object.assign(e, dragonFocus());
+    return false;
+  }
+  function beamHits(e, target, radius, nav) {
+    const dx = Math.sin(e.beamAngle), dz = Math.cos(e.beamAngle);
+    const x = target.x - e.x, z = target.z - e.z;
+    const along = x*dx + z*dz;
+    return along > 0 && along < beam.length && Math.abs(x*dz-z*dx) < beam.radius+radius
+      && (!nav || nav.clear(e,target));
+  }
+  const fireballDamage = type => ({dragon:18, wyrm:26, ice:23}[type] * 1.12);
+  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, addCoins, spend, complete,
+    beam, dragonFocus, recordFireball, tickFocus, beamHits, fireballDamage,
+    waveMultiplier, enemyLevelScale, waveRoster, spawnInterval, createDragonDash, tickDragonDash };
   root.GameProgress = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

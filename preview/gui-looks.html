@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragonknight · five GUI directions</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0d11; color: #e7e4dc; font: 14px/1.5 'Segoe UI', system-ui, sans-serif; }
+  main { padding: 28px clamp(16px, 3vw, 40px) 44px; }
+  header { max-width: 1240px; margin: 0 auto 24px; }
+  header h1 { margin: 0; font: 600 clamp(24px, 3vw, 34px)/1.15 'Segoe UI', system-ui, sans-serif; letter-spacing: -.01em; }
+  header p { margin: 6px 0 0; color: #8b8f98; max-width: 78ch; }
+  .board { display: flex; gap: 24px; align-items: flex-start; overflow-x: auto; padding-bottom: 12px; }
+  .look { flex: none; width: 390px; }
+  .look-head { display: flex; align-items: baseline; gap: 9px; margin: 0 0 10px; }
+  .look-num { font-size: 11px; letter-spacing: .16em; color: #7d818a; }
+  .look-name { font-size: 17px; font-weight: 600; }
+  .look-tag { font-size: 11px; color: #8b8f98; }
+  .phone {
+    position: relative; width: 390px; height: 844px; border-radius: 30px; overflow: hidden;
+    box-shadow: 0 24px 60px #0008, inset 0 0 0 1px #ffffff1f; isolation: isolate;
+  }
+  .scene { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .hud { position: absolute; inset: 0; padding: 18px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .hero { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .crest { flex: none; display: grid; place-items: center; width: 38px; height: 38px; font-size: 16px; }
+  .vitals { width: 138px; }
+  .hp-row { display: flex; align-items: center; gap: 6px; }
+  .hp { flex: 1; overflow: hidden; }
+  .hp i { display: block; height: 100%; width: 78%; }
+  .xp { margin-top: 4px; overflow: hidden; }
+  .xp i { display: block; height: 100%; width: 42%; }
+  .potions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .potions span { font-size: 9px; letter-spacing: .08em; margin-left: 2px; }
+  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
+  .wave { white-space: nowrap; }
+  .wave b { font-weight: inherit; }
+  .score, .gold { white-space: nowrap; }
+  .pause { margin-top: 6px; padding: 0; display: grid; place-items: center; font-size: 9px; letter-spacing: 1px; }
+  .boss { position: absolute; top: 108px; left: 50%; transform: translateX(-50%); width: 72%; text-align: center; font-size: 9px; letter-spacing: .22em; }
+  .bossbar { margin-top: 4px; overflow: hidden; }
+  .bossbar i { display: block; height: 100%; width: 61%; }
+  .prompt { position: absolute; left: 50%; bottom: 232px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
+  .prompt kbd { font: inherit; min-width: 22px; height: 22px; display: inline-grid; place-items: center; }
+  .stick { position: absolute; left: 28px; bottom: 34px; width: 118px; height: 118px; border-radius: 50%; display: grid; place-items: center; }
+  .stick i { width: 48px; height: 48px; }
+  .actions { position: absolute; right: 18px; bottom: 24px; display: grid; grid-template-columns: auto auto; gap: 10px; align-items: end; justify-items: center; }
+  .actions button { display: grid; place-items: center; padding: 0; position: relative; }
+  .actions svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .actions small { position: absolute; bottom: -13px; font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+  .potion { width: 54px; height: 54px; font-size: 20px; }
+  .ability { width: 54px; height: 54px; font-size: 20px; }
+  .dash { width: 60px; height: 60px; font-size: 22px; }
+  .attack { width: 84px; height: 84px; }
+  .look-notes { margin: 12px 2px 0; color: #9a9ea7; font-size: 12px; line-height: 1.5; }
+  .components { margin-top: 10px; padding: 12px; border-radius: 10px; background: #15171c; border: 1px solid #ffffff14; }
+  .shop-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .shop-row strong { display: block; font-size: 13px; }
+  .shop-row small { display: block; opacity: .65; margin-top: 2px; }
+  .buy { margin-left: auto; padding: 8px 14px; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+  .chips { display: flex; gap: 5px; margin-top: 8px; }
+  .chips i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px #ffffff22; }
+
+  /* ============ A · Vanguard ============ */
+  [data-look="a"] .scene { background-image: linear-gradient(180deg, #0a1330aa, #05070fdd 78%), url(highland.jpg); }
+  [data-look="a"] .hud { color: #eaf6ff; font-family: 'Segoe UI', system-ui, sans-serif; }
+  [data-look="a"] .crest { background: #38e1ff; color: #05131c; font-weight: 900; clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); }
+  [data-look="a"] .hp { height: 12px; background: #ffffff1f; transform: skewX(-18deg); border: 1px solid #38e1ff66; }
+  [data-look="a"] .hp i { background: linear-gradient(90deg, #38e1ff, #7cffd1); box-shadow: 0 0 12px #38e1ff99; }
+  [data-look="a"] .xp { height: 4px; background: #ffffff14; transform: skewX(-18deg); }
+  [data-look="a"] .xp i { background: #ff3d81; }
+  [data-look="a"] .lvl { font-weight: 900; font-size: 12px; color: #38e1ff; }
+  [data-look="a"] .potions i { width: 9px; height: 9px; background: #ff3d81; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  [data-look="a"] .potions i.off { background: #ffffff26; }
+  [data-look="a"] .potions span { color: #ff9dbf; }
+  [data-look="a"] .wave { font-weight: 900; letter-spacing: .06em; font-size: 15px; }
+  [data-look="a"] .wave b { color: #38e1ff; }
+  [data-look="a"] .score, [data-look="a"] .gold { font-size: 10px; letter-spacing: .16em; color: #9fb4c8; text-transform: uppercase; }
+  [data-look="a"] .gold { color: #ffd76a; }
+  [data-look="a"] .pause { width: 38px; height: 38px; border: 2px solid #38e1ff; color: #38e1ff; background: #0a1624cc; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); font-weight: 900; }
+  [data-look="a"] .boss { color: #ffd76a; font-weight: 800; }
+  [data-look="a"] .bossbar { height: 8px; background: #ffffff1a; transform: skewX(-18deg); border: 1px solid #ffd76a55; }
+  [data-look="a"] .bossbar i { background: linear-gradient(90deg, #ffd76a, #ff3d81); }
+  [data-look="a"] .prompt { background: #38e1ff; color: #041019; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; padding: 8px 16px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+  [data-look="a"] .prompt kbd { background: #041019; color: #38e1ff; font-weight: 900; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  [data-look="a"] .stick { border: 2px solid #38e1ff55; background: #0a162455; }
+  [data-look="a"] .stick i { background: #38e1ff; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 18px #38e1ff66; }
+  [data-look="a"] .actions button { border: 2px solid #38e1ff; background: #0a1624dd; color: #dff6ff; box-shadow: 0 0 14px #38e1ff44; }
+  [data-look="a"] .attack { background: linear-gradient(160deg, #38e1ff, #0d7fa8); color: #041019; border-color: #bff6ff; }
+  [data-look="a"] .dash { color: #38e1ff; }
+  [data-look="a"] .potion { color: #ff8db4; border-color: #ff3d81; box-shadow: 0 0 14px #ff3d8144; }
+  [data-look="a"] .potion small { bottom: -12px; left: 50%; transform: translateX(-50%); }
+  [data-look="a"] .components { background: #08111d; border-color: #38e1ff44; }
+  [data-look="a"] .components .buy { background: #38e1ff; color: #041019; text-transform: uppercase; letter-spacing: .06em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+
+  /* ============ B · Runebound ============ */
+  [data-look="b"] .scene { background-image: linear-gradient(180deg, #0b0d12cc, #0b0d12ee 78%), url(highland.jpg); }
+  [data-look="b"] .hud { color: #e9dfc8; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; }
+  [data-look="b"] .crest { border: 1px solid #c8a45c; border-radius: 50%; color: #c8a45c; background: #14161ccc; font-family: Georgia, serif; }
+  [data-look="b"] .hp { height: 8px; background: #ffffff12; border: 1px solid #c8a45c55; border-radius: 1px; }
+  [data-look="b"] .hp i { background: linear-gradient(90deg, #8d6f39, #e9dfc8); }
+  [data-look="b"] .xp { height: 3px; background: #ffffff10; }
+  [data-look="b"] .xp i { background: #6fd3c7; }
+  [data-look="b"] .lvl { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: #6fd3c7; }
+  [data-look="b"] .potions i { width: 7px; height: 7px; border: 1px solid #c8a45c; transform: rotate(45deg); }
+  [data-look="b"] .potions i.on { background: #c8a45c; }
+  [data-look="b"] .potions span { color: #c8a45c; }
+  [data-look="b"] .wave { font-size: 12px; letter-spacing: .3em; color: #c8a45c; }
+  [data-look="b"] .score, [data-look="b"] .gold { font-size: 9px; letter-spacing: .24em; color: #9a917f; text-transform: uppercase; }
+  [data-look="b"] .pause { width: 40px; height: 40px; border: 1px solid #c8a45c66; border-radius: 50%; color: #e9dfc8; background: #14161ccc; }
+  [data-look="b"] .boss { color: #c8a45c; letter-spacing: .34em; }
+  [data-look="b"] .bossbar { height: 3px; background: #ffffff14; }
+  [data-look="b"] .bossbar i { background: #c8a45c; }
+  [data-look="b"] .prompt { background: #14161ce6; border: 1px solid #c8a45c55; color: #e9dfc8; letter-spacing: .12em; font-size: 11px; text-transform: uppercase; padding: 9px 16px; }
+  [data-look="b"] .prompt kbd { border: 1px solid #c8a45c; color: #c8a45c; background: transparent; }
+  [data-look="b"] .stick { border: 1px solid #c8a45c44; background: #14161c44; }
+  [data-look="b"] .stick i { border-radius: 50%; border: 1px solid #c8a45c88; background: #c8a45c22; }
+  [data-look="b"] .actions button { border: 1px solid #c8a45c66; border-radius: 50%; background: #14161ccc; color: #e9dfc8; }
+  [data-look="b"] .attack { border-color: #c8a45c; color: #c8a45c; box-shadow: inset 0 0 22px #c8a45c22; }
+  [data-look="b"] .components { background: #101218; border-color: #c8a45c33; }
+  [data-look="b"] .components .buy { background: transparent; border: 1px solid #c8a45c; color: #c8a45c; }
+
+  /* ============ C · Emberglass ============ */
+  [data-look="c"] .scene { background-image: linear-gradient(180deg, #2a12265c, #1a0b18cc 78%), url(highland.jpg); }
+  [data-look="c"] .hud { color: #ffe9f2; font-family: 'Segoe UI', system-ui, sans-serif; }
+  [data-look="c"] .crest { border-radius: 14px; background: linear-gradient(160deg, #ff8a3d, #ff5f87); color: #2a1226; font-weight: 800; }
+  [data-look="c"] .hp { height: 12px; border-radius: 99px; background: #ffffff1f; border: 1px solid #ffffff33; }
+  [data-look="c"] .hp i { border-radius: 99px; background: linear-gradient(90deg, #ff8a3d, #ff5f87); box-shadow: 0 0 12px #ff8a3d88; }
+  [data-look="c"] .xp { height: 4px; border-radius: 99px; background: #ffffff14; }
+  [data-look="c"] .xp i { border-radius: 99px; background: #c79bff; }
+  [data-look="c"] .lvl { color: #ffd0a8; font-weight: 700; }
+  [data-look="c"] .potions i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f87; box-shadow: 0 0 8px #ff5f8788; }
+  [data-look="c"] .potions i.off { background: #ffffff26; box-shadow: none; }
+  [data-look="c"] .wave { font-size: 13px; letter-spacing: .1em; color: #ffd0a8; font-weight: 600; }
+  [data-look="c"] .score, [data-look="c"] .gold { font-size: 10px; letter-spacing: .08em; color: #d8b8c8; }
+  [data-look="c"] .pause { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff44; background: #2a1226aa; color: #ffe9f2; }
+  [data-look="c"] .boss { color: #ffd0a8; letter-spacing: .26em; }
+  [data-look="c"] .bossbar { height: 9px; border-radius: 99px; background: #ffffff1f; }
+  [data-look="c"] .bossbar i { border-radius: 99px; background: linear-gradient(90deg, #ff8a3d, #ff5f87); }
+  [data-look="c"] .prompt { border-radius: 99px; background: #2a1226cc; border: 1px solid #ffffff2e; color: #ffe9f2; padding: 9px 16px; box-shadow: 0 8px 30px #2a122666; }
+  [data-look="c"] .prompt kbd { border-radius: 50%; background: #ff8a3d; color: #2a1226; border: 0; }
+  [data-look="c"] .stick { border: 1px solid #ffffff33; background: #ffffff0f; }
+  [data-look="c"] .stick i { border-radius: 50%; background: linear-gradient(160deg, #ff8a3d, #ff5f87); box-shadow: 0 0 18px #ff8a3d66; }
+  [data-look="c"] .actions button { border-radius: 50%; border: 1px solid #ffffff33; background: #2a1226aa; color: #ffe9f2; box-shadow: 0 6px 18px #14040f66; }
+  [data-look="c"] .attack { background: linear-gradient(160deg, #ff8a3d, #ff5f87); color: #2a1226; border-color: #ffd0a8; box-shadow: 0 0 26px #ff8a3d55; }
+  [data-look="c"] .components { background: #2a1226aa; border-color: #ffffff22; border-radius: 18px; }
+  [data-look="c"] .components .buy { background: linear-gradient(160deg, #ff8a3d, #ff5f87); color: #2a1226; border-radius: 99px; }
+
+  /* ============ D · Field Notes ============ */
+  [data-look="d"] .scene { background-image: linear-gradient(180deg, #1c1712aa, #1c1712ee 78%), url(highland.jpg); }
+  [data-look="d"] .hud { color: #f3e7cf; font-family: 'Segoe UI', system-ui, sans-serif; }
+  [data-look="d"] .crest { border-radius: 50% 50% 46% 54%; background: #f3e7cf; color: #2b2620; font-family: Georgia, serif; border: 2px solid #2b2620; box-shadow: 0 0 0 3px #f3e7cf88; }
+  [data-look="d"] .hp { height: 10px; background: #f3e7cf22; border: 1px solid #f3e7cf66; border-radius: 2px 6px 3px 5px; }
+  [data-look="d"] .hp i { background: repeating-linear-gradient(45deg, #a8c286, #a8c286 4px, #93ad72 4px, #93ad72 8px); }
+  [data-look="d"] .xp { height: 4px; background: #f3e7cf1a; border-radius: 0 4px 2px 0; }
+  [data-look="d"] .xp i { background: #b4552d; }
+  [data-look="d"] .lvl { font-family: Georgia, serif; font-style: italic; color: #f3e7cf; }
+  [data-look="d"] .potions i { border-radius: 50%; border: 1.5px solid #f3e7cf; width: 8px; height: 8px; }
+  [data-look="d"] .potions i.on { background: #b4552d; border-color: #b4552d; }
+  [data-look="d"] .potions span { color: #d8c9ac; }
+  [data-look="d"] .wave { font-family: Georgia, serif; font-style: italic; font-size: 15px; letter-spacing: .02em; }
+  [data-look="d"] .score, [data-look="d"] .gold { font-size: 9px; letter-spacing: .14em; color: #d8c9ac; text-transform: uppercase; }
+  [data-look="d"] .pause { width: 40px; height: 40px; border-radius: 50% 46% 52% 48%; border: 1.5px solid #f3e7cf; background: #2b262099; color: #f3e7cf; }
+  [data-look="d"] .boss { color: #f3e7cf; font-family: Georgia, serif; font-style: italic; letter-spacing: .12em; }
+  [data-look="d"] .bossbar { height: 7px; background: #f3e7cf22; border: 1px solid #f3e7cf44; }
+  [data-look="d"] .bossbar i { background: repeating-linear-gradient(90deg, #b4552d, #b4552d 6px, #c96a42 6px, #c96a42 12px); }
+  [data-look="d"] .prompt { border: 1.5px dashed #f3e7cf88; background: #2b2620cc; color: #f3e7cf; font-family: Georgia, serif; font-style: italic; padding: 8px 15px; }
+  [data-look="d"] .prompt kbd { border-radius: 50%; border: 1.5px solid #f3e7cf; font-family: 'Segoe UI', sans-serif; font-style: normal; }
+  [data-look="d"] .stick { border: 1.5px dashed #f3e7cf66; background: #2b262044; }
+  [data-look="d"] .stick i { border-radius: 50% 46% 52% 48%; background: #f3e7cf33; border: 1.5px solid #f3e7cf88; }
+  [data-look="d"] .actions button { border-radius: 50% 46% 52% 48%; border: 1.5px solid #f3e7cf; background: #2b2620bb; color: #f3e7cf; }
+  [data-look="d"] .attack { background: #b4552d; }
+  [data-look="d"] .components { background: #f3e7cf; color: #2b2620; border: 1.5px dashed #2b262066; }
+  [data-look="d"] .components .buy { background: #b4552d; color: #f3e7cf; border-radius: 50% 46% 52% 48%; }
+
+  /* ============ E · Chrome Bloom ============ */
+  [data-look="e"] .scene { background-image: linear-gradient(180deg, #f6f4ef8c, #f6f4efd6 82%), url(highland.jpg); }
+  [data-look="e"] .hud { color: #22252b; font-family: 'Segoe UI', system-ui, sans-serif; }
+  [data-look="e"] .hero, [data-look="e"] .right { background: #ffffffcc; padding: 10px 14px; border-radius: 18px; box-shadow: 0 8px 24px #22252b14; }
+  [data-look="e"] .crest { background: #22252b; color: #f6f4ef; border-radius: 50%; }
+  [data-look="e"] .hp { height: 8px; border-radius: 99px; background: #22252b1a; }
+  [data-look="e"] .hp i { border-radius: 99px; background: linear-gradient(90deg, #f2a7b8, #e58aa0); }
+  [data-look="e"] .xp { height: 3px; border-radius: 99px; background: #22252b14; }
+  [data-look="e"] .xp i { border-radius: 99px; background: #a9c3b0; }
+  [data-look="e"] .lvl { font-size: 10px; font-weight: 600; letter-spacing: .1em; }
+  [data-look="e"] .potions i { width: 8px; height: 8px; border-radius: 50%; background: #f2a7b8; }
+  [data-look="e"] .potions i.off { background: #22252b1f; }
+  [data-look="e"] .potions span { color: #5b5f66; }
+  [data-look="e"] .wave { font-size: 11px; letter-spacing: .18em; font-weight: 600; }
+  [data-look="e"] .score, [data-look="e"] .gold { font-size: 9px; letter-spacing: .12em; color: #5b5f66; text-transform: uppercase; }
+  [data-look="e"] .pause { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #ffffffdd; color: #22252b; box-shadow: 0 6px 16px #22252b1f; }
+  [data-look="e"] .boss { color: #5b5f66; }
+  [data-look="e"] .bossbar { height: 6px; background: #22252b1a; border-radius: 99px; }
+  [data-look="e"] .bossbar i { background: #f2a7b8; border-radius: 99px; }
+  [data-look="e"] .prompt { background: #fffffff2; color: #22252b; border-radius: 99px; padding: 9px 16px; box-shadow: 0 10px 30px #22252b1f; }
+  [data-look="e"] .prompt kbd { background: #22252b; color: #f6f4ef; border-radius: 50%; border: 0; }
+  [data-look="e"] .stick { border: 1px solid #22252b33; background: #ffffffe6; box-shadow: 0 8px 22px #22252b1f; }
+  [data-look="e"] .stick i { background: #ffffff; border: 1px solid #22252b33; border-radius: 50%; box-shadow: 0 4px 12px #22252b1f; }
+  [data-look="e"] .actions button { background: #ffffffdd; color: #22252b; border: 0; border-radius: 50%; box-shadow: 0 8px 22px #22252b24; }
+  [data-look="e"] .attack { background: #22252b; color: #f6f4ef; }
+  [data-look="e"] .components { background: #ffffff; border: 0; border-radius: 18px; box-shadow: 0 8px 24px #22252b14; color: #22252b; }
+  [data-look="e"] .components .buy { background: #22252b; color: #f6f4ef; border-radius: 99px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Dragonknight · five GUI directions</h1>
+    <p>Five replacements for the current serif-and-gold HUD. Every phone shows the same combat state
+      (Wave 4, Ash Dragon, shop prompt, four actions) so only the visual language changes.</p>
+  </header>
+  <div class="board">
+    <section class="look">
+      <div class="look-head"><span class="look-num">01</span><span class="look-name">Vanguard</span><span class="look-tag">arcade · high energy</span></div>
+      <div class="phone" data-look="a"></div>
+      <p class="look-notes">Condensed uppercase type, skewed bars and clipped corners. Cyan and magenta carry
+        the state; thick outlines keep it readable over any battlefield.</p>
+      <div class="chips"><i style="background:#38e1ff"></i><i style="background:#ff3d81"></i><i style="background:#0a1624"></i><i style="background:#ffd76a"></i></div>
+      <div class="components"><div class="shop-row"><div><strong>Healing Potion</strong><small>Refill one potion.</small></div><button class="buy">18g</button></div></div>
+    </section>
+    <section class="look">
+      <div class="look-head"><span class="look-num">02</span><span class="look-name">Runebound</span><span class="look-tag">refined dark fantasy</span></div>
+      <div class="phone" data-look="b"></div>
+      <p class="look-notes">Hairline rings, wide-tracked labels and a restrained parchment-and-gold palette.
+        The most premium option, and the closest in tone to the game's cel-shaded world.</p>
+      <div class="chips"><i style="background:#c8a45c"></i><i style="background:#6fd3c7"></i><i style="background:#14161c"></i><i style="background:#e9dfc8"></i></div>
+      <div class="components"><div class="shop-row"><div><strong>Healing Potion</strong><small>Refill one potion.</small></div><button class="buy">18g</button></div></div>
+    </section>
+    <section class="look">
+      <div class="look-head"><span class="look-num">03</span><span class="look-name">Emberglass</span><span class="look-tag">warm glass · cozy magic</span></div>
+      <div class="phone" data-look="c"></div>
+      <p class="look-notes">Frosted plum glass, pill bars and a sunset ember gradient. Soft and inviting,
+        with generous rounding that suits thumb controls.</p>
+      <div class="chips"><i style="background:#ff8a3d"></i><i style="background:#ff5f87"></i><i style="background:#2a1226"></i><i style="background:#c79bff"></i></div>
+      <div class="components"><div class="shop-row"><div><strong>Healing Potion</strong><small>Refill one potion.</small></div><button class="buy">18g</button></div></div>
+    </section>
+    <section class="look">
+      <div class="look-head"><span class="look-num">04</span><span class="look-name">Field Notes</span><span class="look-tag">storybook · hand inked</span></div>
+      <div class="phone" data-look="d"></div>
+      <p class="look-notes">Parchment ink, dashed tickets and slightly irregular circles. A tabletop
+        adventurer's journal that stays legible because the numbers use a clean sans.</p>
+      <div class="chips"><i style="background:#f3e7cf"></i><i style="background:#2b2620"></i><i style="background:#b4552d"></i><i style="background:#5e7a4a"></i></div>
+      <div class="components"><div class="shop-row"><div><strong>Healing Potion</strong><small>Refill one potion.</small></div><button class="buy">18g</button></div></div>
+    </section>
+    <section class="look">
+      <div class="look-head"><span class="look-num">05</span><span class="look-name">Chrome Bloom</span><span class="look-tag">light · minimal</span></div>
+      <div class="phone" data-look="e"></div>
+      <p class="look-notes">Ivory cards, soft shadows and a whisper of blush. The quietest direction:
+        it leans on spacing and weight instead of ornament, and stays readable in sunlight.</p>
+      <div class="chips"><i style="background:#f6f4ef"></i><i style="background:#22252b"></i><i style="background:#f2a7b8"></i><i style="background:#a9c3b0"></i></div>
+      <div class="components"><div class="shop-row"><div><strong>Healing Potion</strong><small>Refill one potion.</small></div><button class="buy">18g</button></div></div>
+    </section>
+  </div>
+</main>
+<script>
+  const hud = `
+    <div class="scene"></div>
+    <div class="hud">
+      <div class="top">
+        <div class="hero">
+          <span class="crest">A</span>
+          <div class="vitals">
+            <div class="hp-row"><span class="lvl">Lv 8</span><div class="hp"><i></i></div></div>
+            <div class="xp"><i></i></div>
+            <div class="potions"><i class="on"></i><i class="on"></i><i></i><span>×2</span></div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="wave">WAVE 4 <b>/10</b></div>
+          <div class="score">SCORE 1,240</div>
+          <div class="gold">GOLD 86</div>
+          <button class="pause" aria-label="Pause">❚❚</button>
+        </div>
+      </div>
+      <div class="boss"><span>ASH DRAGON</span><div class="bossbar"><i></i></div></div>
+      <div class="prompt"><kbd>E</kbd> Enter The Gilded Hearth</div>
+      <div class="stick"><i></i></div>
+      <div class="actions">
+        <button class="ability" aria-label="Ability">✦</button>
+        <button class="potion" aria-label="Potion">✚<small>×2</small></button>
+        <button class="dash" aria-label="Dash">»</button>
+        <button class="attack" aria-label="Attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg></button>
+      </div>
+    </div>`;
+  document.querySelectorAll('.phone').forEach(phone => { phone.innerHTML = hud; });
+</script>
+</body>
+</html>

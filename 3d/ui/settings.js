@@ -2,7 +2,6 @@ import { Router } from './router.js';
 import { GameState, SCREENS, updateConfig } from './state.js';
 import { Audio } from './audio.js';
 
-const DEFAULT_NAME = 'Knight';
 const CHOICES = {
   difficulty: ['Easy', 'Normal', 'Hard'],
   orientation: ['Portrait', 'Landscape'],
@@ -23,23 +22,39 @@ export function createSettingsScreen() {
   el.innerHTML = `
     <div class="settings-card">
       <form id="settings-form" novalidate>
-        <label class="field">
-          <span>Player Name</span>
-          <input id="player-name" type="text" maxlength="18" autocomplete="off" placeholder="Knight" />
-        </label>
+        <div class="screen-head"><h2>Options</h2></div>
+        <div class="settings-body">
+        <div class="settings-group">
         ${choiceGroup('difficulty', 'Difficulty', CHOICES.difficulty)}
         ${choiceGroup('orientation', 'Screen orientation', CHOICES.orientation)}
+        <button type="button" class="btn ghost wide" id="edit-menu-controls">Customize controls</button>
         <div class="toggles">
           <label class="toggle"><input type="checkbox" id="sound-toggle" checked /><span class="track"></span><span>Sound</span></label>
           <label class="toggle"><input type="checkbox" id="music-toggle" checked /><span class="track"></span><span>Music</span></label>
         </div>
-        <button type="button" class="btn ghost wide" id="btn-back">‹ Back</button>
-        <button type="submit" class="btn primary wide" id="btn-start">Select A Character</button>
+        </div>
+        <div class="settings-group">
+        <fieldset class="choice-group">
+          <legend>Battle feedback</legend>
+          <label class="toggle"><input type="checkbox" id="show-damage"><span class="track"></span><span>Damage numbers</span></label>
+          <label class="toggle"><input type="checkbox" id="vibration"><span class="track"></span><span>Combat vibration</span></label>
+          <label class="toggle"><input type="checkbox" id="show-meter"><span class="track"></span><span>Performance meter</span></label>
+        </fieldset>
+        <fieldset class="choice-group">
+          <legend>Nameplates</legend>
+          <label class="toggle"><input type="checkbox" id="own-nameplate" checked /><span class="track"></span><span>Show my nameplate</span></label>
+          <label class="toggle"><input type="checkbox" id="other-nameplates" checked /><span class="track"></span><span>Show other players’ nameplates</span></label>
+        </fieldset>
+        </div>
+        </div>
+        <button type="button" class="btn ghost wide" id="btn-back">‹ Back to Menu</button>
+        <button type="submit" class="btn primary wide" id="btn-start">Save Options</button>
       </form>
     </div>
   `;
 
   const form = el.querySelector('#settings-form');
+  el.querySelector('#edit-menu-controls').onclick = () => TouchLayout.open();
   const selection = { ...GameState.config };
 
   function reflect(key, value) {
@@ -64,34 +79,31 @@ export function createSettingsScreen() {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const name = el.querySelector('#player-name').value.trim();
     const config = updateConfig({
       ...selection,
-      playerName: name || DEFAULT_NAME,
+      damageNumbers: el.querySelector('#show-damage').checked,
+      haptics: el.querySelector('#vibration').checked,
+      monitor: el.querySelector('#show-meter').checked,
+      ownNameplate: el.querySelector('#own-nameplate').checked,
+      otherNameplates: el.querySelector('#other-nameplates').checked,
       sound: el.querySelector('#sound-toggle').checked,
       music: el.querySelector('#music-toggle').checked,
     });
+    GamePreferences.save(config);
     try { localStorage.setItem('dk3_orientation', config.orientation); } catch (e) {}
     if (window.DragonknightNative) window.DragonknightNative.setOrientation(config.orientation.toLowerCase());
-    // Carry the remaining choices through character selection to the match.
-    try {
-      sessionStorage.setItem('dk3_pending_config', JSON.stringify({
-        playerName: config.playerName, difficulty: config.difficulty,
-        sound: config.sound, music: config.music,
-      }));
-    } catch (e) { /* Storage can be denied; the launch then uses defaults. */ }
-    Audio.play('start');
-    const target = new URL('../character-select.html', location.href).href;
-    try {
-      if (window.top !== window) { window.top.location.assign(target); return; }
-    } catch (e) { /* Cross-origin parent: stay in this frame. */ }
-    location.assign(target);
+    Audio.play('click');
+    Router.show(SCREENS.MENU);
   });
 
   el.addEventListener('screenenter', () => {
     GameState.screen = SCREENS.SETTINGS;
     Object.assign(selection, GameState.config);
-    el.querySelector('#player-name').value = GameState.config.playerName === DEFAULT_NAME ? '' : GameState.config.playerName;
+    el.querySelector('#show-damage').checked = selection.damageNumbers;
+    el.querySelector('#vibration').checked = selection.haptics;
+    el.querySelector('#show-meter').checked = selection.monitor;
+    el.querySelector('#own-nameplate').checked = selection.ownNameplate;
+    el.querySelector('#other-nameplates').checked = selection.otherNameplates;
     el.querySelector('#sound-toggle').checked = GameState.config.sound;
     el.querySelector('#music-toggle').checked = GameState.config.music;
     for (const key of Object.keys(CHOICES)) reflect(key, selection[key]);

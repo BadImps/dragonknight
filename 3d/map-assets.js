@@ -6,7 +6,7 @@
    hand-authored Quaternius low-poly set (CC0) that replaces the
    old boxes/cones with real trees, houses, landmarks and props.
 
-   Every GLB is:
+   Static GLBs are:
      - baked to one vertex-coloured geometry per prop (one draw call),
      - normalised to stand on y = 0 with its feet at the origin,
      - converted to MeshToonMaterial (project cel style),
@@ -19,6 +19,15 @@
 window.GameMapAssets = (() => {
   const BASE = 'models/world/';
   const MANIFEST = {
+    cow: 'living/Cow.glb', donkey: 'living/Donkey.glb', horse: 'living/Horse.glb',
+    deer: 'living/Deer.glb', stag: 'living/Stag.glb',
+    stable: 'living/Stable.glb', hay: 'living/Hay.glb', trade: 'living/MarketStand2.glb',
+    wheat: 'living/Wheat4.glb', maize: 'living/Corn4.glb', vines: 'living/Pumpkin4.glb',
+    orchard: 'living/Apple4.glb', dates: 'living/PalmTree2.glb',
+    apple: 'living/AppleCrop.glb', pumpkin: 'living/PumpkinCrop.glb', corn: 'living/CornCrop.glb',
+    birch: 'living/BirchTreeSnow2.glb', fir: 'living/PineTreeSnow1.glb',
+    oak: 'living/CommonTree3.glb', snag: 'living/CommonTreeDead1.glb',
+    hearth: 'living/BonfireFire.glb', brand: 'living/WoodenTorchFire.glb', plume: 'living/Smoke.glb',
     // woodland + ground cover
     tree1: 'nature/Tree1.glb',
     tree2: 'nature/Tree2.glb',
@@ -84,9 +93,25 @@ window.GameMapAssets = (() => {
     mine: 'forge/Mine.glb',
   };
 
+  /* Civilian rigs are skinned T-pose skeletons without clips, so they load
+     through their own path and are posed by the analytic engine in
+     villagers.js instead of being baked by prepare(). */
+  const PEOPLE = {
+    farmer: 'living/people/farmer.glb',
+    townsman: 'living/people/townsman.glb',
+    woman: 'living/people/woman.glb',
+  };
+  const REST_BONES = ['Root', 'Hips', 'Abdomen', 'Torso', 'Chest', 'Neck', 'Head',
+    'ShoulderL', 'UpperArmL', 'LowerArmL', 'HandL',
+    'ShoulderR', 'UpperArmR', 'LowerArmR', 'HandR',
+    'UpperLegL', 'LowerLegL', 'FootL', 'UpperLegR', 'LowerLegR', 'FootR'];
+
   const assets = new Map();
+  const people = new Map();
   let loader = null;
-  let loadPromise = null;
+  const requests = new Map();
+  let loadPromise = Promise.resolve();
+  const exclusive = {desert:'desert',storm:'stormwall',city:'stormwall',winter:'winterfell',forge:'forge'};
   let ready = false;
 
   const WHITE = new THREE.Color(0xffffff);
@@ -285,14 +310,14 @@ window.GameMapAssets = (() => {
     if (glowGeo) {
       parts.push({ geometry: glowGeo, material: glowBody(), hull: null, glow: true });
     }
-    return { parts, height, radius };
+    return { parts, height, radius, width: box.max.x - box.min.x, depth: box.max.z - box.min.z };
   }
 
   function loadOne(key, path) {
     return new Promise(resolve => {
       loader.load(BASE + path + '?v=1', gltf => {
         try {
-          const asset = prepare(gltf);
+          const asset = gltf.animations.length ? {rig:gltf.scene, clips:gltf.animations, parts:[]} : prepare(gltf);
           if (asset) assets.set(key, asset);
         } catch (error) {
           console.warn('Map asset failed: ' + path, error);
@@ -305,16 +330,137 @@ window.GameMapAssets = (() => {
     });
   }
 
-  function preload() {
-    if (loadPromise) return loadPromise;
+  /* Measure a person rig's bind pose in character space: the space of the
+     glTF scene with the anchor at identity. Rotations are hierarchy-free
+     "character space" quats, positions are natural-scale metres, so the
+     same rest table drives every clone of this model. */
+  function bindRest(rig) {
+    rig.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(rig.matrixWorld).invert();
+    const rigQuat = new THREE.Quaternion();
+    rig.getWorldQuaternion(rigQuat);
+    const rest = {
+      bones: {}, armQuat: new THREE.Quaternion(), armScale: 1, naturalHeight: 1.856,
+      arm: null,
+    };
+    const m = new THREE.Matrix4(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
+    rig.traverse(o => {
+      if (!o.isBone || REST_BONES.indexOf(o.name) < 0) return;
+      m.multiplyMatrices(inv, o.matrixWorld).decompose(pos, quat, scl);
+      rest.bones[o.name] = {
+        parent: o.parent && o.parent.isBone && REST_BONES.indexOf(o.parent.name) >= 0 ? o.parent.name : null,
+        pos: pos.clone(), quat: quat.clone(),
+        yDir: new THREE.Vector3(0, 1, 0).applyQuaternion(quat),
+        localPos: o.position.clone(), localQuat: o.quaternion.clone(),
+      };
+      if (o.name === 'Root') {
+        const arm = o.parent;
+        rest.arm = arm ? arm.name : null;
+        if (arm && arm.isBone === false) {
+          const aq = new THREE.Quaternion(), as = new THREE.Vector3();
+          arm.getWorldQuaternion(aq); arm.getWorldScale(as);
+          rest.armQuat.copy(rigQuat).invert().multiply(aq);
+          rest.armScale = as.x / rig.getWorldScale(new THREE.Vector3()).x || 1;
+        } else {
+          rest.armQuat.copy(rest.bones.Root.quat);
+          rest.armScale = 1;
+        }
+      }
+    });
+    for (const name of REST_BONES) {
+      const b = rest.bones[name];
+      if (!b) continue;
+      const p = b.parent ? rest.bones[b.parent] : null;
+      if (p) {
+        const off = b.pos.clone().sub(p.pos);
+        off.applyQuaternion(p.quat.clone().invert());
+        b.restOffset = off;
+        b.restLength = b.pos.distanceTo(p.pos);
+      }
+    }
+    return rest;
+  }
+
+  function toonPersonMaterial(source) {
+    const mat = new THREE.MeshToonMaterial({
+      color: source && source.color ? source.color.clone() : new THREE.Color(0xffffff),
+      vertexColors: true, skinning: true,
+      gradientMap: window.Toon ? window.Toon.init() : null,
+    });
+    if (window.Toon && window.Toon.toonMaterial) return window.Toon.toonMaterial(mat);
+    return mat;
+  }
+
+  /* Measure the posed skeleton, not the untransformed glTF vertex buffers. */
+  function skinnedBounds(model) {
+    const bounds = new THREE.Box3(), point = new THREE.Vector3();
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      if (!o.isSkinnedMesh || !o.geometry || !o.skeleton) return;
+      const pos = o.geometry.attributes.position;
+      if (!pos) return;
+      o.skeleton.update();
+      for (let i = 0; i < pos.count; i++) {
+        o.boneTransform(i, point);
+        bounds.expandByPoint(point.applyMatrix4(o.matrixWorld));
+      }
+    });
+    return bounds;
+  }
+
+  function loadPerson(key, path) {
+    return new Promise(resolve => {
+      loader.load(BASE + path + '?v=1', gltf => {
+        try {
+          const rig = gltf.scene;
+          const rest = bindRest(rig);
+          let material = null;
+          rig.traverse(o => {
+            if (!material && o.isSkinnedMesh && o.material) material = toonPersonMaterial(o.material);
+          });
+          if (!rest.bones.Hips || !material) throw new Error('incomplete person rig');
+          const bounds = skinnedBounds(rig);
+          if (!bounds.isEmpty()) rest.naturalHeight = Math.max(0.5, bounds.max.y - bounds.min.y);
+          people.set(key, { rig, rest, material });
+        } catch (error) {
+          console.warn('Person rig failed: ' + path, error);
+        }
+        resolve();
+      }, undefined, error => {
+        console.warn('Person asset unavailable: ' + path, error);
+        resolve();
+      });
+    });
+  }
+
+  function preload(mapId) {
+    if (requests.has(mapId)) return requests.get(mapId);
     if (typeof THREE === 'undefined' || !THREE.GLTFLoader) {
       ready = true;
       loadPromise = Promise.resolve();
       return loadPromise;
     }
-    loader = new THREE.GLTFLoader();
-    loadPromise = Promise.all(Object.entries(MANIFEST).map(([key, path]) => loadOne(key, path)))
-      .then(() => { ready = true; });
+    loader ||= new THREE.GLTFLoader();
+    // Bound simultaneous GLB payloads and parser scratch buffers, especially
+    // for file:// where the browser has no HTTP connection limit.
+    loadPromise=loadPromise.then(async()=>{
+      const jobs=[];
+      for(const [key,path] of Object.entries(MANIFEST)){
+        const only=exclusive[path.split('/')[0]];
+        if(!assets.has(key)&&(!mapId||!only||only===mapId))jobs.push(()=>loadOne(key,path));
+      }
+      for(const [key,path] of Object.entries(PEOPLE)){
+        if(!people.has(key))jobs.push(()=>loadPerson(key,path));
+      }
+      let cursor=0;
+      async function worker(){
+        while(cursor<jobs.length)await jobs[cursor++]();
+      }
+      const limit=window.navigator?.deviceMemory<=4 ? 3 : 6;
+      await Promise.all(Array.from({length:limit},worker));
+      ready=true;
+    });
+    requests.set(mapId,loadPromise);
     return loadPromise;
   }
 
@@ -411,6 +557,101 @@ window.GameMapAssets = (() => {
     return group;
   }
 
+  /* Clone a civilian rig for the analytic villager engine. One shared toon
+     material per person type; geometry and skeleton stay per clone. */
+  function person(key, height) {
+    const asset = people.get(key);
+    if (!asset || !THREE.SkeletonUtils) return null;
+    const model = THREE.SkeletonUtils.clone(asset.rig);
+    const bones = {};
+    model.traverse(o => {
+      if (o.isSkinnedMesh) {
+        o.material = asset.material;
+        o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      } else if (o.isMesh) {
+        o.castShadow = true; o.frustumCulled = false;
+      }
+      if (o.isBone && asset.rest.bones[o.name]) bones[o.name] = o;
+    });
+    const anchor = new THREE.Group();
+    const scale = (height || asset.rest.naturalHeight) / asset.rest.naturalHeight;
+    model.position.set(0, 0, 0);
+    model.scale.setScalar(scale);
+    anchor.add(model);
+    return { key, anchor, model, bones, rest: asset.rest, scale };
+  }
+
+  const ROAM_ACTIONS = {
+    walk: 'Walk', gallop: 'Gallop', idle: 'Idle', idle2: 'Idle_2', low: 'Idle_Headlow',
+    eat: 'Eating', jump: 'Gallop_Jump', attack: 'Attack_Headbutt',
+  };
+  const ROAM_ALIAS = { Eating: 'eat', Idle: 'idle', Walk: 'walk', Gallop: 'gallop' };
+
+  /* Clone an animated animal as a movable anchor with crossfading actions. */
+  function roamer(key, height) {
+    const asset = assets.get(key);
+    if (!asset || !asset.rig || !THREE.SkeletonUtils) return null;
+    const model = THREE.SkeletonUtils.clone(asset.rig);
+    const mixer = new THREE.AnimationMixer(model);
+    const actions = {};
+    for (const [name, suffix] of Object.entries(ROAM_ACTIONS)) {
+      const clip = asset.clips.find(c => c.name.endsWith('|' + suffix) || c.name === suffix);
+      if (clip) actions[name] = mixer.clipAction(clip);
+    }
+    const first = actions.idle || actions.low || actions.walk;
+    if (!first) return null;
+    first.play();
+    mixer.update(0);
+    model.updateMatrixWorld(true);
+    const bounds = skinnedBounds(model);
+    if (bounds.isEmpty()) return null;
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.isSkinnedMesh) {
+        o.geometry = o.geometry.clone();
+        o.material = new THREE.MeshToonMaterial({ color: o.material.color, skinning: true,
+          gradientMap: window.Toon ? window.Toon.init() : null });
+      }
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false;
+    });
+    const anchor = new THREE.Group();
+    anchor.name = 'animal-' + key;
+    const center = bounds.getCenter(new THREE.Vector3());
+    model.position.sub(center.setY(bounds.min.y));
+    anchor.add(model);
+    anchor.scale.setScalar((height || 1.5) / (bounds.max.y - bounds.min.y));
+    let current = first;
+    function play(name, fade) {
+      const next = actions[name] || actions[ROAM_ALIAS[name]];
+      if (!next || next === current) return false;
+      const f = fade === undefined ? 0.28 : fade;
+      next.reset(); next.enabled = true; next.setEffectiveTimeScale(1); next.setEffectiveWeight(1);
+      next.play();
+      if (current && f > 0) current.crossFadeTo(next, f, false);
+      else if (current) { current.stop(); next.setEffectiveWeight(1); }
+      else next.fadeIn(f || 0.01);
+      current = next;
+      return true;
+    }
+    return { anchor, model, mixer, actions, play, get current() { return current; } };
+  }
+
+  function animal(root, key, x, z, height, yaw, action, phase) {
+    const rig = roamer(key, height);
+    if (!rig) return null;
+    rig.anchor.position.set(x, 0, z);
+    rig.anchor.rotation.y = yaw;
+    root.add(rig.anchor);
+    rig.play(action || 'Idle', 0);
+    rig.mixer.update(phase || 0);
+    return rig.mixer;
+  }
+
+  function hasPerson(key) {
+    return people.has(key);
+  }
+
   function dispose() {
     for (const asset of assets.values()) {
       for (const part of asset.parts) {
@@ -419,14 +660,20 @@ window.GameMapAssets = (() => {
         if (part.hull) part.hull.dispose();
       }
     }
+    for (const asset of people.values()) {
+      if (asset.material) asset.material.dispose();
+    }
     assets.clear();
-    loadPromise = null;
+    people.clear();
+    requests.clear();
+    loadPromise = Promise.resolve();
     ready = false;
   }
 
   return {
-    MANIFEST, preload, has, info, place, dispose,
+    MANIFEST, PEOPLE, preload, has, info, place, dispose, person, roamer, animal, hasPerson,
     get ready() { return ready; },
     get count() { return assets.size; },
+    get peopleCount() { return people.size; },
   };
 })();

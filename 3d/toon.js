@@ -25,7 +25,13 @@ window.Toon = (() => {
     shader.fragmentShader = shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight,', `
       float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
       float rim = smoothstep(.63,.7,edge) + .65*smoothstep(.88,.93,edge);
-      outgoingLight += rim * (.21*outgoingLight + vec3(.027,.034,.044));
+      float skyFacing = smoothstep(-.4,.8,normal.y);
+      vec3 bounce = mix(vec3(.024,.034,.068),vec3(.115,.083,.046),skyFacing);
+      outgoingLight += rim * (.24*outgoingLight + bounce);
+      #if NUM_DIR_LIGHTS > 0
+        float keyFacing = smoothstep(.12,.78,dot(normal,directionalLights[0].direction));
+        outgoingLight += smoothstep(.38,.82,edge)*keyFacing*directionalLights[0].color*.115;
+      #endif
       gl_FragColor = vec4( outgoingLight,`);
   }
 
@@ -135,6 +141,41 @@ window.Toon = (() => {
     return tex;
   }
 
+  function forgedGeometry([vertices, faces], palette) {
+    const positions = [], colors = [];
+    const dyes = palette.map(hex => new THREE.Color(hex).convertSRGBToLinear());
+    for (const [dye, a, b, c] of faces) {
+      for (const i of [a, b, c]) {
+        positions.push(vertices[i*3], vertices[i*3+1], vertices[i*3+2]);
+        dyes[dye].toArray(colors, colors.length);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  let dawnblade;
+  function equipKnight(root) {
+    const blade = root.getObjectByName('1H_Sword');
+    if (!window.Regalia || !blade?.isMesh || !root.getObjectByName('Knight_Helmet')) return;
+    if (!dawnblade) dawnblade = forgedGeometry(window.Regalia.sword,
+      [0x35233c, 0xffbd50, 0xd5f4ff, 0x156076, 0x61ffe4]);
+    blade.geometry = dawnblade;
+    const mat = new THREE.MeshToonMaterial({ gradientMap: init(), vertexColors: true });
+    blade.material = mat;
+    mat.onBeforeCompile = shader => {
+      edgeLight(shader);
+      shader.fragmentShader = shader.fragmentShader.replace('float edge =', `
+          float glint = max(0.,dot(normal,normalize(normalize(vViewPosition)+vec3(-.5,.7,.4))));
+          outgoingLight += vec3(.45,.53,.58)*smoothstep(.92,.98,glint);
+          outgoingLight += .46*diffuseColor.rgb*step(.8,diffuseColor.g)*step(diffuseColor.r,.3);
+          float edge =`);
+    };
+  }
+
   /* Convert every material under a root to toon materials. */
   function applyToObject(root) {
     if (!root) return root;
@@ -148,6 +189,7 @@ window.Toon = (() => {
         }
       }
     });
+    equipKnight(root);
     heraldry(root);
     return root;
   }
@@ -187,5 +229,5 @@ window.Toon = (() => {
     return outlines;
   }
 
-  return { init, toonMaterial, applyToObject, addOutlines, blackUniform, heraldry, get gradient() { return gradient; } };
+  return { init, toonMaterial, applyToObject, addOutlines, blackUniform, heraldry, equipKnight, forgedGeometry, get gradient() { return gradient; } };
 })();

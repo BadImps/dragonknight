@@ -1,12 +1,13 @@
 // Entry point for the integrated Main Menu.
 import { Router } from './router.js';
 import { GameState, SCREENS } from './state.js';
-import { createMenuScreen } from './menu.js?v=4';
-import { createSettingsScreen } from './settings.js?v=3';
+import { createMenuScreen } from './menu.js?v=9';
+import { createSettingsScreen } from './settings.js?v=7';
 import { createGameScreen } from './game.js?v=2';
-import { createForgeScreen } from './forge.js?v=4';
+import { createForgeScreen } from './forge.js?v=6';
 
 const root = document.getElementById('main-menu-app');
+Object.assign(GameState.config, GamePreferences.read());
 try {
   if (localStorage.getItem('dk3_orientation') === 'Landscape') GameState.config.orientation = 'Landscape';
 } catch (e) {}
@@ -19,13 +20,16 @@ window.GameState = GameState;
 window.Router = Router;
 window.__dk3menu = {
   show() { root.classList.remove('hidden'); Router.show(SCREENS.MENU); },
-  hide() { root.classList.add('hidden'); },
+  hide() { Router.current?.dispatchEvent(new CustomEvent('screenleave')); root.classList.add('hidden'); },
   get visible() { return !root.classList.contains('hidden'); },
 };
 
-// A selector launch may finish loading before this module's imports do.
-// Never let a late menu initialization overwrite an already-running match.
-if (window.__dk3 && window.__dk3.state.screen === 'play') {
+// A selector launch may finish loading before this module's imports do, and
+// the world is still loading while it does. Keep the homepage hidden behind
+// the loading screen instead of flashing it before the match.
+const loading = document.getElementById('loading');
+const stillLoading = loading && !loading.classList.contains('hidden');
+if (stillLoading || (window.__dk3 && window.__dk3.state.screen === 'play')) {
   window.__dk3menu.hide();
 } else {
   window.__dk3menu.show();

@@ -138,6 +138,42 @@ test('a hub portal sends only the ready party to its own configured arena', asyn
   assert.equal((await next(observer, 'snap')).wave, 0);
 });
 
+test('private party chat, invitations and a server-owned relic exchange', async t => {
+  const { clients:[a,b,c],server }=await setup(t,3);
+  const {room}=await request(a,{t:'join'},'joined');
+  await request(a,{t:'start'},'started');
+  for(const member of [b,c])await request(member,{t:'join',room},'started');
+  const portal=(client,action,data={})=>request(client,{t:'portal',action,...data},action==='launch'?'started':'portal');
+  await portal(a,'join');
+  const invite=next(b,'social');
+  a.social('invite',b.id);
+  assert.equal((await invite).id,a.id);
+  await portal(b,'join');
+  let leaked=false;
+  c.on('chat',()=>{leaked=true;});
+  const line=next(a,'chat');
+  b.chat('Vault?',true);
+  assert.equal((await line).party,true);
+  await portal(a,'configure',{mapId:'forge',difficulty:'Normal',activity:'dungeon'});
+  for(const member of [a,b,c]){
+    if(member===c)await portal(c,'join');
+    await portal(member,'ready');
+  }
+  assert.equal((await portal(a,'launch')).activity,'dungeon');
+  assert.equal(leaked,false);
+  const offer=next(a,'social');
+  b.social('trade',a.id);
+  const trade=await offer;
+  const players=server.rooms.get(a.room).world.players;
+  await request(c,{t:'social',action:'accept',target:b.id,offer:trade.offer},'error');
+  assert.equal(players.get(b.id).relic,'Ward');
+  const result=next(b,'social');
+  server.rooms.get(a.room).clients.get(a.id).lastSocial=0;
+  a.social('accept',b.id,trade.offer);
+  assert.equal((await result).action,'swapped');
+  assert.deepEqual([a,b,c].map(p=>players.get(p.id).relic),['Ward','Fang','Wing']);
+});
+
 test('lost sockets can reclaim their hero once; reservations expire and leave releases immediately', async t => {
   const { clients: [a, b, stranger], server } = await setup(t, 3, { reserveMs: 500 });
   const { room, id, token } = await request(a, { t: 'join', reconnect: true }, 'joined');

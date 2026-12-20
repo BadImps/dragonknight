@@ -15,6 +15,31 @@
       seed: null, mapId: null, difficulty: null, mode: null, started: false,
       handlers: new Map(),
     };
+    // Keep deadlines in host time. The midpoint of the fastest recent
+    // round trip avoids assuming that phones have matching wall clocks.
+    let offset, best = Infinity, lastSample = 0;
+    const localTime = () => globalThis.performance?.now() ?? Date.now();
+    client.hostTime = () => offset == null ? Date.now() : localTime() + offset;
+    function calibrate(message) {
+      if (!Number.isFinite(message.serverTime)) return;
+      const received = localTime();
+      if (message.t === 'lobby') {
+        if (offset == null || Math.abs(client.hostTime() - message.serverTime) > 2000) {
+          offset = message.serverTime - received;
+          best = Infinity;
+        }
+        if (received - lastSample >= 5000 || best === Infinity || message.countdown) {
+          lastSample = received;
+          client.ping(received);
+        }
+      } else if (message.t === 'pong' && message.time === lastSample) {
+        const rtt = received - lastSample;
+        if (rtt >= 0 && rtt < 1500 && rtt <= best + 20) {
+          best = rtt;
+          offset = message.serverTime + rtt / 2 - received;
+        }
+      }
+    }
     const emit = (type, payload) => {
       for (const handler of client.handlers.get(type) || []) handler(payload);
     };
@@ -85,6 +110,7 @@
         let message;
         try { message = JSON.parse(String(event.data)); } catch (error) { return; }
         if (!message || typeof message.t !== 'string') return;
+        calibrate(message);
         if (message.t === 'joined') {
           token = message.token;
           client.id = message.id;
@@ -126,13 +152,21 @@
       return false;
     };
 
-    client.join = (data = {}) => send({ t: 'join', room: data.room, name: data.name, loadout: data.loadout,
+    const costume = ({loadout, look, finish, level, bag}) => ({
+      loadout, look, finish, level,
+      bag: bag?.filter(i => i.worn && (i.slot === 0 || i.slot === 1))
+        .map(({slot, tier, element, upgrade}) => ({slot, worn:true, tier, element, upgrade})),
+    });
+    client.hero = data => send({ t: 'hero', ...costume(data) });
+    client.join = (data = {}) => send({ t: 'join', lobbyVersion: data.lobbyVersion, room: data.room, name: data.name, mapId:data.mapId, ...costume(data),
       listed: data.listed, fromList: data.fromList, reconnect: data.reconnect });
     client.rooms = () => send({ t: 'rooms' });
-    client.portal = (action, mapId, difficulty) => send({ t: 'portal', action, mapId, difficulty });
+    client.portal = (action, mapId, difficulty, activity) => send({ t: 'portal', action, mapId, difficulty, activity });
+    client.social = (action,target,offer) => send({ t:'social',action,target,offer });
     client.configure = (mapId, difficulty, mode) => send({ t: 'configure', mapId, difficulty, mode });
-    client.chat = text => send({ t: 'chat', text });
-    client.ready = () => send({ t: 'ready' });
+    client.chat = (text,party=false) => send({ t: 'chat', text,party });
+    client.ready = value => send({ t: 'ready', value });
+    client.emote = kind => send({ t: 'emote', kind });
     client.start = () => send({ t: 'start' });
     client.sendInput = input => send({ t: 'input', ...input });
     client.ping = time => send({ t: 'ping', time });

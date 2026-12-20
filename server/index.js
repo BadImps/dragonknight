@@ -10,6 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { WebSocketServer, WebSocket } = require('ws');
 const Sim = require('../3d/sim/coop.js');
+const { appearance, changeHero, createLobbySync } = require('../3d/net/host.js');
+const createNavigation = require('../3d/sim/navigation.js');
+const solids = require('./battlefield-solids.json');
+const navigation = new Map();
 
 const TICK_MS = 50;              // 20 Hz authoritative simulation
 const TICK_DT = TICK_MS / 1000;
@@ -62,6 +66,7 @@ class Room {
     this.world = null;
     this.timer = null;
     this.tickCount = 0;
+    this.sync = createLobbySync(this, globalThis);
   }
 
   broadcast(message) {
@@ -73,17 +78,19 @@ class Room {
 
   lobby() {
     this.broadcast({
-      t: 'lobby', room: this.code, hostId: this.hostId,
+      t: 'lobby', room: this.code, hostId: this.hostId, ...this.sync.snapshot(),
       mapId: this.mapId, difficulty: this.difficulty, mode: this.mode, started: this.started,
-      maxPlayers: this.mode === 'hub' ? MAX_HUB_PLAYERS : MAX_PLAYERS,
+      maxPlayers: this.mode === 'hub' ? MAX_HUB_PLAYERS : this.arenaCapacity,
       players: [...this.clients.values()].map(client => ({
-        id: client.id, name: client.name, ready: client.ready, loadout: client.loadout,
+        id: client.id, name: client.name, ready: client.ready, ...appearance(client), emote: this.sync.activeEmote(client),
       })),
     });
   }
 
+  get arenaCapacity() { return this.sync.enabled ? 4 : MAX_PLAYERS; }
+
   get listing() {
-    const capacity = this.mode === 'hub' ? MAX_HUB_PLAYERS : MAX_PLAYERS;
+    const capacity = this.mode === 'hub' ? MAX_HUB_PLAYERS : this.arenaCapacity;
     if (!this.listed || this.clients.size >= capacity || (this.started && this.mode === 'coop')) return null;
     return { room: this.code, mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
       count: this.clients.size, capacity };
@@ -95,23 +102,32 @@ class Room {
     if (!this.started) return this.lobby();
     send(client.ws, {
       t: 'started', mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
+      activity: this.world.activity,
       seed: this.world.seed, tickRate: 1000 / TICK_MS, late: true, resumed,
     });
-    if (this.mode === 'hub') this.portalState();
+    if (this.mode === 'hub') {
+      // Late arrivals need the existing outfits and vice versa, once per join.
+      this.broadcast({t:'appearance',players:[...this.clients.values()].map(p=>({id:p.id,...appearance(p)}))});
+      this.portalState();
+    }
   }
 
   join(client, data) {
     const hub = this.mode === 'hub';
     if (this.started && !hub) return 'Match already started';
-    if (this.clients.size >= (hub ? MAX_HUB_PLAYERS : MAX_PLAYERS)) return 'Room is full';
+    if (this.clients.size >= (hub ? MAX_HUB_PLAYERS : this.arenaCapacity)) return 'Room is full';
+    this.sync.join(client, data);
     client.name = cleanName(data.name);
-    client.loadout = typeof data.loadout === 'string' ? data.loadout.slice(0, 24) : 'classic';
+    Object.assign(client, appearance(data));
     client.ready = false;
     client.reconnect = data.reconnect === true;
     client.token = null;
     client.room = this;
     this.clients.set(client.id, client);
-    if (!this.hostId) this.hostId = client.id;
+    if (!this.hostId) {
+      this.hostId = client.id;
+      if (typeof data.mapId==='string' && mapFor(data.mapId)?.id===data.mapId) this.mapId=data.mapId;
+    }
     if (this.started && this.world) {
       // The hub stays open: late arrivals slip into the running world.
       Sim.addPlayer(this.world, { id: client.id, name: client.name, loadout: client.loadout });
@@ -139,7 +155,7 @@ class Room {
     prior.room = null;
     prior.ws.terminate();
     this.party.delete(prior);
-    Object.assign(client, { id: prior.id, room: this, name: prior.name, loadout: prior.loadout, reconnect: true });
+    Object.assign(client, { id: prior.id, room: this, name: prior.name, ...appearance(prior), reconnect: true });
     this.clients.set(client.id, client);
     this.world.players.get(client.id).offline = false;
     this.welcome(client, true);
@@ -148,7 +164,7 @@ class Room {
 
   portalState() {
     if (!this.party.size) this.destination = null;
-    this.broadcast({ t: 'portal', ...(this.destination || { mapId: this.mapId, difficulty: this.difficulty }),
+    this.broadcast({ t: 'portal', capacity: this.arenaCapacity, ...(this.destination || { mapId: this.mapId, difficulty: this.difficulty }),
       players: [...this.party].map(({ id, name, ready }) => ({ id, name, ready })) });
   }
 
@@ -158,7 +174,7 @@ class Room {
     const leader = this.party.values().next().value;
     switch (message.action) {
       case 'join':
-        if (this.party.size >= MAX_PLAYERS) return fail('The portal party is full');
+        if (this.party.size >= this.arenaCapacity) return fail('The portal party is full');
         if (!leader) this.destination = { mapId: this.mapId, difficulty: this.difficulty };
         this.party.add(client);
         client.ready = false;
@@ -176,7 +192,8 @@ class Room {
             typeof message.difficulty !== 'string' || !Object.hasOwn(Sim.DIFFICULTY, message.difficulty)) {
           return fail('Choose a battlefield and difficulty');
         }
-        this.destination = { mapId: message.mapId, difficulty: message.difficulty };
+        this.destination = { mapId: message.mapId, difficulty: message.difficulty,
+          activity: ['dungeon','raid'].includes(message.activity) ? message.activity : 'arena' };
         for (const member of this.party) member.ready = false;
         break;
       case 'launch': {
@@ -189,7 +206,7 @@ class Room {
         this.party.clear();
         for (const member of party) {
           this.leave(member.id);
-          arena.join(member, member);
+          arena.join(member, { ...member, lobbyVersion: this.sync.enabled ? 27 : undefined });
         }
         arena.start(leader);
         break;
@@ -205,6 +222,7 @@ class Room {
     clearTimeout(client.expiry);
     client.room = null;
     this.clients.delete(id);
+    this.sync.rosterChanged();
     if (this.party.delete(client)) this.portalState();
     if (this.world) Sim.removePlayer(this.world, id);
     if (this.hostId === id) this.hostId = this.clients.keys().next().value || null;
@@ -219,32 +237,37 @@ class Room {
   }
 
   configure(client, message) {
-    if (client.id !== this.hostId) return;
+    if (client.id !== this.hostId || this.started || this.sync.departing()) return;
+    const before = [this.mapId, this.difficulty, this.mode];
     if (!this.started) {
       if (typeof message.mapId === 'string' && mapFor(message.mapId).id === message.mapId) {
         this.mapId = message.mapId;
       }
-      if (message.mode === 'coop' && this.clients.size > MAX_PLAYERS) {
+      if (message.mode === 'coop' && this.clients.size > this.arenaCapacity) {
         this.lobby();
-        return send(client.ws, { t: 'error', message: 'Use the hub portal to form a party of up to three' });
+        return send(client.ws, { t: 'error', message: 'The arena allows up to ' + this.arenaCapacity + ' players. Use the hub portal to form a party.' });
       }
       if (typeof message.difficulty === 'string' && Object.hasOwn(Sim.DIFFICULTY, message.difficulty)) this.difficulty = message.difficulty;
       if (message.mode === 'hub' || message.mode === 'coop') this.mode = message.mode;
+      if (this.sync.enabled && (before[0] !== this.mapId || before[1] !== this.difficulty || before[2] !== this.mode)) this.sync.cancel(true);
     }
     this.lobby();
   }
 
-  ready(client) {
-    if (this.started) return;
-    client.ready = !client.ready;
-    this.lobby();
+  ready(client, value) {
+    this.sync.ready(client, value);
   }
 
   start(client) {
     if (client.id !== this.hostId) return send(client.ws, { t: 'error', message: 'Only the host can start' });
     if (this.started) return;
     const seed = crypto.randomBytes(4).readUInt32LE(0) || 1;
-    this.world = Sim.createWorld({ map: mapFor(this.mapId), difficulty: this.difficulty, seed });
+    this.world = Sim.createWorld({ map: mapFor(this.mapId), difficulty: this.difficulty, seed, activity:this.activity });
+    // Terrain is fixed to the exported layout; encounters retain the room seed.
+    if(this.world.activity!=='dungeon' && solids[this.mapId]){
+      if(!navigation.has(this.mapId))navigation.set(this.mapId,createNavigation(solids[this.mapId]));
+      this.world.navigation=navigation.get(this.mapId);
+    }
     for (const member of this.clients.values()) {
       Sim.addPlayer(this.world, { id: member.id, name: member.name, loadout: member.loadout });
     }
@@ -254,6 +277,7 @@ class Room {
     this.tickCount = 0;
     this.broadcast({
       t: 'started', mode: this.mode, seed, mapId: this.mapId, difficulty: this.difficulty,
+      activity: this.world.activity,
       tickRate: 1000 / TICK_MS,
     });
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -265,6 +289,31 @@ class Room {
     Sim.applyInput(this.world, client.id, message);
   }
 
+  social(client,{action,target,offer}) {
+    const now=Date.now();
+    if(!this.started || !this.world || now-(client.lastSocial||0)<350)return;
+    client.lastSocial=now;
+    const other=this.clients.get(target);
+    if(!other || other===client || other.expiry)return;
+    const a=this.world.players.get(client.id), b=this.world.players.get(target);
+    if(!a||!b)return;
+    const outgoing={t:'social',action,id:client.id,name:client.name};
+    if(action==='invite' && this.mode==='hub' && this.party.has(client)){
+      send(other.ws,outgoing);
+    }else if(action==='trade' && this.mode==='coop' && this.world.activity!=='arena'){
+      const id=crypto.randomUUID();
+      client.offer={id,target,from:a.relic,to:b.relic,until:now+30000};
+      send(other.ws,{...outgoing,offer:id,from:a.relic,to:b.relic});
+    }else if(action==='accept' && this.mode==='coop'){
+      const pending=other.offer;
+      if(!pending || pending.target!==client.id || pending.id!==offer || pending.until<now ||
+        pending.from!==b.relic || pending.to!==a.relic)return send(client.ws,{t:'error',message:'Trade expired'});
+      [a.relic,b.relic]=[b.relic,a.relic];
+      other.offer=client.offer=null;
+      for(const member of [other,client])send(member.ws,{t:'social',action:'swapped'});
+    }
+  }
+
   chat(client, message) {
     const now = Date.now();
     if (client.lastChat && now - client.lastChat < 400) return; // simple anti-spam
@@ -274,7 +323,11 @@ class Room {
       .trim()
       .slice(0, 140);
     if (!text) return;
-    this.broadcast({ t: 'chat', id: client.id, name: client.name, text });
+    const line={ t: 'chat', id: client.id, name: client.name, text };
+    if(message.party && this.mode==='hub'){
+      if(!this.party.has(client))return send(client.ws,{t:'error',message:'Join a portal party first'});
+      for(const member of this.party)send(member.ws,{...line,party:true});
+    }else this.broadcast(line);
   }
 
   tick() {
@@ -285,6 +338,7 @@ class Room {
   }
 
   stop() {
+    this.sync.cancel();
     for (const client of this.clients.values()) clearTimeout(client.expiry);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
@@ -422,15 +476,18 @@ function createGameServer(options = {}) {
         if (error) send(client.ws, { t: 'error', message: error });
         return;
       }
+      case 'hero': return changeHero(client, message);
       case 'configure': if (client.room) client.room.configure(client, message); return;
-      case 'ready': if (client.room) client.room.ready(client); return;
-      case 'start': if (client.room) client.room.start(client); return;
+      case 'emote': return client.room?.sync.emote(client, message.kind);
+      case 'ready': if (client.room) client.room.ready(client, message.value); return;
+      case 'start': return client.room?.sync.requestStart(client);
       case 'input': if (client.room) client.room.input(client, message); return;
       case 'chat': if (client.room) client.room.chat(client, message); return;
+      case 'social': return client.room?.social(client,message);
       case 'leave':
         if (client.room) { client.room.leave(client.id); client.room = null; }
         return;
-      case 'ping': send(client.ws, { t: 'pong', time: Number(message.time) || 0 }); return;
+      case 'ping': send(client.ws, { t: 'pong', time: Number(message.time) || 0, serverTime: Date.now() }); return;
       default: send(client.ws, { t: 'error', message: 'Unknown message' });
     }
   }

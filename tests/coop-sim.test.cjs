@@ -9,6 +9,65 @@ const world = (options = {}) => Sim.createWorld({
 });
 const knight = (w, id = 'p1', name = 'Aeloria') => Sim.addPlayer(w, { id, name });
 
+test('ten dragon shots lock facing, hit the beam lane once and reset focus', () => {
+  const w=world(), p=knight(w), other=knight(w,'p2');
+  Object.assign(p,{x:0,z:12,hp:5000});
+  Object.assign(other,{x:0,z:36,hp:5000});
+  const boss=Sim.spawnEnemy(w,'ice',{x:0,z:0});
+  const ticks=n=>{for(let i=0;i<n;i++)Sim.step(w,.05);};
+  for(let i=1;i<=10;i++){
+    boss.fireCd=0;
+    ticks(1);
+    assert.equal(Sim.snapshot(w).enemies[0].focus,i/10);
+    assert.equal(boss.focusPhase,i===10?'charge':'idle');
+  }
+  assert.equal(Sim.snapshot(w).fireballs.length,10);
+  const z=boss.z;
+  p.x=7;
+  ticks(17);
+  assert.equal(other.hp,5000);
+  ticks(1);
+  assert.equal(boss.focusPhase,'beam');
+  assert.equal(other.hp,4200);
+  assert.equal(p.hp,5000);
+  ticks(4);
+  assert.equal(other.hp,4200);
+  assert.equal(boss.z,z);
+  assert.equal(boss.x,0);
+  ticks(6);
+  assert.equal(boss.focus,0);
+  assert.equal(boss.focusPhase,'idle');
+});
+
+test('raid calls each reinforcement group once and fires a spread on enrage', () => {
+  const w=world({activity:'raid'});
+  const p=knight(w);
+  Sim.startRun(w);
+  Sim.step(w,.05);
+  const boss=w.enemies[0];
+  assert.ok(boss.boss);
+  boss.x=p.x;boss.z=p.z+2;
+  boss.hp=boss.maxHp*.75;
+  const queued=w.spawnQueue.length;
+  Sim.applyInput(w,p.id,{attack:true});
+  Sim.step(w,.05);
+  assert.equal(w.spawnQueue.length,queued+2);
+  assert.ok(!boss.enraged);
+  boss.hp=boss.maxHp/2;
+  boss.fireCd=0;
+  p.attackCd=0;
+  Sim.step(w,.05);
+  assert.equal(new Set(w.fireballs.map(s=>s.vx)).size,3);
+  assert.equal(boss.hp,boss.maxHp/2-p.damage-4);
+  assert.equal(w.spawnQueue.length,queued+2+MAP.enemies.length);
+  p.attackCd=0;
+  Sim.step(w,.05);
+  assert.equal(w.spawnQueue.length,queued+2+MAP.enemies.length);
+  w.spawnQueue=[];w.enemies=[];
+  Sim.step(w,.05);
+  assert.ok(Sim.snapshot(w).won);
+});
+
 test('players join with distinct spawn points and can be removed', () => {
   const w = world();
   const a = knight(w, 'p1');
@@ -70,6 +129,11 @@ test('a player attack damages and kills a nearby enemy for rewards', () => {
   assert.equal(p.kills, 1);
   assert.ok(w.gold > gold);
   assert.ok(p.attackCd > 0);
+  const strike = Sim.snapshot(w).players[0];
+  assert.equal(strike.swing, 1);
+  assert.ok(Math.abs(strike.strikeFacing - Math.PI/2) < .01);
+  Sim.step(w, 1 / 20);
+  assert.equal(Sim.snapshot(w).players[0].swing, 1, 'held input during cooldown is not another swing');
 });
 
 test('enemies chase and damage the nearest standing player; downed heroes revive', () => {

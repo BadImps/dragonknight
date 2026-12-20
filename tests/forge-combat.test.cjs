@@ -24,7 +24,7 @@ function extract(name) {
 
 test('forge contains exactly the five selectable heroes, not legacy variants', () => {
   const markers = game.match(/\/\* FORGE INDEX DATA START[\s\S]*?\/\* FORGE INDEX DATA END \*\//)[0];
-  const context = { window: {}, GameMaps: { MAPS: [] } };
+  const context = { window: {}, GameMaps: { MAPS: [] },Regional:require('../3d/regional.js') };
   vm.runInNewContext(markers + '\nthis.data = { LOADOUTS, ENEMY_TYPES, DRAGON_TYPES, buildForgeIndex };', context);
   const result = context.data.buildForgeIndex(context.data.LOADOUTS, context.data.ENEMY_TYPES, context.data.DRAGON_TYPES, []);
   assert.deepEqual(Array.from(result.heroes, h => h.id), ['classic', 'auric', 'auricf', 'scout', 'sentinel']);
@@ -57,7 +57,7 @@ test('Sylvara is dark and equips both authored knives in game and selection', ()
 
 test('archer arrow and mage fireball travel, collide with enemies and dispose separately from dragon fireballs', () => {
   assert.match(game, /function spawnHeroProjectile\(/);
-  assert.match(game, /new THREE\.SphereGeometry\(0\.45, 16, 12\), \/\/ a smaller fireball/);
+  assert.match(game, /o\.geometry !== fireGeo/);
   assert.match(game, /owner: 'hero'/);
   assert.match(game, /owner: 'enemy'/);
   assert.match(game, /function updateHeroProjectiles\(/);
@@ -80,7 +80,7 @@ test('arrow hits the first enemy once; cone splashes multiple enemies without hu
     burst: () => {},
     Math,
   };
-  const update = vm.runInNewContext('(' + extract('updateHeroProjectiles') + ')', ctx);
+  const update = vm.runInNewContext(extract('inSweep') + '\n(' + extract('updateHeroProjectiles') + ')', ctx);
   const projectile = kind => ({
     owner: 'hero', kind, x: 0, z: 0, vx: 20, vz: 0, r: 0.4, damage: 15,
     travelled: 0, range: 20, life: 1, hits: new Set(),
@@ -93,14 +93,69 @@ test('arrow hits the first enemy once; cone splashes multiple enemies without hu
   assert.equal(arrow.life, 0);
   hits.length = 0;
   const cone = projectile('staff');
+  cone.skill = { name: 'Pyroblast' };
   update(cone, 0.15);
   assert.equal(hits.length, 2);
   update(cone, 0.15);
   assert.equal(hits.length, 2, 'cone must not hit the same enemy twice');
 });
 
-test('the strike flourish is billboarded so it stays visible in every facing direction', () => {
-  assert.match(game, /slashFx\.quaternion\.copy\(camera\.quaternion\);/);
-  assert.match(game, /slashFx\.rotateZ\(/);
-  assert.doesNotMatch(game, /slashFx\.rotation\.y = facing/);
+function effects() {
+  const THREE = require('../3d/lib/three.min.js');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(44,1,.5,220);
+  camera.position.set(0,21,16);
+  camera.lookAt(0,.6,0);
+  camera.updateMatrixWorld();
+  const context = {window:{},THREE};
+  vm.runInNewContext(fs.readFileSync(path.join(base,'3d/combat-fx.js'),'utf8'),context);
+  const fx = context.window.CombatFX.create(scene,camera);
+  return {fx,scene,camera,THREE,mesh:scene.children[0]};
+}
+
+test('melee sweeps remain visible at all facings and stay within their reach', () => {
+  const {fx,camera,mesh,THREE} = effects();
+  for(let i=0;i<8;i++){
+    fx.clear();
+    fx.strike(0,0,i*Math.PI/4,4.2,'sword');
+    for(let frame=0;frame<6;frame++){fx.update(.016);fx.finish(.016)}
+    const bounds = new THREE.Box3();
+    for(let j=0;j<mesh.geometry.drawRange.count;j++){
+      const p = new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position,j);
+      assert.ok(Math.hypot(p.x,p.z)<=4.2);
+      bounds.expandByPoint(p.project(camera));
+    }
+    const size = bounds.getSize(new THREE.Vector3());
+    assert.ok(size.x>.12 && size.y>.1, `edge-on swing ${i}`);
+  }
+});
+
+test('overlapping impacts restore the original emissive tint and reuse a bounded batch', () => {
+  const {fx,scene,mesh,THREE} = effects();
+  const foe = new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshToonMaterial({emissive:0x234567}));
+  for(let i=0;i<100;i++){
+    fx.flash(foe,0xffffff,.12);
+    fx.impact(0,1,0,0xff3322,true);
+    fx.update(.01);fx.finish(.01);
+    assert.ok(mesh.geometry.drawRange.count<=mesh.geometry.attributes.position.count);
+  }
+  assert.notEqual(foe.material.emissive.getHex(),0x234567);
+  for(let i=0;i<60;i++){fx.update(.016);fx.finish(.016)}
+  assert.equal(foe.material.emissive.getHex(),0x234567);
+  assert.equal(scene.children.length,1);
+  assert.equal(mesh.visible,false);
+});
+
+test('dash warning follows the locked target and ends at reachable travel distance', () => {
+  const {fx,mesh,THREE} = effects();
+  const dash={phase:'warning',time:.5,targetX:30,targetZ:0};
+  fx.update(.016,true);
+  fx.dragon({type:'ice',x:0,z:0,speed:4,r:3,dash},{x:0,z:20});
+  fx.finish(.016);
+  const bounds=new THREE.Box3();
+  for(let i=0;i<mesh.geometry.drawRange.count;i++){
+    bounds.expandByPoint(new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position,i));
+  }
+  assert.ok(Math.abs(bounds.max.x-(24*.35+3))<.01);
+  assert.equal(bounds.max.z,3);
+  assert.equal(bounds.min.z,-3);
 });

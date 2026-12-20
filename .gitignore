@@ -14,3 +14,7 @@ server/node_modules/
 # OS / editor noise
 .DS_Store
 Thumbs.db
+
+# Python caches
+__pycache__/
+*.pyc

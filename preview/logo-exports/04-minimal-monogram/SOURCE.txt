@@ -1,0 +1,3 @@
+source image: preview/logo-concepts/ai-4-monogram-4.png
+generator: Perchance free AI image generator
+built with: python tools/export-icons.py

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
@@ -18,16 +19,37 @@ test('the battlefield page offers a 3D preview, details and lock states', () => 
   assert.match(js, /Progress\.isUnlocked\(progressNow\(\), map\.id\)/);
   assert.match(js, /sessionStorage\.setItem\('dk3_campaign_map', selectedId\)/);
   assert.match(js, /'stage' \+ \(unlocked \? '' : ' locked'\)/);
-  assert.match(js, /bank ' \+ \(stage\.coins - progress\.coins\) \+ ' more gold/);
+  assert.match(js, /earn ' \+ \(stage\.coins - progress\.earned\) \+ ' more gold/);
 });
 
 test('character selection opens the battlefield page from a tile', () => {
   const html = read('character-select.html');
   assert.ok(html.includes('id="battlefieldTile"'));
   assert.ok(!html.includes('<select id="battlefield"'), 'the old select is gone');
-  assert.match(html, /\$\('battlefieldTile'\)\.onclick=\(\)=>\{ location\.assign\('3d\/battlefield\.html'\); \}/);
+  assert.match(html, /\$\('battlefieldTile'\)\.onclick=\(\)=>\{[\s\S]*?dk3_name_draft[\s\S]*?location\.assign\('3d\/battlefield\.html'\);/);
   assert.match(html, /sessionStorage\.getItem\('dk3_campaign_map'\)/);
   assert.match(html, /function chosenMap\(hero\)/);
+});
+
+test('choosing an unlocked battlefield saves it on the selected hero and returns home', () => {
+  const js = read('3d/battlefield.js');
+  const handler = js.match(/\$\('chooseBtn'\)\.onclick = (\(\) => \{[\s\S]*?\n  \});/)?.[1];
+  assert.ok(handler);
+  let saved, destination;
+  const storage = new Map();
+  const context = {
+    URL, selectedId: 'forge', location: { href: 'https://game.test/3d/battlefield.html', assign: value => { destination = value; } },
+    window: {}, sessionStorage: { setItem: (key, value) => storage.set(key, value) },
+    Progress: { isUnlocked: () => true }, progressNow: () => ({}),
+    Warband: { selected: () => ({ id: 'hero', map: 'highland' }), save: hero => { saved = hero; return true; } },
+    $: () => ({ classList: { remove() {} } }),
+  };
+  context.window.top = context.window;
+  vm.runInNewContext('(' + handler + ')()', context);
+  assert.equal(saved.id, 'hero');
+  assert.equal(saved.map, 'forge');
+  assert.equal(storage.get('dk3_campaign_map'), 'forge');
+  assert.equal(destination, 'https://game.test/mobile.html');
 });
 
 test('warband tiles use consistent spacing tokens', () => {

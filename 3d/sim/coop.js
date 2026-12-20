@@ -29,17 +29,18 @@
     Hard:   Object.freeze({ hp: 1.35, dmg: 1.35, potions: 1 }),
   });
   const ENEMY_STATS = Object.freeze({
+    ...(root.Regional || require('../regional.js')).stats,
     goblin:       { hp: 26, speed: 4.4, damage: 5, r: 0.8, xp: 10, gold: 3, name: 'Bone Scout' },
     soldier:      { hp: 48, speed: 3.1, damage: 8, r: 0.95, xp: 14, gold: 6, name: 'Undead Sentinel' },
     orc:          { hp: 80, speed: 3.7, damage: 13, r: 0.95, xp: 18, gold: 8, name: 'Blight Warrior' },
     brute:        { hp: 130, speed: 2.1, damage: 18, r: 1.2, xp: 24, gold: 12, name: 'Mutant Weaver' },
-    greaterBrute: { hp: 205, speed: 2.3, damage: 25, r: 1.55, xp: 38, gold: 20, name: 'Greater Mutant Weaver' },
+    greaterBrute: { hp: 310, speed: 2.3, damage: 32, r: 1.55, xp: 38, gold: 20, name: 'Greater Mutant Weaver' },
     wolf:         { hp: 36, speed: 5.2, damage: 7, r: 0.7, xp: 12, gold: 4, name: 'Grey Wolf' },
-    alphaWolf:    { hp: 66, speed: 5.6, damage: 11, r: 0.9, xp: 21, gold: 8, name: 'Alpha Grey Wolf' },
+    alphaWolf:    { hp: 165, speed: 5.6, damage: 20, r: 0.9, xp: 21, gold: 8, name: 'Alpha Grey Wolf' },
     bear:         { hp: 125, speed: 3.0, damage: 17, r: 1.25, xp: 26, gold: 11, name: 'Bear' },
-    dragon:       { hp: 620, speed: 4.0, damage: 25, r: 2.6, xp: 120, gold: 80, name: 'Ash Dragon', boss: true },
-    wyrm:         { hp: 1150, speed: 4.4, damage: 32, r: 3.4, xp: 250, gold: 150, name: 'Inferno Dragon', boss: true },
-    ice:          { hp: 1320, speed: 4.0, damage: 29, r: 3.0, xp: 280, gold: 170, name: 'Ice Dragon', boss: true },
+    dragon:       { hp: 806, speed: 4.0, damage: 28, r: 2.6, xp: 120, gold: 80, name: 'Ash Dragon', boss: true },
+    wyrm:         { hp: 1495, speed: 4.4, damage: 35.84, r: 3.4, xp: 250, gold: 150, name: 'Inferno Dragon', boss: true },
+    ice:          { hp: 1716, speed: 4.0, damage: 32.48, r: 3.0, xp: 280, gold: 170, name: 'Ice Dragon', boss: true },
   });
   const DEFAULT_MAP = Object.freeze({
     id: 'highland',
@@ -100,10 +101,12 @@
         boss: map.boss || DEFAULT_MAP.boss,
       },
       difficulty, seed, rng: mulberry32(seed),
+      activity: ['raid','dungeon'].includes(options.activity) ? options.activity : 'arena',
       time: 0, tick: 0,
       wave: 0, waveState: 'idle',
       spawnQueue: [], spawnTimer: 0, nextWaveTimer: 0,
       players: new Map(), enemies: [], nextEnemyId: 1,
+      fireballs: [], nextShotId: 1,
       score: 0, gold: 0,
     };
   }
@@ -123,9 +126,10 @@
       id: String(data.id), slot,
       name: cleanName(data.name),
       loadout: data.loadout || 'classic',
+      relic: ['Fang','Ward','Wing'][slot%3],
       x: Math.cos(angle) * 6, z: Math.sin(angle) * 6, facing: angle,
       hp: HERO.maxHp, maxHp: HERO.maxHp, damage: HERO.damage,
-      attackCd: 0, potions: DIFFICULTY[world.difficulty].potions,
+      attackCd: 0, swing: 0, strikeFacing: 0, potions: DIFFICULTY[world.difficulty].potions,
       kills: 0, damageDealt: 0, revives: 0, downed: false, reviveTimer: 0, aid: 0, offline: false,
       input: { moveX: 0, moveZ: 0, attack: false, potion: false, seq: 0 },
     };
@@ -158,6 +162,11 @@
     world.wave = Math.max(1, Math.floor(wave));
     world.waveState = 'spawning';
     world.spawnQueue = progress().waveRoster(world.wave, world.map.enemies, world.map.boss);
+    if(world.activity==='raid')world.spawnQueue=[world.map.boss,...world.map.enemies.slice(0,3)];
+    if(world.activity==='dungeon'){
+      world.spawnQueue=progress().waveRoster(wave===3?5:wave+1,world.map.enemies,world.map.boss);
+      for(const p of world.players.values()){p.x=(p.slot-1)*3;p.z=6;}
+    }
     world.spawnTimer = 0;
     world.nextWaveTimer = 0;
     return world;
@@ -175,7 +184,7 @@
     } else {
       for (let tries = 0; tries < 16; tries++) {
         const angle = rand(world, 0, TAU);
-        const distance = rand(world, 30, ARENA_R - 8);
+        const distance = world.activity==='dungeon'?rand(world,10,14):rand(world, 30, ARENA_R - 8);
         x = Math.cos(angle) * distance;
         z = Math.sin(angle) * distance;
         if (Math.hypot(x, z) < ARENA_R - 4) break;
@@ -189,6 +198,13 @@
       xp: stats.xp, gold: stats.gold, name: stats.name, boss: stats.boss,
       attackCd: 0.6, dead: false,
     };
+    if(enemy.boss)Object.assign(enemy,progress().dragonFocus(),{fireCd:1.2,facing:0});
+    if(enemy.boss && world.activity==='raid'){
+      enemy.maxHp*=2+world.players.size;
+      enemy.hp=enemy.maxHp;
+      enemy.gold*=3;
+    }
+    world.navigation?.place(enemy);
     world.enemies.push(enemy);
     return enemy;
   }
@@ -213,10 +229,21 @@
         bestDistance = distance; target = enemy;
       }
     }
+    player.swing++;
+    if (target) player.facing = Math.atan2(target.x - player.x, target.z - player.z);
+    player.strikeFacing = player.facing;
     if (!target) return null;
-    player.facing = Math.atan2(target.x - player.x, target.z - player.z);
-    player.damageDealt += Math.min(target.hp, player.damage);
-    target.hp -= player.damage;
+    const damage=player.damage+(player.relic==='Fang' && world.activity!=='arena'?4:0);
+    player.damageDealt += Math.min(target.hp, damage);
+    target.hp -= damage;
+    if(world.activity==='raid' && target.boss && !target.reinforced && target.hp<target.maxHp*.75){
+      target.reinforced=true;
+      world.spawnQueue.push(...world.map.enemies.slice(0,2));
+    }
+    if(world.activity==='raid' && target.boss && !target.enraged && target.hp<target.maxHp/2){
+      target.enraged=true;target.speed*=1.4;
+      world.spawnQueue.push(...world.map.enemies);
+    }
     if (target.hp <= 0 && !target.dead) {
       target.dead = true;
       player.kills++;
@@ -241,6 +268,27 @@
     player.hp = Math.round(player.maxHp * .5);
   }
 
+  function hurt(world, player, damage) {
+    const resist=player.relic==='Ward' && world.activity!=='arena' ? .8 : 1;
+    player.hp=Math.max(0,player.hp-damage*resist);
+    if(!player.hp){
+      player.downed=true;
+      player.reviveTimer=REVIVE_TIME;
+    }
+  }
+
+  function advanceShot(world, shot, dt) {
+    const next={x:shot.x+shot.vx*dt,z:shot.z+shot.vz*dt};
+    if((shot.life-=dt)<=0 || (world.navigation && !world.navigation.clear(shot,next)))return false;
+    Object.assign(shot,next);
+    for(const p of world.players.values()){
+      if(p.offline || p.downed || Math.hypot(shot.x-p.x,shot.z-p.z)>HERO.radius+.6)continue;
+      hurt(world,p,shot.damage);
+      return false;
+    }
+    return true;
+  }
+
   function step(world, dt) {
     if (world.waveState === 'won') return world;
     dt = clamp(Number(dt) || 0, 0, 0.1);
@@ -255,12 +303,16 @@
       }
       const input = player.input;
       if (input.moveX || input.moveZ) {
-        player.x += input.moveX * HERO.speed * dt;
-        player.z += input.moveZ * HERO.speed * dt;
+        const speed=HERO.speed*(player.relic==='Wing' && world.activity!=='arena'?1.15:1);
+        if(world.navigation)world.navigation.move(player,input.moveX*speed*dt,input.moveZ*speed*dt);
+        else {
+          player.x += input.moveX * speed * dt;
+          player.z += input.moveZ * speed * dt;
+        }
         player.facing = Math.atan2(input.moveX, input.moveZ);
       }
       const distance = Math.hypot(player.x, player.z);
-      const limit = ARENA_R - HERO.radius;
+      const limit = (world.activity==='dungeon'?16:ARENA_R) - HERO.radius;
       if (distance > limit) {
         player.x *= limit / distance;
         player.z *= limit / distance;
@@ -276,25 +328,50 @@
       }
     }
 
+    world.fireballs=world.fireballs.filter(shot=>advanceShot(world,shot,dt));
     for (const enemy of world.enemies) {
       if (enemy.dead) continue;
+      if(enemy.boss && enemy.focusPhase!=='idle'){
+        if(progress().tickFocus(enemy,dt)){
+          for(const p of world.players.values()){
+            if(!p.offline && !p.downed && progress().beamHits(enemy,p,HERO.radius,world.navigation))
+              hurt(world,p,progress().beam.damage);
+          }
+        }
+        continue;
+      }
       const target = nearestPlayer(world, enemy);
       if (!target) continue;
       const dx = target.x - enemy.x, dz = target.z - enemy.z;
       const distance = Math.hypot(dx, dz) || 1;
       const contact = enemy.r + HERO.radius;
-      if (distance > contact) {
+      const nav=world.navigation;
+      const sight=!nav||nav.clear(enemy,target);
+      if(enemy.boss){
+        enemy.facing=Math.atan2(dx,dz);
+        enemy.fireCd-=dt;
+        if(sight && distance<40 && enemy.fireCd<=0){
+          const speed=enemy.type==='wyrm'?17:enemy.type==='ice'?15:13;
+          for(const offset of enemy.enraged?[-.32,0,.32]:[0]){
+            const angle=enemy.facing+offset;
+            world.fireballs.push({id:world.nextShotId++,type:enemy.type,x:enemy.x,z:enemy.z,
+              vx:Math.sin(angle)*speed,vz:Math.cos(angle)*speed,life:4.2,damage:progress().fireballDamage(enemy.type)});
+          }
+          enemy.fireCd=enemy.enraged?1.35:rand(world,1.5,2.3);
+          if(progress().recordFireball(enemy,enemy.facing))continue;
+        }
+      }
+      if(nav&&(!sight||distance>contact)){
+        const angle=nav.steer(enemy,target,Math.atan2(dx,dz));
+        nav.move(enemy,Math.sin(angle)*enemy.speed*dt,Math.cos(angle)*enemy.speed*dt);
+      }else if (distance > contact) {
         enemy.x += dx / distance * enemy.speed * dt;
         enemy.z += dz / distance * enemy.speed * dt;
       }
       enemy.attackCd = Math.max(0, enemy.attackCd - dt);
-      if (distance <= contact + 0.35 && enemy.attackCd <= 0) {
+      if (sight && distance <= contact + 0.35 && enemy.attackCd <= 0) {
         enemy.attackCd = 1.05;
-        target.hp = Math.max(0, target.hp - enemy.damage);
-        if (target.hp <= 0 && !target.downed) {
-          target.downed = true;
-          target.reviveTimer = REVIVE_TIME;
-        }
+        hurt(world,target,enemy.damage);
       }
     }
     world.enemies = world.enemies.filter(enemy => !enemy.dead);
@@ -304,15 +381,16 @@
         world.spawnTimer -= dt;
         if (world.spawnTimer <= 0) {
           spawnEnemy(world, world.spawnQueue.shift());
-          world.spawnTimer = clamp(1.35 - world.wave * 0.09, 0.4, 1.35);
+          world.spawnTimer = progress().spawnInterval(world.wave, world.waveState === 'spawning');
           world.waveState = 'fighting';
         }
       } else if (world.enemies.length === 0) {
+        world.fireballs.length=0;
         world.waveState = 'cleared';
         const bonus = 20 + world.wave * 10;
         world.score += bonus;
         world.gold += bonus;
-        if (world.wave >= MAX_WAVE) world.waveState = 'won';
+        if (world.wave >= (world.activity==='raid'?1:world.activity==='dungeon'?3:MAX_WAVE)) world.waveState = 'won';
         else world.nextWaveTimer = WAVE_DELAY;
       }
     } else if (world.waveState === 'cleared') {
@@ -334,13 +412,17 @@
       won: world.waveState === 'won',
       players: [...world.players.values()].map(player => ({
         id: player.id, name: player.name, loadout: player.loadout,
+        relic: player.relic,
         x: round2(player.x), z: round2(player.z), facing: round2(player.facing),
+        swing: player.swing, strikeFacing: round2(player.strikeFacing),
         hp: Math.round(player.hp), maxHp: player.maxHp, kills: player.kills,
         damageDealt: Math.round(player.damageDealt), revives: player.revives,
         aid: round2(player.aid / AID_TIME), reviveTimer: round2(player.reviveTimer), offline: player.offline,
         downed: player.downed, potions: player.potions,
       })),
+      fireballs: world.fireballs.map(({id,type,x,z})=>({id,type,x:round2(x),z:round2(z)})),
       enemies: world.enemies.map(enemy => ({
+        ...(enemy.boss ? {focus:enemy.focus,focusPhase:enemy.focusPhase,facing:enemy.facing} : {}),
         id: enemy.id, type: enemy.type,
         x: round2(enemy.x), z: round2(enemy.z),
         hp: Math.round(enemy.hp), maxHp: Math.round(enemy.maxHp), boss: enemy.boss,

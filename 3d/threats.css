@@ -1,0 +1,9 @@
+.threat:not([hidden]){
+  position:fixed;z-index:18;pointer-events:none;transform:translate(-50%,-50%);
+  display:grid;place-items:center;box-sizing:border-box;width:26px;height:26px;border-radius:50%;
+  background:#401628ed;border:1px solid #ff8a74;color:#fff3e7;
+  font:bold 12px/1 "Segoe UI",sans-serif;box-shadow:0 2px 5px #18041280;
+}
+.threat:not([hidden]){transition:opacity .12s linear}
+.threat::after{content:"";position:absolute;inset:-8px;transform:rotate(var(--direction));
+  background:#ff8068;clip-path:polygon(50% 0,70% 22%,50% 14%,30% 22%);filter:drop-shadow(0 0 2px #180412cc)}

@@ -2,25 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="3d/icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#08070d">
+<meta name="theme-color" content="#1a0b18">
+<link rel="stylesheet" href="3d/ui/menu.css?v=10">
 <title>Dragonknight — Character Selection</title>
 <style>
 :root{
   color-scheme:dark;
-  --bg:#08070d;--bg-glow:#121a24;--panel-a:rgba(32,29,45,.92);--panel-b:rgba(12,11,19,.96);
-  --border:rgba(231,200,130,.34);--line-soft:rgba(231,200,130,.16);--text:#f4ecdc;--muted:#a49bad;--gold:#e7c882;
-  --red:#b6433a;--red-hi:#c9a15f;--red-lo:#a97c3a;--ink:#08070d;--class:#e7c882;
-  --display:Georgia,'Times New Roman',serif;
-  --ui:"Trebuchet MS",'Segoe UI',system-ui,sans-serif;
+  --border:var(--dk-line);--line-soft:var(--dk-line-soft);--text:var(--dk-ivory);
+  --muted:var(--dk-muted);--gold:var(--dk-gold);--class:var(--dk-gold);
+  --display:var(--dk-sans);--ui:var(--dk-sans);
+  --panel-a:var(--dk-surface-2);--panel-b:var(--dk-ink);
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
   background:
-    radial-gradient(120% 90% at 16% 6%, rgba(44,70,96,.5), transparent 58%),
-    radial-gradient(90% 70% at 84% 94%, rgba(86,60,40,.36), transparent 62%),
-    linear-gradient(180deg,#0b0a12,#05050a 72%);
+    radial-gradient(120% 90% at 16% 6%, #ff8a3d32, transparent 58%),
+    radial-gradient(90% 70% at 84% 94%, #c79bff26, transparent 62%),
+    var(--dk-ink);
   color:var(--text);font-family:var(--ui);overflow:hidden;
 }
 button,input,select{font:inherit}
@@ -30,11 +31,7 @@ button,a,input,select{outline-offset:4px}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
 h1,h2,h3,p{margin:0}
 svg{display:block}
-::selection{background:rgba(231,200,130,.32);color:#fff}
-*{scrollbar-width:thin;scrollbar-color:rgba(231,200,130,.3) #0b0a12}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:rgba(0,0,0,.28)}
-::-webkit-scrollbar-thumb{background:rgba(231,200,130,.26);border:2px solid transparent;background-clip:padding-box;border-radius:8px}
+*{scrollbar-width:thin;scrollbar-color:#ff9d6e66 var(--dk-ink)}
 [hidden]{display:none!important}
 
 /* Same stage and card dimensions as the game menu (3d/ui/menu.css):
@@ -44,16 +41,7 @@ svg{display:block}
 .main-menu-root{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:transparent}
 .menu-root-inner{position:relative;z-index:1;width:100%;max-width:540px;margin:auto;min-height:0;display:flex;flex-direction:column}
 .menu-card{position:relative;width:100%;display:flex;flex-direction:column;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;
-  background:
-    linear-gradient(90deg,transparent,rgba(231,200,130,.45),transparent) top center/72% 1px no-repeat,
-    linear-gradient(0deg,transparent,rgba(231,200,130,.45),transparent) bottom center/72% 1px no-repeat,
-    radial-gradient(120% 70% at 50% -12%, rgba(231,200,130,.10), transparent 55%),
-    linear-gradient(180deg,var(--panel-a),var(--panel-b));
-  border:1px solid var(--border);border-radius:18px;
-  box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 1px rgba(255,255,255,.06),inset 0 0 70px rgba(0,0,0,.35);
   padding:34px 30px;text-align:center;font-family:var(--ui);animation:menu-fade .32s cubic-bezier(.16,1,.3,1)}
-.menu-card::before{content:"";position:absolute;inset:7px;border:1px solid var(--line-soft);border-radius:13px;pointer-events:none}
-@keyframes menu-fade{from{opacity:0;transform:translateY(12px) scale(.996)}to{opacity:1;transform:none}}
 .eyebrow{color:var(--gold);letter-spacing:.3em;text-transform:uppercase;font-size:clamp(9px,1.4vh,11px);margin:0 0 clamp(3px,.8vh,10px)}
 .title{font-family:var(--display);font-size:clamp(28px,6.6vh,58px);line-height:.92;margin:0;letter-spacing:.1em;text-shadow:0 2px 0 rgba(0,0,0,.55),0 12px 44px rgba(0,0,0,.85)}
 .title span{color:var(--gold)}
@@ -64,49 +52,67 @@ svg{display:block}
 .hero-identity h2{font-family:var(--display);font-weight:400;font-size:clamp(16px,2.8vh,24px);letter-spacing:.04em;margin:2px 0 1px;color:var(--class)}
 .hero-identity p{font-size:clamp(9px,1.5vh,12px);color:var(--muted)}
 
-.character-stage{position:relative;flex:1 1 auto;min-height:clamp(100px,20vh,190px);height:auto;margin:0 0 clamp(4px,1vh,10px);border:1px solid var(--line-soft);border-radius:6px;overflow:hidden;
-  background:radial-gradient(ellipse at 50% 82%,rgba(74,58,92,.5),rgba(9,8,15,.5) 62%,#09080f 100%);
+.character-stage{position:relative;flex:1 1 auto;min-height:clamp(100px,20vh,190px);height:auto;margin:0 0 clamp(4px,1vh,10px);border:1px solid var(--line-soft);border-radius:16px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 82%,#86446b70,#2a1226 65%,#1a0b18);
   box-shadow:inset 0 0 40px rgba(0,0,0,.5)}
 .character-stage:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 78%,color-mix(in srgb,var(--class) 16%,transparent),transparent 64%);pointer-events:none}
-.character-stage:after{content:"";position:absolute;left:50%;bottom:9%;width:62%;height:13%;transform:translateX(-50%);border:1px solid rgba(231,200,130,.25);border-radius:50%;box-shadow:inset 0 0 24px rgba(231,200,130,.08),0 8px 20px #0008;pointer-events:none}
-#heroCanvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity .3s;z-index:1;pointer-events:none}
+.character-stage:after{content:"";position:absolute;left:50%;bottom:9%;width:62%;height:13%;transform:translateX(-50%);border:1px solid #ff9d6e66;border-radius:50%;box-shadow:inset 0 0 24px #ff5f8726,0 8px 20px #0008;pointer-events:none}
+#heroCanvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity .3s;z-index:1;touch-action:none;cursor:grab}
+#heroCanvas:active{cursor:grabbing}
+.stage-tools{position:absolute;z-index:3;bottom:6px;left:6px;right:6px;display:flex;gap:4px;pointer-events:none}
+.stage-tools button,.swatches button{border:1px solid var(--border);border-radius:20px;background:#2a1226dc;min-width:34px;min-height:34px;pointer-events:auto}
+#customize{margin-right:auto;color:var(--gold);font-size:11px;padding-inline:10px}
+#atelier{padding:16px;width:min(94vw,480px)}
+#atelier .character-stage{height:clamp(165px,32vh,300px);margin-top:10px}
+#atelier #customize{visibility:hidden}
+.swatches{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0}
+.swatches strong{font-size:12px;color:var(--gold);width:100%}
+.swatches button{font-size:12px}
+.swatches [aria-pressed=true]{outline:2px solid #ffd0a8;outline-offset:2px}
+.save-row{display:flex;align-items:center;gap:6px;margin:10px 0}
+.save-row .btn:first-child{flex:1;overflow-wrap:anywhere}
+@media(orientation:landscape) and (max-height:600px){
+  #atelier[open]{display:grid;grid-template-columns:1fr 1.15fr;width:min(96vw,840px);gap:12px;max-height:96dvh}
+  #atelier .character-stage{height:65vh}
+  .swatches{gap:5px;margin:5px 0}
+  .swatches button{min-width:30px;min-height:30px}
+}
 .model-message{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;color:var(--muted);font-size:clamp(10px,1.6vh,13px);text-align:center;background:rgba(8,7,13,.55)}
 .model-message .btn{width:auto;min-height:36px;padding:6px 14px}
 
 .roster-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 2px 8px;font-size:clamp(8px,1.3vh,11px);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
 .roster-label span:last-child{letter-spacing:0;text-transform:none;color:var(--muted);font-size:clamp(9px,1.4vh,12px)}
 .roster{display:flex;flex-direction:column;flex:0 0 auto;max-height:clamp(150px,26vh,250px);min-height:64px;gap:8px;margin-bottom:10px;overflow-y:auto;padding:2px 4px 2px 2px;scroll-padding:4px}
-.character{display:flex;flex:none;align-items:center;gap:clamp(6px,1.5vw,12px);width:100%;min-height:48px;padding:8px 12px;text-align:left;border:1px solid rgba(231,200,130,.24);border-radius:4px;
-  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.15));transition:border-color .15s,background .15s,box-shadow .15s,transform .12s}
-.character:hover{border-color:rgba(231,200,130,.6)}
+.character{display:flex;flex:none;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 12px;text-align:left;border:1px solid var(--line-soft);border-radius:14px;
+  background:#ffffff09;transition:border-color .15s,background .15s,transform .12s}
+.character:hover{border-color:var(--gold)}
 .character:active{transform:scale(.99)}
-.character[aria-pressed=true]{background:linear-gradient(90deg,rgba(231,200,130,.16),rgba(231,200,130,.04));border-color:var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 0 0 1px rgba(231,200,130,.3)}
-.portrait{flex:none;display:grid;place-items:center;width:clamp(24px,4vh,34px);height:clamp(26px,4.4vh,36px);border:1px solid rgba(231,200,130,.35);border-radius:4px;background:rgba(8,7,13,.9);color:var(--portrait-color)}
+.character[aria-pressed=true]{background:linear-gradient(115deg,#ff8a3d36,#ff5f871a);border-color:var(--gold)}
+.portrait{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--border);border-radius:50%;background:var(--dk-ink);color:var(--portrait-color)}
+.character[aria-pressed=true] .portrait{background:linear-gradient(160deg,#ff9d6e,#ff5f87);color:var(--dk-ink)}
 .portrait svg{width:62%;height:62%}
-.character-copy{min-width:0;flex:1}
+.character-copy{min-width:0;flex:1;display:grid;grid-template-columns:1fr auto;align-items:center}
 .character-name{display:block;font-family:var(--display);font-weight:700;font-size:clamp(11px,1.8vh,15px);line-height:1.2;color:var(--portrait-color);overflow-wrap:anywhere}
-.character-meta{display:block;margin-top:2px;font-size:clamp(9px,1.4vh,12px);color:#bfb6c4}
-.character-zone{display:block;margin-top:1px;font-size:clamp(9px,1.4vh,12px);color:var(--muted)}
+.character-meta{grid-row:2;margin-top:2px;font-size:11px;color:var(--muted)}
+.character-zone{grid-column:2;grid-row:1/3;font-size:11px;color:var(--muted)}
 
+.name-entry{display:flex;align-items:center;gap:10px;flex:none;margin:0 0 10px;color:var(--gold);font-size:12px;letter-spacing:.05em}
+.name-entry[hidden],.name-manage[hidden]{display:none}
+#player-name{flex:1;min-width:0;height:42px;padding:0 14px;font-size:16px}
+.name-manage{grid-column:1;grid-row:5;flex:none;margin-bottom:10px}
+#changeName{min-height:42px;margin:0;font-size:13px}
+#renameInput{width:100%;padding:12px;font-size:16px;margin:6px 0}
+#heroName{overflow-wrap:anywhere}
 .menu-actions{display:flex;flex-direction:column;gap:clamp(4px,.9vh,10px);flex:none}
-.btn{position:relative;font-family:var(--ui);font-weight:700;letter-spacing:.16em;text-transform:uppercase;border-radius:6px;padding:clamp(5px,1.3vh,14px) 14px;min-height:clamp(32px,5vh,48px);font-size:clamp(10px,1.6vh,13px);
-  border:1px solid rgba(231,200,130,.34);
-  background:linear-gradient(90deg,rgba(231,200,130,.12),rgba(231,200,130,.03) 45%,rgba(0,0,0,.06));
-  color:var(--text);box-shadow:inset 0 1px rgba(255,255,255,.05),0 6px 18px rgba(0,0,0,.35);
-  transition:transform .12s,border-color .18s,box-shadow .18s,background .18s}
-.btn:hover:not(:disabled){border-color:var(--gold);background:linear-gradient(90deg,rgba(231,200,130,.2),rgba(231,200,130,.05) 55%,transparent);box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 1px rgba(255,255,255,.08)}
-.btn:active:not(:disabled){transform:scale(.985)}
-.btn.primary{background:linear-gradient(180deg,#f0d9a6,#c9a15f 55%,#a97c3a);border-color:#f4e3bd;color:#231a0c;text-shadow:0 1px rgba(255,255,255,.35);box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px rgba(255,255,255,.55)}
-.btn.primary:hover:not(:disabled){background:linear-gradient(180deg,#f7e4b8,#d4ac68 55%,#b3863f)}
-.btn.ghost{background:linear-gradient(90deg,rgba(255,255,255,.03),transparent)}
-.btn.wide{width:100%}
+.btn{padding:9px 14px;font-size:12px}
+.btn::before{display:none}
 .btn.small{min-height:40px;padding:8px 14px;font-size:12px}
 .hint{color:#93899f;font-size:clamp(8px,1.3vh,12px);letter-spacing:.04em;margin:clamp(2px,.8vh,12px) 0 0;min-height:0}
 .hint.flash{color:var(--gold)}
 .utility-row{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 12px;margin-top:clamp(2px,.8vh,12px);padding-top:clamp(2px,.8vh,10px);border-top:1px solid var(--line-soft);flex:none}
 .link{border:0;background:none;padding:2px;color:var(--muted);font-size:clamp(8px,1.3vh,11px);letter-spacing:.1em;text-transform:uppercase}
 .link:hover{color:var(--gold)}
-.battlefield-tile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:10px 0 6px;padding:12px 14px;min-height:56px;text-align:left;border:1px solid rgba(231,200,130,.24);border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(0,0,0,.15));color:var(--text);cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s}
+.battlefield-tile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0 0 6px;padding:9px 14px;min-height:56px;text-align:left;border:1px solid var(--border);border-radius:14px;background:#ffffff0a;color:var(--text);transition:border-color .15s,transform .12s}
 .battlefield-tile:hover{border-color:var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .battlefield-tile:active{transform:scale(.99)}
 .battlefield-tile-label{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
@@ -121,7 +127,7 @@ svg{display:block}
 @keyframes mist{to{transform:translate(16%,-10%) scale(1.18)}}
 @keyframes float{15%,70%{opacity:.4}to{transform:translate(20px,-160px);opacity:0}}
 
-dialog{width:min(92vw,460px);max-height:90dvh;overflow:auto;padding:0;border:1px solid var(--border);border-radius:6px;background:linear-gradient(180deg,var(--panel-a),var(--panel-b));color:var(--text);font-family:var(--ui);box-shadow:0 30px 90px #000a}
+dialog{width:min(92vw,460px);max-height:90dvh;overflow:auto;padding:0;border:1px solid var(--border);border-radius:18px;background:linear-gradient(165deg,var(--panel-a),var(--panel-b));color:var(--text);font-family:var(--ui);box-shadow:0 30px 90px #000a}
 dialog::backdrop{background:rgba(5,5,10,.85);backdrop-filter:blur(4px)}
 dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 24px 12px;text-align:left}
@@ -165,11 +171,15 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
   .eyebrow,.hero-title,.hint{display:none}
   .title{font-size:clamp(24px,5.5vh,40px)}
   .subtitle{margin-block:4px 6px}
+  .roster{max-height:19vh}
+  .menu-card{padding:12px 16px}
+  .character-stage{min-height:18vh}
+  .battlefield-tile{min-height:44px;padding:6px 10px;margin:0 0 5px}
 }
 /* Desktop: use the same 390x844 phone frame as mobile.html's welcome page, so
    the two screens have identical width and scale when opened side by side. */
 @media(min-width:700px) and (pointer:fine){
-  html,body{background:#07060b}
+  html,body{background:var(--dk-ink)}
   .main-menu-root{
     inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);
     width:390px;height:min(844px,94vh);padding:12px;overflow:hidden;
@@ -186,16 +196,17 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
   .menu-actions .btn{padding-inline:5px;min-height:42px}
 }
 /* Short landscape screens: keep the model beside the roster, not behind it. */
-@media(min-width:600px) and (max-height:650px){
-  .main-menu-root{inset:0;transform:none;width:auto;height:auto;border-radius:0;padding:12px;overflow:auto}
+@media(min-width:520px) and (orientation:landscape) and (max-height:650px){
+  .main-menu-root{inset:0;transform:none;width:auto;height:auto;border-radius:0;padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));overflow:auto}
   .menu-root-inner{max-width:880px}
-  .menu-card{display:grid;grid-template-columns:1fr 1.1fr;grid-template-rows:auto auto minmax(76px,1fr) auto auto auto;
+  .menu-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(76px,1fr) auto auto auto;
     column-gap:18px;padding:16px 20px;height:calc(100dvh - 24px);max-height:none}
   .title{grid-column:1;grid-row:1;font-size:clamp(21px,5vh,32px)}
   .title br,.subtitle{display:none}
   .title span{margin-left:.25em}
   .hero-identity{grid-column:1;grid-row:2;margin-top:6px}
-  .character-stage{grid-column:1;grid-row:3/6;min-height:130px}
+  .character-stage{grid-column:1;grid-row:3/5;min-height:100px}
+  .name-entry{grid-column:1;grid-row:5;margin-bottom:4px}
   .utility-row{grid-column:1;grid-row:6;margin:0}
   .roster-label{grid-column:2;grid-row:1;margin-bottom:0}
   .roster{grid-column:2;grid-row:2/4;max-height:none;margin-bottom:0}
@@ -203,6 +214,13 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
   .campaign-status{grid-column:2;grid-row:5;font-size:11px;line-height:1.25}
   .menu-actions{grid-column:2;grid-row:6;display:grid;grid-template-columns:1.6fr 1fr;gap:6px}
   .menu-actions .btn{padding-inline:4px;min-height:38px}
+}
+@media(orientation:landscape) and (max-height:355px){
+  .menu-card{padding:10px 12px;column-gap:12px;grid-template-rows:auto auto minmax(60px,1fr) auto auto auto}
+  .character-zone{display:none}
+  .hero-identity{margin:2px 0}
+  .character{padding:5px 8px}
+  .name-entry{font-size:11px;gap:5px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -219,11 +237,12 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
       <div class="hero-identity">
         <h2 id="heroName">Aeloria</h2>
         <span class="hero-title" id="heroTitle">Wielder of the Light</span>
-        <p><span id="heroMeta">Level 80 Knight</span><span aria-hidden="true"> · </span><span id="heroZone">Highland Q</span></p>
+        <p><span id="heroMeta">Level 1 Knight</span><span aria-hidden="true"> · </span><span id="heroZone">Highland Q</span></p>
       </div>
 
       <div class="character-stage" id="modelStage" aria-busy="true">
         <canvas id="heroCanvas" role="img" aria-label="Animated cel-shaded character"></canvas>
+        <div class="stage-tools"><button id="customize">Customize</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
         <div class="model-message" id="modelMessage" role="status">
           <span id="modelStatus">Loading character…</span>
           <button id="previewRetry" class="btn ghost small" hidden>Retry preview</button>
@@ -240,15 +259,24 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
         </span>
         <span class="battlefield-tile-open" aria-hidden="true">Change ›</span>
       </button>
-      <p id="campaignStatus" role="status" class="campaign-status"></p>
+      <div class="campaign-status" style="display:flex;align-items:center;justify-content:space-between;gap:4px">
+        <span id="campaignStatus" role="status"></span>
+        <select id="adventureMode" aria-label="Adventure mode" style="color:inherit;background:#321d2b;border:1px solid var(--border);padding:5px;border-radius:7px;font:inherit"></select>
+      </div>
+      <label class="name-entry" for="player-name" id="nameEntry">Enter Name
+        <input id="player-name" type="text" maxlength="18" required autocomplete="nickname" placeholder="Your name" enterkeyhint="done">
+      </label>
+      <div class="name-manage" id="nameManage" hidden>
+        <button class="battlefield-tile" type="button" id="changeName">Change name<span class="battlefield-tile-open" id="renameCost"></span></button>
+      </div>
       <div class="menu-actions">
-        <button class="btn primary wide" id="enterWorld">Enter World</button>
+        <button class="btn primary wide" id="enterWorld" disabled>Save hero &amp; return home</button>
         <button class="btn ghost wide" id="back">‹ Back</button>
       </div>
       <p class="hint" id="hint">Touch or tap to begin</p>
 
       <div class="utility-row">
-        <button class="link" id="shop">Shop</button>
+        <button class="link" id="saves">My heroes</button>
         <button class="link" id="addons">AddOns</button>
         <button class="link" id="menu">Menu</button>
         <button class="link" id="quit">Quit</button>
@@ -264,6 +292,10 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
     </div>
   </section>
 </div>
+<dialog id="atelier" aria-label="Customize hero">
+  <div id="fitting"><strong>Customize hero</strong> · Drag to rotate</div>
+  <div><div id="palettes"></div><button class="btn primary wide" data-close>Done</button></div>
+</dialog>
 <dialog id="confirmDialog" aria-labelledby="confirmHeading">
   <div class="modal-head"><h2 id="confirmHeading">Leave the warband?</h2><button class="close" data-close aria-label="Close confirmation"></button></div>
   <div class="modal-body"><p id="confirmCopy"></p><div class="modal-actions"><button class="btn ghost" data-close autofocus>Cancel</button><button class="btn primary" id="confirmAction">End session</button></div></div>
@@ -275,9 +307,18 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 <script src="3d/lib/three.min.js"></script>
 <script src="3d/lib/GLTFLoader.js"></script>
 <script src="3d/lib/SkeletonUtils.js"></script>
-<script src="3d/toon.js?v=6"></script>
-<script src="3d/character-preview.js?v=6"></script>
-<script src="3d/progression.js?v=1"></script>
+<script src="3d/regalia.js"></script>
+<script src="3d/toon.js?v=7"></script>
+<script src="3d/lib/BufferGeometryUtils.js"></script>
+<script src="3d/warband.js?v=2"></script>
+<script src="3d/appearance.js"></script>
+<link rel="stylesheet" href="3d/armory.css">
+<script src="3d/equipment.js?v=3"></script>
+<script src="3d/chronicle.js"></script>
+<script src="3d/character-preview.js?v=9"></script>
+<script src="3d/relic-art.js"></script>
+<script src="3d/armory.js"></script>
+<script src="3d/progression.js?v=5"></script>
 <script>
 'use strict';
 /* DOMAIN START */
@@ -289,11 +330,11 @@ const CLASS_INFO = {
   Mage: { color:'#8fd8c6', title:'Keeper of the Arcane', icon:'spark' }
 };
 const SAMPLE_HEROES = [
-  { id:'aeloria', name:'Aeloria', className:'Knight', level:80, zone:'Highland Q', model:'Knight.glb', weapon:'sword', loadout:'classic', map:'highland' },
-  { id:'tharok', name:'Tharok', className:'Reaver', level:80, zone:'Forged', model:'Barbarian.glb', weapon:'greataxe', loadout:'auric', map:'forge' },
-  { id:'sylvara', name:'Sylvara', className:'Rogue', level:74, zone:'Desert Lands', model:'Rogue_Hooded.glb', weapon:'dual-knives', tint:'#17171c', loadout:'auricf', map:'desert' },
-  { id:'vexmourn', name:'Vexmourn', className:'Archer', level:60, zone:'WinterFell', model:'Rogue.glb', weapon:'crossbow', loadout:'scout', map:'winterfell' },
-  { id:'zephyrax', name:'Zephyrax', className:'Mage', level:80, zone:'Castleville', model:'Mage.glb', weapon:'staff', loadout:'sentinel', map:'castleville' }
+  { id:'aeloria', name:'Aeloria', className:'Knight', zone:'Highland Q', model:'Knight.glb', weapon:'sword', loadout:'classic', map:'highland' },
+  { id:'tharok', name:'Tharok', className:'Reaver', zone:'Forged', model:'Barbarian.glb', weapon:'greataxe', loadout:'auric', map:'forge' },
+  { id:'sylvara', name:'Sylvara', className:'Rogue', zone:'Desert Lands', model:'Rogue_Hooded.glb', weapon:'dual-knives', tint:'#17171c', loadout:'auricf', map:'desert' },
+  { id:'vexmourn', name:'Vexmourn', className:'Archer', zone:'WinterFell', model:'Rogue.glb', weapon:'crossbow', loadout:'scout', map:'winterfell' },
+  { id:'zephyrax', name:'Zephyrax', className:'Mage', zone:'Castleville', model:'Mage.glb', weapon:'staff', loadout:'sentinel', map:'castleville' }
 ];
 /* DOMAIN END */
 const $ = id => document.getElementById(id);
@@ -320,12 +361,35 @@ try {
     if(saved.settings)settings={mist:saved.settings.mist!==false,particles:saved.settings.particles!==false};
   }
 } catch { /* Private/file browsing can deny storage; the UI still works. */ }
+const requestedLoadout = new URLSearchParams(location.search).get('loadout');
+if (requestedLoadout) selectedId = heroes.find(hero => hero.loadout === requestedLoadout)?.id || selectedId;
 function save() {
   try { localStorage.setItem(STORAGE,JSON.stringify({selectedId,settings})); }
   catch { notify('Changes are saved for this session only; browser storage is unavailable.'); }
 }
 function notify(message) { clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500); }
 function currentHero() { return heroes.find(h=>h.id===selectedId); }
+const nameInput = $('player-name');
+let slot = null, look = Warband.appearance();
+try {
+  const draft = JSON.parse(sessionStorage.getItem('dk3_hero_draft'));
+  if (draft) {
+    slot = Warband.list().find(h => h.id === draft.id) || null;
+    if(slot)selectedId=heroes.find(h=>h.loadout===slot.loadout).id;
+    look = Warband.appearance(draft.look);
+    sessionStorage.removeItem('dk3_hero_draft');
+  }
+} catch {}
+function enteredName() {
+  if(slot)return slot.name;
+  return nameInput.value.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim();
+}
+function validateName() {
+  $('enterWorld').disabled = !currentHero() || !enteredName();
+}
+try { nameInput.value = sessionStorage.getItem('dk3_name_draft') || ''; } catch {}
+nameInput.addEventListener('input', validateName);
+window.addEventListener('pageshow', validateName);
 /* Battlefield choice made on 3d/battlefield.html, kept for this session. */
 function chosenMap(hero) {
   let stored=null;
@@ -343,33 +407,41 @@ function render() {
   const mapId=chosenMap(hero);
   const stage=GameProgress.STAGES.find(s=>s.id===mapId);
   $('battlefieldName').textContent=stage?stage.name:'Highland Q';
-  $('campaignStatus').textContent='Banked gold: '+progress.coins+' · Gold is kept after every match; clear all 10 waves to open the next stage.';
+  $('campaignStatus').textContent='Gold in bag: '+progress.coins.toLocaleString('en-US');
+  $('nameEntry').hidden=!!slot;
+  nameInput.disabled=!!slot;
+  $('nameManage').hidden=!slot;
+  if(slot)$('renameCost').textContent=Warband.renamePrice(slot).toLocaleString('en-US')+' gold ›';
   $('rosterList').replaceChildren();
-  $('rosterCount').textContent=heroes.length+' characters';
-  for(const h of heroes){
+  const roster=slot?Warband.list():heroes;
+  $('rosterCount').textContent=roster.length+(slot?' saved':' characters');
+  for(const record of roster){
+    const h=heroes.find(item=>item.loadout===record.loadout);
+    const level=Warband.rank(record.xp).level;
     const c=CLASS_INFO[h.className],card=document.createElement('button');
     card.type='button';card.className='character';card.style.setProperty('--portrait-color',c.color);
-    card.setAttribute('aria-pressed',String(h.id===selectedId));
-    card.setAttribute('aria-label',h.name+', level '+h.level+' '+h.className+', '+h.zone);
+    card.setAttribute('aria-pressed',String(slot?record.id===slot.id:h.id===selectedId));
+    card.setAttribute('aria-label',record.name+', level '+level+' '+h.className+', '+h.zone);
     const portrait=document.createElement('span');portrait.className='portrait';portrait.innerHTML=icon(c.icon);
     const copy=document.createElement('span');copy.className='character-copy';
-    for(const [className,text] of [['character-name',h.name],['character-meta','Level '+h.level+' '+h.className],['character-zone',h.zone]]){
+    for(const [className,text] of [['character-name',record.name],['character-meta','Level '+level+' '+h.className],['character-zone',h.zone]]){
       const span=document.createElement('span');span.className=className;span.textContent=text;copy.append(span);
     }
-    card.append(portrait,copy);card.onclick=()=>selectHero(h.id);$('rosterList').append(card);
+    card.append(portrait,copy);card.onclick=()=>slot?selectSavedHero(Warband.list().find(s=>s.id===record.id)):selectHero(h.id);$('rosterList').append(card);
   }
-  $('enterWorld').disabled=!hero;
+  validateName();
   $('app').style.setProperty('--class',CLASS_INFO[hero.className].color);
-  $('heroName').textContent=hero.name;
+  $('heroName').textContent=slot?.name || hero.name;
   $('heroTitle').textContent=CLASS_INFO[hero.className].title;
-  $('heroMeta').textContent='Level '+hero.level+' '+hero.className;
+  $('heroMeta').textContent='Level '+Warband.rank(slot?.xp).level+' '+hero.className;
   $('heroZone').textContent=hero.zone;
-  $('heroCanvas').setAttribute('aria-label',hero.name+', animated cel-shaded '+hero.className);
-  if(window.CharacterPreview) window.CharacterPreview.select(hero);
+  $('heroCanvas').setAttribute('aria-label',(slot?.name||hero.name)+', animated cel-shaded '+hero.className);
+  if(window.CharacterPreview) window.CharacterPreview.select({...hero,look,bag:slot?.bag});
   else { $('modelStatus').textContent='The 3D preview could not start. Serve the project over HTTP and reload.'; }
 }
 function selectHero(id) {
   if(!heroes.some(h=>h.id===id)||selectedId===id)return;
+  if(slot){slot=null;nameInput.value='';look=Warband.appearance();}
   selectedId=id;const scroll=$('rosterList').scrollTop;
   render();$('rosterList').scrollTop=scroll;
   $('rosterList').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});save();
@@ -388,10 +460,149 @@ function askConfirmation(title,copy,label,callback) {
   $('confirmHeading').textContent=title;$('confirmCopy').textContent=copy;$('confirmAction').textContent=label;confirmCallback=callback;$('confirmDialog').showModal();
 }
 $('confirmAction').onclick=()=>{const action=confirmCallback;$('confirmDialog').close();if(action)action();};
-$('shop').onclick=()=>showInfo('The Trading Post',body=>{
-  paragraph(body,'A place for future mounts, armour and companions.');
-  paragraph(body,'This showcase has no live shop, purchases or payment connection. Select any of the five available characters from the roster.');
+$('changeName').onclick=()=>{
+  if(!slot)return;
+  const price=Warband.renamePrice(slot), cost=price.toLocaleString('en-US')+' gold';
+  const balance=GameProgress.read().coins;
+  showInfo('Change name',body=>{
+    paragraph(body,`${slot.name} · ${balance.toLocaleString('en-US')} gold in bag`);
+    paragraph(body,`This change costs ${cost}. The next will cost ${(price+10000).toLocaleString('en-US')} gold.`);
+    if(balance<price){
+      paragraph(body,`You need ${(price-balance).toLocaleString('en-US')} more gold.`);
+      metalButton(body,'Back',()=>$('infoDialog').close());
+      return;
+    }
+    const label=document.createElement('label'),field=document.createElement('input');
+    label.textContent='New name';field.id='renameInput';field.maxLength=18;field.autocomplete='off';
+    label.append(field);body.append(label);
+    const next=metalButton(body,'Review change',()=>{
+      const name=clean();
+      if(!name || name===slot.name)return;
+      askConfirmation('Confirm name change',`Rename ${slot.name} to ${name} for ${cost}?`,'Pay '+cost,()=>{
+        const updated=Warband.rename(slot.id,name,price);
+        $('infoDialog').close();
+        if(!updated){notify('Name change failed. Check your gold and device storage.');return;}
+        slot=updated;render();notify('Name changed to '+name+'.');
+      });
+    });
+    const clean=()=>field.value.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g,'').trim();
+    next.disabled=true;
+    field.oninput=()=>{next.disabled=!clean()||clean()===slot.name;};
+    metalButton(body,'Cancel',()=>$('infoDialog').close());
+  });
+};
+$('zoomIn').onclick=()=>CharacterPreview.zoom(.2);
+$('zoomOut').onclick=()=>CharacterPreview.zoom(-.2);
+function palettes(){
+  $('palettes').replaceChildren();
+  for(const [key,title,labels] of [
+    ['style','Hairstyle',Warband.styles],
+    ['hair','Hair colour',['Chestnut','Raven','Copper','Honey','Frost','Amethyst']],
+    ['skin','Skin tone',['Original','Ivory','Sand','Amber','Umber','Ebony']],
+    ['armor','Armour colour',['Original','Rose','Sapphire','Jade','Violet','Gold']]
+  ]){
+    const row=document.createElement('div'),label=document.createElement('strong');
+    row.className='swatches';row.id='swatch-'+key;label.textContent=title;row.append(label);
+    labels.forEach((name,i)=>{
+      const b=document.createElement('button');
+      b.title=name;b.setAttribute('aria-label',title+': '+name);
+      b.setAttribute('aria-pressed',String(look[key]===i));
+      if(key==='style') b.textContent=name;
+      else b.style.background=Warband.colors[key][i] || 'linear-gradient(135deg,#ff9d6e,#ff5f87,#c79bff)';
+      b.onclick=()=>{
+        look[key]=i;
+        if(key==='hair'&&!look.style)look.style=1;
+        palettes();CharacterPreview.select({...currentHero(),look});
+        $('swatch-'+key).children[i+1].focus({preventScroll:true});
+      };
+      row.append(b);
+    });
+    $('palettes').append(row);
+  }
+}
+$('customize').onclick=()=>{palettes();$('fitting').append($('modelStage'));$('atelier').showModal();};
+$('atelier').onclose=()=>{$('selectionPanel').querySelector('.roster-label').before($('modelStage'));$('customize').focus({preventScroll:true});};
+function chooseSlot(hero){
+  slot=hero;look=Warband.appearance(hero?.look);nameInput.value='';
+  if(hero){
+    selectedId=heroes.find(h=>h.loadout===hero.loadout).id;
+    $('adventureMode').value = Object.hasOwn(Chronicle.modes, hero.mode) ? hero.mode : 'campaign';
+    try {sessionStorage.setItem('dk3_campaign_map',hero.map);}catch{}
+  }
+  $('infoDialog').close();render();save();
+  $('rosterList').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'});
+}
+function returnHome() {
+  window.CharacterPreview?.setPaused(true);
+  const home = new URL('mobile.html', location.href);
+  try {
+    if (window.top !== window) { window.top.location.assign(home.href); return; }
+  } catch {}
+  location.assign(home.href);
+}
+function selectSavedHero(hero) {
+  if (!hero || !Warband.select(hero.id)) { notify('Unable to select this hero. Check device storage.'); return; }
+  try { sessionStorage.removeItem('dk3_campaign_map'); } catch {}
+  returnHome();
+}
+function savedHeroes(){
+  const dialog=$('infoDialog'), body=$('infoBody');
+  const list=Warband.list();
+  dialog.classList.add('saved-heroes');
+  $('infoHeading').textContent='My heroes';
+  body.replaceChildren();
+  if(!dialog.open)dialog.showModal();
+  if(!list.length)paragraph(body,'Create your first hero to begin collecting equipment.');
+  for(const h of list){
+    const spec=heroes.find(s=>s.loadout===h.loadout);
+    const rank=Warband.rank(h.xp);
+    const row=document.createElement('article');
+    row.className='save-row';body.append(row);
+    row.style.setProperty('--accent',CLASS_INFO[spec.className].color);
+    const pick=metalButton(row,'',()=>selectSavedHero(h));
+    pick.className='hero-pick';
+    const image=new Image();image.alt='';image.src=`3d/portraits/${spec.loadout}.webp`;
+    const copy=document.createElement('span');
+    const name=document.createElement('strong');name.textContent=h.name;
+    const meta=document.createElement('span');
+    meta.textContent=`Level ${rank.level} ${spec.className} · ${GameProgress.STAGES.find(s=>s.id===h.map)?.name||'Highland Q'}`;
+    const xp=document.createElement('progress');xp.max=rank.xpNext;xp.value=rank.xp;xp.setAttribute('aria-label','Experience');
+    const info=document.createElement('small');
+    info.textContent=`${rank.xp} / ${rank.xpNext} XP · ${h.bag?.filter(i=>i.worn).length||0}/8 equipped`;
+    copy.append(name,meta,xp,info);pick.append(image,copy);
+    const actions=document.createElement('div');row.append(actions);
+    metalButton(actions,'Select',()=>selectSavedHero(h)).className='pick-main';
+    metalButton(actions,'Edit',()=>chooseSlot(h));
+    metalButton(actions,'Inspect',()=>{
+      dialog.classList.replace('saved-heroes','inspecting');
+      $('infoHeading').textContent='Inspect';
+      body.replaceChildren();
+      const back=metalButton(body,'‹ My heroes',()=>{release();savedHeroes();});
+      back.className='arm-back';
+      const release=Armory.mount(body,h,spec,{restore:()=>CharacterPreview.select({...currentHero(),look,bag:slot?.bag}),sell(){
+        const progress=GameProgress.addCoins(GameProgress.read(),10);
+        if(!GameProgress.save(progress))return false;
+        $('campaignStatus').textContent='Gold in bag: '+progress.coins.toLocaleString('en-US');
+        return true;
+      },onChange(){
+        if(slot?.id===h.id)slot.bag=h.bag;
+      }});
+      dialog.scrollTop=0;
+      back.focus({preventScroll:true});
+    }).className='inspect-link';
+    const remove=metalButton(actions,'Delete',()=>askConfirmation('Delete '+h.name+'?', 'This permanently removes this hero and their equipment. Campaign gold and maps are shared.', 'Delete',()=>{
+      if(!Warband.remove(h.id)){notify('Could not remove hero.');return;}
+      if(slot?.id===h.id){slot=null;look=Warband.appearance();nameInput.value='';render();}
+      savedHeroes();
+    }));
+    remove.className='remove-save';
+  }
+  metalButton(body,'+ New hero',()=>chooseSlot(null)).className='new-save';
+}
+$('infoDialog').addEventListener('close',()=>{
+  $('infoDialog').classList.remove('saved-heroes');
 });
+$('saves').onclick=savedHeroes;
 $('addons').onclick=()=>showInfo('Display AddOns',body=>{
   paragraph(body,'Local presentation settings. Changes are saved on this browser when storage is available.');
   for(const [key,label,description] of [['mist','Atmospheric mist','Soft drifting fog behind the menu.'],['particles','Floating embers','Subtle gold motes in the background.']]){
@@ -403,22 +614,21 @@ $('menu').onclick=()=>showInfo('Warband Menu',body=>{
   paragraph(body,'Character selection with the same animated, cel-shaded KayKit models used in Dragonknight. Your selection and display preferences stay in this browser.');
   const options=document.createElement('div');options.className='menu-options';body.append(options);
   metalButton(options,'Return to character selection',()=>$('infoDialog').close());
-  metalButton(options,'Reset selection',()=>{$('infoDialog').close();selectedId=heroes[0].id;render();save();});
+  metalButton(options,'Reset selection',()=>{selectedId=heroes[0].id;chooseSlot(null);});
 });
 /* The selector is opened from the game menu (New Game → Select A Character)
    with a full page navigation, so the previous history entry is that menu.
    Fall back to the mobile entry when there is no such entry (for example when
    this page is opened directly in a fresh tab). */
 $('back').onclick=()=>{
-  window.CharacterPreview?.setPaused(true);
-  try {
-    if(window.top===window && history.length>1){history.back();return;}
-  } catch(e) { /* History can be hidden in sandboxed frames. */ }
-  const home=new URL('mobile.html',location.href);
-  try {
-    if(window.top!==window){window.top.location.assign(home.href);return;}
-  } catch(e) { /* Cross-origin parent: stay in this frame. */ }
-  location.assign(home.href);
+  if (slot) {
+    const saved = Warband.list().find(hero => hero.id === slot.id);
+    if (saved) {
+      const updated = { ...saved, look, mode: $('adventureMode').value, map: chosenMap(currentHero()) };
+      if (!Warband.save(updated) || !Warband.select(updated.id)) { notify('Unable to save this hero. Check device storage.'); return; }
+    }
+  }
+  returnHome();
 };
 function showWorld() {
   $('worldBadge').textContent='SESSION ENDED';
@@ -435,30 +645,56 @@ function closeWorld() {
   $('enterWorld').focus();
   window.CharacterPreview?.setPaused(false);
 }
-$('battlefieldTile').onclick=()=>{ location.assign('3d/battlefield.html'); };
+for(const [id,[title,desc]] of Object.entries(Chronicle.modes)){
+  const option=new Option(title,id);
+  option.title=desc;
+  $('adventureMode').add(option);
+}
+$('battlefieldTile').onclick=()=>{
+  try { sessionStorage.setItem('dk3_name_draft',slot?'':enteredName()); } catch {}
+  try { sessionStorage.setItem('dk3_hero_draft',JSON.stringify({id:slot?.id,look})); } catch {}
+  if (enteredName()) {
+    const profile = { ...(slot || {id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),xp:0}),
+      name:enteredName(), loadout:currentHero().loadout, map:chosenMap(currentHero()), look, mode:$('adventureMode').value };
+    if (!Warband.save(profile) || !Warband.select(profile.id)) { notify('Unable to save this hero. Check device storage.'); return; }
+    slot = profile;
+    try { sessionStorage.setItem('dk3_hero_draft',JSON.stringify({id:slot.id,look})); } catch {}
+  }
+  location.assign('3d/battlefield.html');
+};
 $('enterWorld').onclick=()=>{
+  if(slot){
+    const saved=Warband.list().find(h=>h.id===slot.id);
+    if(!saved){chooseSlot(null);notify('Hero no longer available.');return;}
+    slot=saved;
+  }
   const hero=currentHero();
+  const playerName=enteredName();
+  if (!hero || !playerName) { validateName(); nameInput.focus(); return; }
   save();
   window.CharacterPreview?.setPaused(true);
-  const launchUrl=new URL('mobile.html',location.href);
   const map=chosenMap(hero);
   if (!GameProgress.isUnlocked(GameProgress.read(),map)) { notify('This battlefield is locked.'); return; }
-  const params=new URLSearchParams({launch:'1',loadout:hero.loadout,map});
+  const profile={...(slot || {id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),xp:0}),name:playerName,loadout:hero.loadout,map,look,mode:$('adventureMode').value};
+  if(!Warband.save(profile)){
+    window.CharacterPreview?.setPaused(false);
+    notify('Unable to save this hero. Free some device storage and try again.');return;
+  }
+  slot=profile;
+  if (!Warband.select(profile.id)) { window.CharacterPreview?.setPaused(false); notify('Unable to select this hero. Check device storage.'); return; }
   try {
-    const ticket=crypto.randomUUID();
-    sessionStorage.setItem('dk3_launch_ticket',ticket);
-    params.set('ticket',ticket);
-  } catch(e) { /* Storage denied: retain the normal direct-launch fallback. */ }
-  launchUrl.search=params.toString();
-  try {
-    if(window.top!==window){window.top.location.assign(launchUrl.href);return;}
-  } catch(e) { /* Cross-origin parent: stay in this frame. */ }
-  location.assign(launchUrl.href);
+    sessionStorage.removeItem('dk3_name_draft');
+    sessionStorage.removeItem('dk3_hero_draft');
+    sessionStorage.setItem('dk3_campaign_map',map);
+  } catch(e) { /* The hero's saved map remains available. */ }
+  returnHome();
 };
 $('returnWorld').onclick=closeWorld;
 $('quit').onclick=()=>askConfirmation('Leave the warband?','End this local session? Your selection will be here when you return.','End session',()=>{save();showWorld();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('worldOverlay').hidden)closeWorld();});
 applySettings();render();
+if(location.hash==='#continue')$('saves').click();
+window.addEventListener('pageshow',e=>{if(e.persisted){CharacterPreview.setPaused(false);if(slot)chooseSlot(Warband.list().find(h=>h.id===slot.id)||null);}});
 </script>
 </body>
 </html>

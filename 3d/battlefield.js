@@ -27,7 +27,6 @@
   /* ---------------- renderer ---------------- */
   const canvas = $('mapCanvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
@@ -35,7 +34,7 @@
   Toon.init();
 
   const scene = new THREE.Scene();
-  const sky = DragonFactory.makeSkyTexture();
+  const sky = window.GameClimate ? null : DragonFactory.makeSkyTexture();
   scene.background = sky;
   scene.fog = new THREE.Fog(0xb99a85, 44, 130);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 260);
@@ -50,11 +49,12 @@
   sun.shadow.camera.near = 5; sun.shadow.camera.far = 140;
   scene.add(sun);
   scene.add(sun.target);
+  const budget=GameBudget.create(renderer,scene,camera,sun,'preview');
 
   function resize() {
     const width = canvas.clientWidth || 360;
     const height = canvas.clientHeight || 220;
-    renderer.setSize(width, height, false);
+    budget.resize(width,height);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
@@ -65,12 +65,15 @@
   const clock = new THREE.Clock();
   function frame() {
     requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed=clock.getDelta();
+    const dt = Math.min(elapsed, 0.05);
     time += dt;
     angle += dt * 0.07;
     camera.position.set(Math.sin(angle) * 60, 32 + Math.sin(angle * 0.6) * 4, Math.cos(angle) * 60);
     camera.lookAt(0, 2, 0);
+    currentMap?.climate?.update(time);
     if (currentMap && currentMap.update) currentMap.update(time, 0, 0);
+    budget.prepare(currentMap,elapsed);
     renderer.render(scene, camera);
   }
   frame();
@@ -90,8 +93,6 @@
   }
 
   /* ---------------- map preview ---------------- */
-  const assetsReady = window.GameMapAssets
-    ? window.GameMapAssets.preload().catch(() => null) : Promise.resolve(null);
   let buildToken = 0;
 
   function showMap(id) {
@@ -102,6 +103,7 @@
     const token = ++buildToken;
     $('previewStatus').classList.remove('hidden');
     $('previewStatus').textContent = 'Summoning ' + map.name + '…';
+    const assetsReady = window.GameMapAssets?.preload(map.id) || Promise.resolve();
     assetsReady.then(() => {
       if (token !== buildToken) return;
       // Let the status paint before the (heavy) synchronous map build.
@@ -111,6 +113,7 @@
           if (currentMap) { GameMaps.dispose(currentMap, scene); currentMap = null; }
           currentMap = GameMaps.build(scene, map.id, ARENA_R, mulberry32(0xc0ffee));
           applyPalette(currentMap.palette);
+          window.GameClimate?.install(currentMap,scene,sun,hemi,renderer);
           canvas.classList.toggle('locked', !Progress.isUnlocked(progressNow(), map.id));
           canvas.setAttribute('aria-label', '3D preview of ' + map.name);
           $('previewStatus').classList.add('hidden');
@@ -139,7 +142,7 @@
     if (!unlocked) {
       const reasons = [];
       if (previous && !progress.cleared.includes(previous.id)) reasons.push('clear all 10 waves of ' + previous.name);
-      if (progress.coins < stage.coins) reasons.push('bank ' + (stage.coins - progress.coins) + ' more gold (' + progress.coins + ' / ' + stage.coins + ')');
+      if (progress.earned < stage.coins) reasons.push('earn ' + (stage.coins - progress.earned) + ' more gold (' + progress.earned + ' / ' + stage.coins + ')');
       notice.textContent = 'Locked. To open ' + map.name + ': ' + reasons.join(' and ') + '.';
     }
 
@@ -149,8 +152,8 @@
     const dragon = (Sim.ENEMY_STATS[map.boss] || {}).name || map.boss;
     const rows = [
       ['Terrain', capitalize(map.kind)],
-      ['Weather', map.edgeWeather === 'sandstorm' ? 'Sandstorm'
-        : map.edgeWeather === 'blizzard' ? 'Blizzard' : 'Clear skies'],
+      ['Weather', {grass:'Passing showers',ember:'Ember gusts',sand:'Dust · sandstorm',
+        city:'Coastal rain',snow:'Snow · blizzard',gothic:'Rolling mist'}[map.kind]],
       ['Enemies', enemyNames.join(', ')],
       ['Dragon', dragon],
       ['Buildings', String(map.buildings || 0)],
@@ -158,7 +161,7 @@
       ['Grass tufts', String(map.extraGrass || 0)],
       ['Streets', map.roads === false ? 'None' : String((map.lanes || []).length)],
       ['Walls', map.wallHeight ? map.wallHeight + ' m' : 'Low'],
-      ['Unlock cost', String(stage.coins) + ' gold'],
+      ['Lifetime gold required', String(stage.coins)],
     ];
     $('mapDetails').replaceChildren(...rows.flatMap(([label, value]) => {
       const dt = document.createElement('dt');
@@ -196,12 +199,21 @@
   /* ---------------- actions ---------------- */
   $('chooseBtn').onclick = () => {
     if (!Progress.isUnlocked(progressNow(), selectedId)) return;
+    const hero = Warband.selected();
+    if (hero && !Warband.save({ ...hero, map: selectedId })) {
+      $('lockNotice').classList.remove('hidden');
+      $('lockNotice').textContent = 'Could not save the battlefield. Check device storage and try again.';
+      return;
+    }
     try { sessionStorage.setItem('dk3_campaign_map', selectedId); } catch (e) { /* storage denied */ }
-    location.assign('../character-select.html');
+    const home = new URL('../mobile.html', location.href);
+    try { if (window.top !== window) { window.top.location.assign(home.href); return; } } catch {}
+    location.assign(home.href);
   };
   $('backBtn').onclick = () => {
-    if (history.length > 1) history.back();
-    else location.assign('../character-select.html');
+    const home = new URL('../mobile.html', location.href);
+    try { if (window.top !== window) { window.top.location.assign(home.href); return; } } catch {}
+    location.assign(home.href);
   };
   addEventListener('keydown', event => { if (event.key === 'Escape') $('backBtn').click(); });
 

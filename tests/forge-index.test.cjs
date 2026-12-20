@@ -12,22 +12,16 @@ function forgeData() {
   const end = gameSource.indexOf('/* FORGE INDEX DATA END */');
   assert.ok(start >= 0 && end > start, 'forge index data block markers exist');
   const code = gameSource.slice(start, end);
-  const context = { window: { __dk3forge: {} }, console };
+  const context = { window: { __dk3forge: {} }, console,Regional:require('../3d/regional.js') };
   vm.runInNewContext(
     code + '\nthis.api = { LOADOUTS, ENEMY_TYPES, DRAGON_TYPES, buildForgeIndex, FORGE_INDEX };',
     context);
   return context.api;
 }
 
-/* Mirrors the enemy palettes in 3d/maps.js (GameMaps.MAPS). */
-const MAPS = [
-  { id: 'highland', name: 'Highland Q', enemies: ['goblin', 'soldier', 'orc', 'brute'], boss: 'dragon' },
-  { id: 'forge', name: 'Forged', enemies: ['soldier', 'orc', 'brute', 'greaterBrute'], boss: 'wyrm' },
-  { id: 'desert', name: 'Desert Lands', enemies: ['goblin', 'orc', 'brute'], boss: 'dragon' },
-  { id: 'stormwall', name: 'Stormwall City', enemies: ['soldier', 'brute', 'orc'], boss: 'wyrm' },
-  { id: 'winterfell', name: 'WinterFell', enemies: ['wolf', 'bear', 'alphaWolf'], boss: 'ice' },
-  { id: 'castleville', name: 'Castleville', enemies: ['goblin', 'soldier', 'brute', 'orc'], boss: 'wyrm' },
-];
+const mapsContext={window:{}};
+vm.runInNewContext(fs.readFileSync(path.join(root,'3d/maps.js'),'utf8'),mapsContext);
+const MAPS=mapsContext.window.GameMaps.MAPS;
 
 const api = forgeData();
 const index = api.buildForgeIndex(api.LOADOUTS, api.ENEMY_TYPES, api.DRAGON_TYPES, MAPS);
@@ -54,7 +48,7 @@ test('named warband heroes carry class, level, title and home battlefield', () =
   const vex = heroById('scout');
   assert.equal(vex.name, 'Vexmourn');
   assert.equal(vex.className, 'Archer');
-  assert.equal(vex.level, 60);
+  assert.equal(vex.level, 1);
   assert.equal(vex.title, 'The Unseen Arrow');
   assert.equal(vex.modelFile, 'Rogue.glb');
   assert.equal(vex.weapon, 'crossbow');
@@ -83,7 +77,7 @@ test('no hero in the index uses an enemy skeleton model', () => {
 });
 
 test('Enemy\'s Index lists every enemy and dragon boss with battle stats', () => {
-  assert.equal(index.enemies.length, 11);
+  assert.equal(index.enemies.length, 18);
   for (const enemy of index.enemies) {
     assert.ok(enemy.name, enemy.id + ' has a name');
     assert.ok(enemy.role, enemy.id + ' has a role');
@@ -94,7 +88,7 @@ test('Enemy\'s Index lists every enemy and dragon boss with battle stats', () =>
   }
   const dragons = index.enemies.filter(e => e.boss);
   assert.deepEqual([...dragons.map(d => d.name)], ['Ash Dragon', 'Inferno Dragon', 'Ice Dragon']);
-  assert.deepEqual([...dragons.map(d => d.hp)], [620, 1150, 1320]);
+  assert.deepEqual([...dragons.map(d => d.hp)], [806, 1495, 1716]);
 });
 
 test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => {
@@ -113,6 +107,7 @@ test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => 
   assert.equal(enemyById('bear').modelFile, 'Bear.glb');
   assert.equal(enemyById('orc').modelFile, 'OrcWarrior.glb');
   for (const [base, elite] of [['wolf', 'alphaWolf'], ['brute', 'greaterBrute']]) {
+    assert.equal(enemyById(elite).height,enemyById(base).height*1.5);
     for (const key of ['height', 'hp', 'damage', 'xp', 'gold'])
       assert.ok(enemyById(elite)[key] > enemyById(base)[key], `${elite} ${key}`);
   }
@@ -121,7 +116,32 @@ test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => 
   assert.ok(enemyById('goblin').rig.attack, 'humanoid enemies name their attack clip');
 });
 
+test('regional models are self-contained and rigged creatures have movement clips',()=>{
+  for(const id of Object.keys(require('../3d/regional.js').stats)){
+    const folder='fantasy/creatures';
+    const bytes=fs.readFileSync(path.join(root,'3d/models',folder,enemyById(id).modelFile));
+    assert.equal(bytes.toString('ascii',0,4),'glTF');
+    assert.equal(bytes.readUInt32LE(8),bytes.length);
+    const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
+    assert.ok(gltf.meshes.length && gltf.buffers.every(b=>!b.uri));
+    assert.ok(gltf.skins[0].joints.length>=4,id);
+    assert.equal(gltf.meshes[0].primitives.length,1,id);
+    assert.ok(gltf.meshes[0].primitives[0].attributes.COLOR_0!=null,id);
+    for(const motion of ['Idle','Walk','Attack','Death']){
+      const clip=gltf.animations.find(a=>a.name===motion);
+      assert.ok(clip?.channels.some(channel=>{
+        const output=gltf.accessors[clip.samplers[channel.sampler].output];
+        return output.count>1;
+      }),`${id} ${motion}`);
+    }
+  }
+});
+
 test('found-in battlefields follow the map enemy palettes', () => {
+  for(const [id,spec] of Object.entries(require('../3d/regional.js').stats)){
+    assert.deepEqual([...enemyById(id).foundIn],[MAPS.find(m=>m.id===spec.home).name]);
+    assert.equal(require('../3d/sim/coop.js').ENEMY_STATS[id].name,spec.name);
+  }
   assert.deepEqual([...enemyById('bear').foundIn], ['WinterFell']);
   assert.deepEqual([...enemyById('ice').foundIn], ['WinterFell']);
   assert.deepEqual([...enemyById('dragon').foundIn], ['Highland Q', 'Desert Lands']);
@@ -133,10 +153,10 @@ test('found-in battlefields follow the map enemy palettes', () => {
 test('dragon stats in the index are the stats spawnDragon actually uses', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(api.DRAGON_TYPES).map(([k, d]) => [k, [d.hp, d.damage, d.xp, d.gold]])),
-    { dragon: [620, 25, 120, 80], wyrm: [1150, 32, 250, 150], ice: [1320, 29, 280, 170] });
+    { dragon: [806, 28, 120, 80], wyrm: [1495, 35.84, 250, 150], ice: [1716, 32.48, 280, 170] });
   assert.match(gameSource, /DRAGON_TYPES\[kind\]/, 'spawnDragon reads DRAGON_TYPES');
   assert.equal(api.FORGE_INDEX.heroes.length, 5, 'runtime index is built for the Forge page');
-  assert.equal(api.FORGE_INDEX.enemies.length, 11);
+  assert.equal(api.FORGE_INDEX.enemies.length, 18);
 });
 
 test('Forge page is a two-tab index screen inside the main menu', () => {

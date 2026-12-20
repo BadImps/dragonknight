@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application' version '8.13.0'
 }
 
+def preview = project.hasProperty('preview')
+dependencies {
+    implementation 'org.java-websocket:Java-WebSocket:1.6.0'
+}
+if (preview) layout.buildDirectory.set(file('build/preview'))
 def gameDirectory = rootProject.projectDir.parentFile
 def gameAssets = layout.buildDirectory.dir('generated/dragonknight/assets')
 def launcherResources = layout.buildDirectory.dir('generated/dragonknight/res')
@@ -9,6 +14,7 @@ def launcherResources = layout.buildDirectory.dir('generated/dragonknight/res')
 tasks.register('bundleGame', Sync) {
     from(gameDirectory) {
         include 'mobile.html', 'character-select.html', '3d/**'
+        if (preview) exclude '3d/models/legacy/**', '3d/models/*.glb'
     }
     into(gameAssets)
 }
@@ -26,11 +32,17 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.dragonknight.offline'
+        applicationId (preview ? 'com.dragonknight.offline.preview' : 'com.dragonknight.offline')
+        manifestPlaceholders = [appLabel: preview ? 'Dragonknight Preview' : 'Dragonknight']
         minSdk 26
         targetSdk 35
-        versionCode 9
-        versionName '1.5.0'
+        // The production OTA manifest reads these two literals.
+        versionCode 25
+        versionName '2.7.0'
+        if (preview) {
+            versionCode 24
+            versionName '2.7.0-lan-preview'
+        }
     }
 
     sourceSets {

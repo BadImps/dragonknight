@@ -1,6 +1,6 @@
 # World map prop models
 
-All 55 battlefield props are Quaternius low-poly GLBs, released **CC0 1.0**
+The 78 scenery and animal models and three civilian rigs are Quaternius low-poly GLBs, released **CC0 1.0**
 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
 Creator: [Quaternius](https://quaternius.com).
 
@@ -10,10 +10,47 @@ conversion mirror, which republishes the original packs as GLBs under
 `public/glb/<pack>/<file>`. Mirror base:
 `https://github.com/trebeljahr/quaternius-showcase/blob/main/public/glb/`
 
-Installed files were byte-identical to the staged mirror downloads; no geometry
+The 78 scenery and animal files were byte-identical to the staged mirror downloads; no geometry
 was edited. `map-assets.js` merges each GLB into one vertex-coloured toon body
 (plus an unlit glow shell for windows/fire/lava) at load time, then scales,
 tints, washes and shades it per battlefield at runtime.
+
+## `living/`
+
+These 23 files were verified against the Git blob hashes at
+[mirror revision e47a86c](https://github.com/trebeljahr/quaternius-showcase/tree/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb).
+Local names omit underscores. Animals retain their skeletons and animation clips.
+
+| Mirror folder | Original GLB names (without extension) |
+| --- | --- |
+| `animals_pack` | Cow, Donkey, Horse, Deer, Stag |
+| `crops_pack` | Apple_4, Apple_Crop, Corn_4, Corn_Crop, PalmTree_2, Pumpkin_4, Pumpkin_Crop, Wheat_4 |
+| `nature_pack` | BirchTree_Snow_2, CommonTree_3, CommonTree_Dead_1, PineTree_Snow_1 |
+| `medieval_village_pack` | Hay, MarketStand_2, Smoke, Stable |
+| `survival_pack` | Bonfire_Fire, WoodenTorch_Fire |
+
+## `living/people/`
+
+Three **Quaternius** CC0 humanoid rigs. The source GLBs matched the Git blob
+hashes in [mirror revision e47a86c](https://github.com/trebeljahr/quaternius-showcase/tree/e47a86cdc6a7c57ea8c8e515602953da2e24c50e/public/glb).
+They use `CharacterArmature` skeletons (49 or 51 joints).
+
+These are local derivatives, not byte-identical upstream downloads, prepared
+with **Blender 4.5.9 LTS** from these GLBs:
+
+| Local file | Source character | Joined mesh |
+| --- | --- | --- |
+| `farmer.glb` | `modular_men/Farmer.glb` | `Farmer_Body` |
+| `townsman.glb` | `modular_men/Adventurer.glb` | `Adventurer_Head` |
+| `woman.glb` | `modular_women/Medieval.glb` | `Medieval_Body` |
+
+Export pipeline: import the GLB; drop helper/icosphere meshes; bake each
+material's base colour into a corner-domain byte colour attribute; join all
+body parts into one skinned mesh; remove UV layers and material slots; assign
+one vertex-colour `Villager` material; keep the armature and skin weights;
+export GLB with normals and active vertex colours, without texture
+coordinates or animations. `map-assets.js` loads them through `loadPerson()`
+and `villagers.js` poses them procedurally at runtime.
 
 ## `nature/`
 

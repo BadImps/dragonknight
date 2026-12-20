@@ -3,71 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#08070d">
+<meta name="theme-color" content="#1a0b18">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.png">
 <title>Dragonknight — Co-op Online</title>
 <style>
-  :root { color-scheme: dark; --gold: #e7c882; --gold-deep: #a9854a; --red: #b6433a;
-    --panel: rgba(17, 15, 26, .94); --border: rgba(231, 200, 130, .34); --line-soft: rgba(231, 200, 130, .16);
-    --text: #f4ecdc; --muted: #a49bad; --ink: #08070d;
-    --display: Georgia, 'Times New Roman', serif; --ui: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
+  :root { color-scheme: dark; --gold: #ff9d6e; --gold-deep: #c2557a; --red: #ff5f87;
+    --panel: rgba(42, 18, 38, .94); --border: rgba(255, 233, 242, .22); --line-soft: rgba(255, 233, 242, .1);
+    --text: #ffe9f2; --muted: #d8b8c8; --ink: #1a0b18;
+    --display: 'Segoe UI', system-ui, sans-serif; --ui: 'Segoe UI', system-ui, sans-serif; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #08070d; color: var(--text);
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0b18; color: var(--text);
     font-family: var(--ui); -webkit-user-select: none; user-select: none; }
-  ::selection { background: rgba(231, 200, 130, .32); color: #fff; }
+  ::selection { background: rgba(255, 138, 61, .34); color: #fff; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: rgba(0, 0, 0, .28); }
-  ::-webkit-scrollbar-thumb { background: rgba(231, 200, 130, .26); border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
+  ::-webkit-scrollbar-track { background: rgba(26, 11, 24, .3); }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 157, 110, .35); border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
   body { touch-action: manipulation; }
   canvas.webgl { position: fixed; inset: 0; display: block; z-index: 0; }
   .hidden { display: none !important; }
   .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow-y: auto;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     background:
-      radial-gradient(120% 90% at 16% 6%, rgba(44, 70, 96, .5), transparent 58%),
-      radial-gradient(90% 70% at 84% 94%, rgba(86, 60, 40, .36), transparent 62%),
-      linear-gradient(180deg, rgba(6, 7, 12, .82), rgba(6, 7, 12, .94)); }
+      radial-gradient(120% 90% at 16% 6%, rgba(255, 138, 61, .16), transparent 58%),
+      radial-gradient(90% 70% at 84% 94%, rgba(199, 155, 255, .16), transparent 62%),
+      linear-gradient(180deg, rgba(20, 8, 18, .84), rgba(14, 5, 13, .94)); }
   .card { position: relative; width: min(520px, 100%); margin: auto; padding: 30px 26px; text-align: center;
     border: 1px solid var(--border); border-radius: 18px;
     background:
-      linear-gradient(90deg, transparent, rgba(231, 200, 130, .45), transparent) top center / 72% 1px no-repeat,
-      linear-gradient(0deg, transparent, rgba(231, 200, 130, .45), transparent) bottom center / 72% 1px no-repeat,
-      radial-gradient(120% 70% at 50% -12%, rgba(231, 200, 130, .10), transparent 55%),
-      linear-gradient(180deg, rgba(32, 29, 45, .92), rgba(12, 11, 19, .96));
-    box-shadow: 0 30px 90px rgba(0, 0, 0, .65), inset 0 1px rgba(255, 255, 255, .06), inset 0 0 70px rgba(0, 0, 0, .35); }
+      radial-gradient(120% 70% at 50% -12%, rgba(255, 138, 61, .18), transparent 55%),
+      radial-gradient(100% 80% at 82% 104%, rgba(199, 155, 255, .12), transparent 60%),
+      linear-gradient(165deg, rgba(58, 26, 50, .9), rgba(20, 8, 18, .95));
+    box-shadow: 0 30px 90px rgba(8, 2, 7, .65), inset 0 1px rgba(255, 255, 255, .08);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   .card::before { content: ""; position: absolute; inset: 7px; border: 1px solid var(--line-soft); border-radius: 13px; pointer-events: none; }
   .card::after { content: ""; position: absolute; top: -6px; left: 50%; width: 10px; height: 10px; margin-left: -5px;
-    background: var(--gold); transform: rotate(45deg); box-shadow: 0 2px 5px rgba(0, 0, 0, .55); }
-  h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(30px, 8vw, 44px); line-height: .95; letter-spacing: .1em;
-    text-shadow: 0 2px 0 rgba(0, 0, 0, .55), 0 12px 44px rgba(0, 0, 0, .85); }
+    background: var(--red); transform: rotate(45deg); box-shadow: 0 0 18px rgba(255, 95, 135, .7); }
+  h1 { margin: 0; font-family: var(--display); font-weight: 300; font-size: clamp(30px, 8vw, 44px); line-height: .95; letter-spacing: .12em;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, .4), 0 12px 44px rgba(0, 0, 0, .85); }
   h1 span { color: var(--gold); }
   .subtitle { color: var(--muted); font-size: 13px; letter-spacing: .04em; margin: 12px 0 20px; }
   .field { display: block; text-align: left; margin: 12px 0; font-size: 11px; letter-spacing: .16em;
     text-transform: uppercase; color: var(--gold); }
-  .field input, .field select { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 10px 12px;
+  .field input, .field select { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 10px 16px;
     font: inherit; font-size: 15px; letter-spacing: normal; text-transform: none; color: var(--text);
-    background: rgba(8, 7, 13, .85); border: 1px solid rgba(231, 200, 130, .24); border-radius: 6px; outline: none;
-    box-shadow: inset 0 2px 8px rgba(0, 0, 0, .45); }
-  .field input:focus, .field select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(231, 200, 130, .12), inset 0 2px 8px rgba(0, 0, 0, .45); }
+    background: rgba(255, 255, 255, .06); border: 1px solid var(--border); border-radius: 999px; outline: none;
+    box-shadow: inset 0 2px 8px rgba(8, 2, 7, .3); }
+  .field input:focus, .field select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 138, 61, .14), inset 0 2px 8px rgba(8, 2, 7, .3); }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
   .row .field { flex: 1 1 140px; }
-  .btn { position: relative; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; min-height: 48px;
-    padding: 12px 18px 12px 32px; border-radius: 6px; cursor: pointer; color: var(--text);
-    border: 1px solid rgba(231, 200, 130, .34);
-    background: linear-gradient(90deg, rgba(231, 200, 130, .12), rgba(231, 200, 130, .03) 45%, rgba(0, 0, 0, .06));
-    box-shadow: inset 0 1px rgba(255, 255, 255, .05), 0 6px 18px rgba(0, 0, 0, .35); touch-action: manipulation;
+  .btn { position: relative; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; min-height: 48px;
+    padding: 12px 18px 12px 32px; border-radius: 999px; cursor: pointer; color: var(--text);
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, .05);
+    box-shadow: inset 0 1px rgba(255, 255, 255, .06), 0 6px 18px rgba(8, 2, 7, .3); touch-action: manipulation;
     transition: border-color .18s, box-shadow .18s, background .18s, transform .12s; }
-  .btn::before { content: ""; position: absolute; left: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
-    border: 1px solid var(--gold); transform: rotate(45deg); opacity: .75; transition: background .18s; }
-  .btn:hover { border-color: var(--gold); background: linear-gradient(90deg, rgba(231, 200, 130, .2), rgba(231, 200, 130, .05) 55%, transparent);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, .45), inset 0 1px rgba(255, 255, 255, .08); }
-  .btn:hover::before { background: var(--gold); }
+  .btn::before { content: ""; position: absolute; left: 13px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+    border-radius: 50%; background: var(--red); opacity: .85; transition: box-shadow .18s; }
+  .btn:hover { border-color: rgba(255, 157, 110, .7); background: rgba(255, 138, 61, .12);
+    box-shadow: 0 10px 24px rgba(8, 2, 7, .4), inset 0 1px rgba(255, 255, 255, .1); }
+  .btn:hover::before { box-shadow: 0 0 10px var(--red); }
   .btn:active { transform: scale(.985); }
-  .btn.primary { background: linear-gradient(180deg, #f0d9a6, #c9a15f 55%, #a97c3a); border-color: #f4e3bd; color: #231a0c;
-    text-shadow: 0 1px rgba(255, 255, 255, .35); box-shadow: 0 8px 26px rgba(0, 0, 0, .45), inset 0 1px rgba(255, 255, 255, .55); }
-  .btn.primary::before { border-color: #5c4315; }
-  .btn.primary:hover { background: linear-gradient(180deg, #f7e4b8, #d4ac68 55%, #b3863f); }
-  .btn.ghost { background: linear-gradient(90deg, rgba(255, 255, 255, .03), transparent); }
+  .btn.primary { background: linear-gradient(160deg, #ff9d6e, #ff5f87); border-color: rgba(255, 233, 242, .5); color: #2a1226;
+    text-shadow: 0 1px rgba(255, 255, 255, .25); box-shadow: 0 10px 30px rgba(255, 95, 135, .25); }
+  .btn.primary::before { display: none; }
+  .btn.primary:hover { background: linear-gradient(160deg, #ffab80, #ff6f93); }
+  .btn.ghost { background: rgba(255, 255, 255, .03); }
   .btn.wide { width: 100%; margin-top: 10px; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .link { margin-top: 14px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px;
@@ -81,8 +82,9 @@
   #lobbyPlayers li { padding: 8px 12px; margin: 5px 0; border: 1px solid rgba(231, 200, 130, .18); border-radius: 4px;
     background: rgba(255, 255, 255, .03); font-size: 14px; }
   .hint { color: #93899f; font-size: 12px; line-height: 1.5; margin: 12px 0 0; }
-  #nearby { text-align: left; margin: 16px 0; }
-  #nearby h2 { font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: .04em; margin: 0; color: var(--gold); }
+  #nearby, #hostPanel { text-align: left; margin: 16px 0; }
+  #nearby h2, #hostPanel h2 { font-family: var(--display); font-weight: 400; font-size: 18px; letter-spacing: .04em; margin: 0; color: var(--gold); }
+  #hostPanel .hint { overflow-wrap: anywhere; }
   #nearbyList .btn { text-align: left; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
   .list-choice { display:flex; align-items:center; gap:9px; text-align:left; font-size:14px; min-height:40px; }
   .list-choice input { width:18px; height:18px; accent-color:var(--gold); }
@@ -98,27 +100,38 @@
     padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
   #playerHud { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .hud-player { display: grid; grid-template-columns: minmax(60px, 120px) 70px; align-items: center; gap: 7px;
-    padding: 4px 8px; border-radius: 4px; background: linear-gradient(180deg, rgba(24, 26, 40, .82), rgba(8, 9, 16, .86));
-    border: 1px solid rgba(231, 200, 130, .28); font-size: 11px; color: #efe6d4; }
+    padding: 6px 12px; border-radius: 14px; background: linear-gradient(160deg, rgba(70, 31, 59, .74), rgba(26, 11, 24, .84));
+    border: 1px solid rgba(255, 233, 242, .18); font-size: 11px; color: var(--text); }
   .hud-player.me { border-color: var(--gold); }
   .hud-player.down { opacity: .5; }
   .hud-player span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mini { height: 7px; border-radius: 2px; background: #080910; overflow: hidden; border: 1px solid rgba(231, 200, 130, .3); }
-  .mini i { display: block; height: 100%; background: linear-gradient(180deg, #b8f0a0, #4f9e57 70%, #2c6b3c); transition: width .15s; }
-  #waveHud { text-align: right; padding: 6px 10px; border-radius: 4px;
-    background: linear-gradient(180deg, rgba(24, 26, 40, .82), rgba(8, 9, 16, .86));
-    border: 1px solid rgba(231, 200, 130, .28); font-size: 12px; color: #cfc6d6; }
-  #waveHud strong { display: block; font-family: var(--display); font-weight: 400; font-size: 15px; letter-spacing: .08em; color: var(--gold); }
-  #bossWrap { position: fixed; left: 50%; top: max(58px, calc(env(safe-area-inset-top) + 52px));
-    transform: translateX(-50%); width: min(70vw, 460px); text-align: center; }
-  #bossName { font-family: var(--display); font-size: 13px; letter-spacing: .28em; color: var(--gold); margin-bottom: 5px; text-shadow: 0 2px 8px #000; }
-  #bossBar { height: 12px; border: 1px solid rgba(231, 200, 130, .45); border-radius: 2px; background: #080910; overflow: hidden;
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, .7); }
-  #bossFill { height: 100%; width: 100%; background: linear-gradient(180deg, #ff9a7a, #b6433a 65%, #74201c); transition: width .12s; }
+  .mini { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden; border: 1px solid rgba(255, 255, 255, .22); }
+  .mini i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff8a3d, #ff5f87); transition: width .15s; }
+  #waveHud { text-align: right; padding: 8px 14px; border-radius: 14px;
+    background: linear-gradient(160deg, rgba(70, 31, 59, .74), rgba(26, 11, 24, .84));
+    border: 1px solid rgba(255, 233, 242, .18); font-size: 11px; color: var(--muted); letter-spacing: .06em; }
+  #waveHud strong { display: block; font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: .1em; color: var(--text); }
+  #bossWrap { flex:1;max-width:420px;padding:6px 12px;border-radius:14px;
+    background:#1a0b18bf;text-align:center }
+  @media(max-width:560px){
+    #hudTop:has(#bossWrap:not(.hidden)){gap:4px}
+    #hudTop:has(#bossWrap:not(.hidden)) .hud-player{grid-template-columns:minmax(0,1fr);width:25vw;gap:2px;padding:4px}
+    #hudTop #bossWrap{padding:5px}
+    #hudTop #bossName,#hudTop #waveHud strong{font-size:10px;letter-spacing:0}
+    #hudTop #waveHud{padding:5px;max-width:29vw}
+    #hudTop #bossBar{height:7px}
+  }
+  #bossName { font-family: var(--display); font-weight: 600; font-size: 12px; letter-spacing: .3em; color: #ffd0a8; margin-bottom: 5px; text-shadow: 0 2px 8px rgba(26, 11, 24, .8); }
+  #bossBar { height: 12px; border: 1px solid rgba(255, 233, 242, .22); border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden;
+    box-shadow: inset 0 2px 6px rgba(26, 11, 24, .5); }
+  #bossFill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff8a3d, #ff5f87); transition: width .12s; }
+  #focusTrack {display:flex;align-items:center;gap:5px;margin-top:3px;font-size:9px;color:#ffe0a4}
+  #focusTrack div {flex:1;background:#ffffff24;border-radius:5px;overflow:hidden}
+  #focusFill {display:block;height:5px;background:linear-gradient(90deg,#c79bff,#ffd86e);transition:width .12s}
   #banner { position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%); z-index: 6;
-    font-family: var(--display); font-size: clamp(30px, 9vw, 54px); letter-spacing: .3em; text-transform: uppercase; color: var(--text);
-    text-shadow: 0 2px 12px #000; pointer-events: none; white-space: nowrap;
-    padding: 8px 26px; background: linear-gradient(90deg, transparent, rgba(8, 7, 13, .6) 22%, rgba(8, 7, 13, .6) 78%, transparent); }
+    font-family: var(--display); font-weight: 300; font-size: clamp(30px, 9vw, 54px); letter-spacing: .3em; text-transform: uppercase; color: var(--text);
+    text-shadow: 0 2px 12px rgba(26, 11, 24, .9); pointer-events: none; white-space: nowrap;
+    padding: 8px 26px; background: linear-gradient(90deg, transparent, rgba(26, 11, 24, .55) 22%, rgba(26, 11, 24, .55) 78%, transparent); }
   #banner::before, #banner::after { content: ""; display: block; height: 1px; width: min(46vw, 240px); margin: 8px auto;
     background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 
@@ -129,30 +142,30 @@
   .label .bar { height: 4px; margin-top: 2px; border-radius: 2px; background: #0a0f1e; border: 1px solid rgba(0,0,0,.6); overflow: hidden; }
   .label .bar i { display: block; height: 100%; background: #ff5a5a; }
   .label.player .bar i { background: #7dff8a; }
-  .label.boss { font-size: 11px; color: #ffb3a0; min-width: 90px; }
-  .label.boss .bar i { background: #ff8a5a; }
+  .label.player { color: #fff2ba; font-size: 13px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 2px #100610, 0 0 4px #100610; }
 
   /* touch controls */
   #touch { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
   #joy { position: fixed; left: max(26px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom));
-    width: 124px; height: 124px; border-radius: 50%; border: 2px solid rgba(20, 38, 55, .52);
-    background: rgba(28, 48, 67, .16); box-shadow: inset 0 0 0 2px rgba(255,255,255,.28);
+    width: 124px; height: 124px; border-radius: 50%; border: 1px solid rgba(255, 233, 242, .26);
+    background: rgba(42, 18, 38, .28); box-shadow: inset 0 0 24px rgba(255, 138, 61, .06);
     pointer-events: auto; touch-action: none; }
   #nub { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
-    border-radius: 50%; background: rgba(35, 52, 70, .5); border: 1px solid rgba(255,255,255,.55); }
-  .tbtn { position: fixed; border-radius: 50%; pointer-events: auto; touch-action: none; color: #f4ecdc;
-    border: 1px solid var(--gold); display: grid; place-items: center;
-    background: radial-gradient(circle at 35% 35%, #3a3a4e, #12121d 74%);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, .5), inset 0 0 16px rgba(0, 0, 0, .4); font-size: 34px; }
+    border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9d6e, #ff5f87); box-shadow: 0 0 16px rgba(255, 138, 61, .5); }
+  .tbtn { position: fixed; border-radius: 50%; pointer-events: auto; touch-action: none; color: var(--text);
+    border: 1px solid rgba(255, 233, 242, .3); display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, rgba(86, 38, 72, .8), rgba(26, 11, 24, .82) 72%);
+    box-shadow: 0 0 16px rgba(255, 138, 61, .2), 0 6px 14px rgba(8, 2, 7, .45), inset 0 1px rgba(255, 255, 255, .12); font-size: 34px; }
   .tbtn svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 1px rgba(0,0,0,.8)); pointer-events: none; }
   #btnAttack { right: max(18px, env(safe-area-inset-right)); bottom: max(34px, env(safe-area-inset-bottom));
-    width: 96px; height: 96px; background: radial-gradient(circle at 35% 35%, #4c3a2c, #150f12 76%); }
-  #btnPotion { right: calc(max(18px, env(safe-area-inset-right)) + 30px); bottom: calc(max(34px, env(safe-area-inset-bottom)) + 112px);
-    width: 64px; height: 64px; background: radial-gradient(circle at 35% 35%, #43283a, #150d16 76%); font-size: 26px; }
+    width: clamp(108px,32vmin,128px); height: clamp(108px,32vmin,128px); background: radial-gradient(circle at 35% 30%, rgba(255, 138, 61, .5), rgba(255, 95, 135, .38) 72%); }
+  #btnAttack::after {content:"";position:absolute;inset:-7px;border-radius:50%}
+  #btnPotion { right: calc(max(18px, env(safe-area-inset-right)) + 28px); bottom: calc(max(34px, env(safe-area-inset-bottom)) + clamp(108px,32vmin,128px) + 22px);
+    width: 64px; height: 64px; font-size: 26px; }
   #btnAttack.pressed, #btnPotion.pressed { transform: translateY(2px) scale(.97); }
   #potionCount { position: absolute; right: -6px; top: -6px; font-size: 11px; font-weight: bold;
-    color: #ffe9c0; background: rgba(14, 4, 8, .85); border: 1px solid rgba(231, 200, 130, .45);
-    border-radius: 8px; padding: 1px 5px; }
+    color: #ffd0a8; background: rgba(26, 11, 24, .85); border: 1px solid rgba(255, 233, 242, .3);
+    border-radius: 999px; padding: 1px 6px; }
 
   /* hub chat */
   #chat { position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: calc(max(26px, env(safe-area-inset-bottom)) + 148px);
@@ -179,6 +192,16 @@
   #portalBtn small { display:block; color:#a0f7e4; font-size:10px; margin-top:4px; letter-spacing:.08em; }
   #portal { max-height:92dvh; overflow:auto; color:var(--text); }
   #portal::backdrop { background:#070d1cb5; }
+  #company {max-height:88dvh;overflow:auto;color:var(--text)}
+  #company::backdrop{background:#170917bb}
+  #company .btn{min-height:36px;padding:8px 14px;font-size:11px;margin:3px}
+  #company .btn::before{display:none}
+  #companyPlayers p{margin:8px 0;overflow-wrap:anywhere}
+  #companyPlayers strong{display:block;margin-bottom:5px}
+  #chat.collapsed #chatLog,#chat.collapsed #chatForm{display:none}
+  #chat .chat-head{background:#260f23ce;padding:4px 10px;border-radius:15px;gap:4px}
+  #chat .chat-head button{min-height:30px;letter-spacing:.02em;color:#ffe9f2}
+  #chat.scope #scope{color:#ffad74}
   #portal h2 { margin:0; color:var(--gold); font:26px var(--display); }
   #partyList,#highlights { padding:0; margin:12px 0; list-style:none; }
   #partyList li,#highlights li { display:flex; justify-content:space-between; align-items:center; gap:10px;
@@ -231,6 +254,7 @@
   </defs>
 </svg>
 
+<link rel="stylesheet" href="ui/lobby.css?v=27">
 <div id="lobby" class="screen">
   <div class="card">
     <h1>DRAGON<br><span>KNIGHT</span></h1>
@@ -242,10 +266,19 @@
           <input id="playerName" maxlength="18" autocomplete="off" placeholder="Knight">
         </label>
         <label class="field">Room code
-          <input id="roomCode" maxlength="4" autocomplete="off" placeholder="(create new)">
+          <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Join code">
         </label>
       </div>
-      <label class="list-choice"><input type="checkbox" id="listed">List my new room on this server</label>
+      <label class="list-choice"><input type="checkbox" id="listed">Show my room code in nearby listings</label>
+      <section id="hostPanel" class="hidden" aria-labelledby="hostTitle">
+        <h2 id="hostTitle">Host on this phone</h2>
+        <p class="hint" id="hostInfo" role="status">Use the same Wi-Fi or hotspot. Hosting generates a new code.</p>
+        <button type="button" class="btn primary wide" id="hostBtn">Host on this phone</button>
+        <label class="field">Host IP address (if not found below)
+          <input id="hostIp" inputmode="decimal" autocomplete="off" placeholder="192.168.1.5">
+        </label>
+        <button type="button" id="joinPhone" class="btn wide">Join phone by code</button>
+      </section>
       <section id="nearby" class="hidden" aria-labelledby="nearbyTitle">
         <h2 id="nearbyTitle">Nearby games</h2>
         <p class="hint" id="nearbyStatus" role="status"></p>
@@ -263,44 +296,34 @@
       </details>
     </div>
 
-    <div id="roomPanel" class="hidden">
-      <p id="roomCodeLabel"></p>
-      <div class="row">
-        <label class="field">Battlefield
-          <select id="mapSelect"></select>
-        </label>
-        <label class="field">Difficulty
-          <select id="difficultySelect">
-            <option>Easy</option><option selected>Normal</option><option>Hard</option>
-          </select>
-        </label>
-        <label class="field">Mode
-          <select id="modeSelect">
-            <option value="hub">Social hub</option>
-            <option value="coop">Co-op arena</option>
-          </select>
-        </label>
-      </div>
-      <ul id="lobbyPlayers"></ul>
-      <button class="btn wide" id="readyBtn">Ready</button>
-      <button class="btn primary wide hidden" id="startBtn">Start match</button>
-      <button class="btn ghost wide" id="leaveBtn">Leave room</button>
-    </div>
-
     <p id="lobbyStatus" role="status"></p>
-    <p class="hint">Share the room code with a friend. Up to 12 knights in the hub,
-      3 in a co-op arena. Start the server on your PC and connect your phones to the same Wi-Fi.</p>
+    <p class="hint">Share the code with your party. Keep the host app open during play.</p>
     <button class="link" id="backBtn">‹ Back to game</button>
   </div>
+  <div id="roomPanel" class="hidden"></div>
+  <dialog class="home-dialog" id="room-tools" aria-labelledby="roomCodeLabel">
+    <div class="home-heading"><h2 id="roomCodeLabel"></h2><button id="room-close" aria-label="Close">✕</button></div>
+    <p id="hostAddress" hidden></p>
+    <div class="row">
+      <label class="field">Battlefield<select id="mapSelect"></select></label>
+      <label class="field">Difficulty<select id="difficultySelect"><option>Easy</option><option selected>Normal</option><option>Hard</option></select></label>
+      <label class="field">Mode<select id="modeSelect"><option value="hub">Social hub</option><option value="coop">Co-op arena</option></select></label>
+    </div>
+    <ul id="lobbyPlayers"></ul>
+    <button id="leaveBtn">Leave room</button>
+    <button class="done" id="room-done">Done</button>
+  </dialog>
 </div>
 
 <div id="hud" class="hidden">
   <div id="hudTop">
     <div id="playerHud"></div>
+    <div id="bossWrap" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div>
+      <div id="focusTrack">FOCUS<div><i id="focusFill"></i></div></div>
+    </div>
     <div id="waveHud"><strong id="waveText">WAVE 1 / 10</strong><span id="goldText">Gold 0</span>
       <button class="link hidden" id="leaveArena">Leave arena</button></div>
   </div>
-  <div id="bossWrap" class="hidden"><div id="bossName"></div><div id="bossBar"><div id="bossFill"></div></div></div>
 </div>
 <div id="banner" class="hidden"></div>
 <div id="labels"></div>
@@ -315,6 +338,7 @@
 <dialog class="card" id="portal" aria-labelledby="portalTitle">
   <h2 id="portalTitle">Co-op portal</h2>
   <p class="hint" id="partyHint" role="status"></p>
+  <label class="field">Expedition<select id="activity"><option value="arena">Arena · 10 waves</option><option value="dungeon">Embervault · 3 chambers</option><option value="raid">Dragon raid · Enraged boss</option></select></label>
   <div class="row">
     <label class="field">Battlefield<select id="portalMap"></select></label>
     <label class="field">Difficulty<select id="portalDifficulty"></select></label>
@@ -337,8 +361,14 @@
   </div>
 </div>
 
-<div id="chat" class="hidden" aria-label="Hub chat">
-  <div class="chat-head"><span>Hub chat</span><button type="button" id="hubLeave">Leave</button></div>
+<dialog class="card" id="company" aria-label="Friends and party">
+  <h2>Friends &amp; party</h2><p id="socialNotice" role="status"></p>
+  <div id="incoming"></div><div id="companyPlayers"></div>
+  <button class="btn" id="waveEmote">Wave</button><button class="btn" id="cheerEmote">Cheer</button>
+  <button class="btn wide" id="companyClose">Close</button>
+</dialog>
+<div id="chat" class="hidden" aria-label="Chat">
+  <div class="chat-head"><button id="chatToggle">Chat</button><button id="scope">Hub</button><button id="friends">Friends</button><button type="button" id="hubLeave">Leave</button></div>
   <div id="chatLog" role="log" aria-live="polite"></div>
   <form id="chatForm">
     <input id="chatInput" maxlength="140" autocomplete="off" placeholder="Say something…">
@@ -352,18 +382,42 @@
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
+<script src="ui/lobby-assets/icons.js?v=27"></script>
+<script src="ui/lobby-effects.js?v=27"></script>
+<script src="ui/lobby-stage.js?v=27"></script>
+<script src="ui/lobby-home.js?v=27"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
-<script src="toon.js?v=6"></script>
+<script src="regalia.js"></script>
+<script src="grain.js"></script>
+<script src="toon.js?v=7"></script>
 <script src="dragon.js?v=19"></script>
-<script src="vale.js?v=9"></script>
-<script src="map-assets.js?v=6"></script>
-<script src="world-art.js?v=1"></script>
-<script src="maps.js?v=27"></script>
+<script src="vale.js?v=10"></script>
+<script src="map-assets.js?v=10"></script>
+<script src="world-art.js?v=8"></script>
+<script src="climate.js?v=1"></script>
+<script src="districts.js?v=5"></script>
+<script src="villagers.js?v=2"></script>
+<script src="maps.js?v=37"></script>
+<script src="regional.js?v=3"></script>
+<script src="render-budget.js?v=1"></script>
 <script src="creatures.js?v=2"></script>
-<script src="progression.js?v=1"></script>
-<script src="sim/coop.js?v=2"></script>
-<script src="net/snapshot-buffer.js?v=2"></script>
-<script src="net/coop-client.js?v=2"></script>
-<script src="net/online.js?v=3"></script>
+<script src="progression.js?v=5"></script>
+<script src="warband.js?v=2"></script>
+<script src="chronicle.js"></script>
+<script src="equipment.js?v=3"></script>
+<script src="appearance.js"></script>
+<script src="sim/coop.js?v=8"></script>
+<script src="net/snapshot-buffer.js?v=3"></script>
+<script src="net/coop-client.js?v=5"></script>
+<script src="combat-fx.js?v=1"></script>
+<link rel="stylesheet" href="controls.css">
+<script src="preferences.js?v=1"></script>
+<script src="controls.js"></script>
+<link rel="stylesheet" href="threats.css">
+<script src="threats.js"></script>
+<script src="net/dungeon.js"></script>
+<script src="sim/navigation.js"></script>
+<script src="net/host.js?v=4"></script>
+<script src="net/online.js?v=19"></script>
 </body>
 </html>
