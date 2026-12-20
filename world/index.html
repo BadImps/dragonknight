@@ -18,21 +18,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -->
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101c29;color:#fff3d9;font:14px system-ui;user-select:none;overflow:hidden}
+@font-face{font-family:LobbyDisplay;font-weight:800;font-display:swap;src:url(../3d/ui/lobby-assets/cinzel-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:LobbyUI;font-weight:600;font-display:swap;src:url(../3d/ui/lobby-assets/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:LobbyUI;font-weight:700;font-display:swap;src:url(../3d/ui/lobby-assets/barlow-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:LobbyCond;font-weight:700;font-display:swap;src:url(../3d/ui/lobby-assets/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+*{box-sizing:border-box}:root{--edge:#d4aa648c;--gold:#ffd795;--ivory:#fff4de;--muted:#ddc8b3;--line:#d4aa6433;--ink:#1a0b18}body{margin:0;background:radial-gradient(70% 22% at 14% 102%, #160e20 0 99%, transparent 100%),radial-gradient(78% 24% at 88% 102%, #1c1228 0 99%, transparent 100%),radial-gradient(circle at 50% 34%, rgba(255,228,174,.52) 0, rgba(255,192,124,.28) 8%, rgba(255,166,112,.12) 22%, transparent 44%),radial-gradient(74% 58% at 10% 0%, rgba(214,138,128,.38), transparent 62%),radial-gradient(70% 56% at 92% 8%, rgba(148,98,158,.36), transparent 62%),linear-gradient(180deg, #5d3c56 0%, #88596a 22%, #c98670 44%, #6b4360 64%, #2c1c37 84%, #1a0b18 100%);color:#fff4de;font:14px 'LobbyUI','Segoe UI',system-ui,sans-serif;user-select:none;overflow:hidden}
 canvas{display:block;width:100%;height:100%;position:fixed;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 header,footer,aside,#show,#pad{position:fixed}header{inset:20px 22px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
-button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:#efc77b}button,select{border:0;background:none;padding:10px 14px;min-height:42px}button:hover,select:hover{color:#ffe098;background:#ffffff12}option{background:#142337;color:white}
-.glass,aside{background:#0e1b2bee;border:1px solid #dabb7b99;box-shadow:0 4px 16px #09132145,inset 0 0 0 3px #11202c;border-radius:8px;pointer-events:auto}
-.row{display:flex;align-items:center}.crest{width:39px;margin:0 1px 0 14px;stroke:#efd291;fill:none;stroke-width:1.5}
-small{display:block;color:#efd291;font-size:10px;letter-spacing:3px;font-weight:650;margin:11px 12px 0}
-#realm{font:24px Georgia;width:218px;padding:2px 8px 9px;min-height:36px}nav button+button{border-left:1px solid #dcc79640}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--gold)}button,select{border:0;background:none;padding:10px 14px;min-height:42px;border-radius:999px}button:hover,select:hover{color:#fff8e6;background:rgba(255,215,149,.14)}option{background:#191620;color:#fff4de}
+.glass,aside{background:linear-gradient(155deg,#392c40fa,#191620f7);border:1px solid var(--edge);box-shadow:0 4px 16px #0a0711, inset 0 1px 0 #fff1c719; border-radius:18px; pointer-events:auto}
+.row{display:flex;align-items:center}.crest{width:39px;margin:0 1px 0 14px;stroke:#ffd795;fill:none;stroke-width:1.5}
+small{display:block;color:var(--muted);font-size:10px;letter-spacing:3px;font-weight:650;margin:11px 12px 0}
+#realm{font:24px Georgia;width:218px;padding:2px 8px 9px;min-height:36px}nav button+button{border-left:1px solid var(--line)}
 aside{right:22px;top:74px;width:min(294px,94vw);padding:18px;max-height:calc(100dvh - 90px);overflow:auto;z-index:3}h2{font:22px Georgia;margin:0 0 14px}
-label{display:block;margin-top:14px}aside select,input{display:block;margin:6px 0;width:100%}aside select{background:#ffffff0c;border:1px solid #eed39655;border-radius:4px}output{float:right;color:#efd291}
-details{border-top:1px solid #dcc79640;margin-top:18px;padding-top:12px;font-size:12px;line-height:1.6;color:#e3e5ea}summary{cursor:pointer;color:#efd291}
+label{display:block;margin-top:14px}aside select,input{display:block;margin:6px 0;width:100%}aside select{background:rgba(25,22,32,.8);border:1px solid var(--line);border-radius:999px}output{float:right;color:var(--muted)}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:12px;font-size:12px;line-height:1.6;color:var(--muted)}summary{cursor:pointer;color:var(--muted)}
 footer{bottom:20px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:95vw;pointer-events:none}
 footer .row{width:max-content;margin:auto;padding:4px}footer button{min-width:85px;border-radius:4px;font:17px Georgia}
-button[aria-pressed=true]{background:#eed39a;color:#1b2330}#hint{margin:10px auto 0;text-shadow:0 1px 3px #000,0 1px 8px #000;font-weight:550;color:white;font-size:13px}
-#show{top:12px;right:12px;opacity:.4}#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#101c29;font:26px Georgia;color:#efd291;z-index:6}
+button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#hint{margin:10px auto 0;text-shadow:0 1px 3px #000,0 1px 8px #000;font-weight:550;color:#fff4de;font-size:13px}
+#show{top:12px;right:12px;opacity:.4}#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:20px;background:#140d1c;font:26px 'LobbyDisplay',Georgia,serif;color:var(--gold);z-index:6}
 #pad{display:none;bottom:80px;left:20px;touch-action:none}#pad button{width:46px;padding:0}
 [hidden]{display:none!important}
 @media(pointer:coarse){#pad{display:grid;grid-template-columns:repeat(3,46px)}#hint{display:none}footer{bottom:10px}}
@@ -41,7 +45,7 @@ button[aria-pressed=true]{background:#eed39a;color:#1b2330}#hint{margin:10px aut
 <body>
 <canvas id="view" aria-label="Dragonknight landscape"></canvas>
 <div id="hud">
-<header><div class="glass row"><svg class="crest" viewBox="0 0 40 50"><path d="M20 2 38 24 20 48 2 24Z M20 8 20 42 M7 24H33"/><path fill="#eed297" d="M20 12 24 21 31 24 24 27 20 37 16 27 9 24 16 21Z"/></svg><div><small>DRAGONKNIGHT</small><select id="realm" aria-label="Realm"></select></div></div>
+<header><div class="glass row"><svg class="crest" viewBox="0 0 40 50"><path d="M20 2 38 24 20 48 2 24Z M20 8 20 42 M7 24H33"/><path fill="#ffd795" d="M20 12 24 21 31 24 24 27 20 37 16 27 9 24 16 21Z"/></svg><div><small>DRAGONKNIGHT</small><select id="realm" aria-label="Realm"></select></div></div>
 <nav class="glass row"><button id="settings" aria-expanded="false">☼ &nbsp;Scene</button><button id="hide" title="Hide interface (H)">Hide</button></nav></header>
 <aside hidden id="panel"><h2>Scene settings</h2>
 <label>Viewpoint<select id="shot"><option>Landmark</option><option>Courtyard</option><option>Keep</option><option>Water’s edge</option><option>Bird’s-eye</option></select></label>
