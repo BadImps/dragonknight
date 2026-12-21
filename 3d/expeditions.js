@@ -102,13 +102,15 @@ const Expedition = (() => {
     if(quest&&count<8)return say(p,`Road watch: ${count}/8. Return to Vale or the hall after ${8-count} more.`);
     const body=conversation(name,p);
     if(!quest){
-      journalText(body,'Hold the road while the families get inside. Defeat eight enemies, then report back.');
-      journalButton(body,'Accept · 60 gold and rare gear',()=>{quest={start:state.kills};saveQuest();journal.close();});
+      journalText(body,'Accept Roadwatch from Home → Quests.');
     }else journalButton(body,'Claim reward · 60 gold and rare gear',()=>{
-      quest.done=true;saveQuest();state.gold+=60;awardGear(Equipment.roll(true),player.x,player.z);journal.close();
+      const error=QuestBook.claim(state.hero,selectedMap,'road');
+      if(error){journalText(body,error);return}
+      quest.done=true;state.wallet=GameProgress.read();journal.close();
     });
   }
   function talk(room) {
+    if(state.town&&!room&&nearby?.person)return TownLife.talk(nearby.person);
     const keeper=room&&{x:room.origin.x,z:room.origin.z-5.65,room};
     if(room?.kind==='guild') {contract(room.shop.keeper,keeper);return true;}
     if(room?.kind==='house'){
@@ -175,13 +177,13 @@ const Expedition = (() => {
     if(state.screen==='play'){
       if(interior.active){
         const room=interior.active;
-        place({x:room.origin.x,z:room.origin.z-5.65},2.4,(room.kind==='guild'&&!quest?'! ':'')+room.shop.keeper,'ally');
+        place({x:room.origin.x,z:room.origin.z-5.65},2.4,(room.kind==='guild'&&quest&&!quest.done&&state.kills-quest.start>=8?'! ':'')+room.shop.keeper,'ally');
       }else{
-        for(const p of locals)if(p.person.anchor.visible && distance(p)<13){
-          const icon=p.job!=='Guard'||quest?.done?'':!quest?'! ':state.kills-quest.start>=8?'? ':'';
+        if(!state.town)for(const p of locals)if(p.person.anchor.visible && distance(p)<13){
+          const icon=p.job!=='Guard'||quest?.done?'':!quest?'':state.kills-quest.start>=8?'? ':'';
           place(p,2.25,icon+p.name+' · '+p.job,'ally');
         }
-        for(const d of interior.doors)if(distance(d)<10 && d!==interior.nearDoor)place(d,3.3,(d.kind==='guild'&&!quest?'! ':'')+d.name,'door');
+        for(const d of interior.doors)if(distance(d)<10 && d!==interior.nearDoor)place(d,3.3,(d.kind==='guild'&&quest&&!quest.done&&state.kills-quest.start>=8?'! ':'')+d.name,'door');
         for(const e of enemies)if(used<20 && !e.dead&&!e.boss && distance(e)<16 && (e.veteran||e.hp<e.maxHp))
           place(e,ENEMY_TYPES[e.type].height*e.char.wrap.scale.y+.55,e.veteran?(e.elite?'Elite · ':'')+e.name:'',e.veteran?'elite':'enemy',e.hp/e.maxHp);
       }

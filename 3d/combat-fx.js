@@ -149,6 +149,34 @@ window.CombatFX = (() => {
     const head=new THREE.Vector3();
     function dragon(e,player){
       const dash=e.dash, color=element(e.type);
+      if(e.focusPhase==='charge'||e.focusPhase==='beam'){
+        const u=Math.sin(e.beamAngle),v=Math.cos(e.beamAngle),length=GameProgress.beam.length;
+        const [a,b,c,d]=scratch, half=GameProgress.beam.radius;
+        const progress=e.focusPhase==='beam'?1:1-Math.max(0,e.focusTimer)/.9;
+        a.set(e.x-v*half,.2,e.z+u*half);
+        b.set(e.x+v*half,.2,e.z-u*half);
+        c.set(e.x+u*length+v*half,.2,e.z+v*length-u*half);
+        d.set(e.x+u*length-v*half,.2,e.z+v*length+u*half);
+        quad(a,b,c,d,color,e.focusPhase==='beam'?.35:.1+.18*progress);
+        for(const side of [-1,1]){
+          const w=side*half;
+          a.set(e.x+v*w,.22,e.z-u*w);
+          b.set(e.x+v*(w-side*.12),.22,e.z-u*(w-side*.12));
+          c.set(e.x+u*length+v*(w-side*.12),.22,e.z+v*length-u*(w-side*.12));
+          d.set(e.x+u*length+v*w,.22,e.z+v*length-u*w);
+          quad(a,b,c,d,color,.72);
+        }
+        const beat=.5+.5*Math.sin((.9-e.focusTimer)*Math.PI*10);
+        for(let i=1;i<=8;i++){
+          const t=length*i/9,w=.18+.3*beat;
+          a.set(e.x+u*t-v*w,.23,e.z+v*t+u*w);
+          b.set(e.x+u*t+v*w,.23,e.z+v*t-u*w);
+          c.set(e.x+u*(t+.23)+v*w,.23,e.z+v*(t+.23)-u*w);
+          d.set(e.x+u*(t+.23)-v*w,.23,e.z+v*(t+.23)+u*w);
+          quad(a,b,c,d,0xfff0c4,.24+.56*beat);
+        }
+        return;
+      }
       if(dash && dash.phase!=='waiting'){
         const dx=dash.targetX-e.x,dz=dash.targetZ-e.z;
         const distance=Math.hypot(dx,dz);

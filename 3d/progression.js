@@ -25,7 +25,10 @@
     const legacy = raw?.earned == null && coins >= oldCosts[cleared.length]
       ? cleared.length : Number.isInteger(raw?.legacy) ? Math.min(cleared.length,raw.legacy) : 0;
     const earned = Number.isSafeInteger(raw?.earned) ? Math.max(coins,raw.earned) : coins;
-    return { coins, cleared, earned, legacy };
+    const wallet={ coins, cleared, earned, legacy };
+    if(Number.isInteger(raw?.shieldStage) && raw.shieldStage>0 && raw.shieldStage<=4)wallet.shieldStage=raw.shieldStage;
+    if(Number.isSafeInteger(raw?.herbs) && raw.herbs>0)wallet.herbs=raw.herbs;
+    return wallet;
   }
   function read() {
     try { return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); }

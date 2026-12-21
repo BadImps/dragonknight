@@ -21,14 +21,18 @@
     const localTime = () => globalThis.performance?.now() ?? Date.now();
     client.hostTime = () => offset == null ? Date.now() : localTime() + offset;
     function calibrate(message) {
+      if(message.t==='snap' && localTime()-lastSample>10000){
+        lastSample=localTime();
+        client.ping(lastSample);
+      }
       if (!Number.isFinite(message.serverTime)) return;
       const received = localTime();
-      if (message.t === 'lobby') {
+      if (message.t === 'lobby' || message.t==='started') {
         if (offset == null || Math.abs(client.hostTime() - message.serverTime) > 2000) {
           offset = message.serverTime - received;
           best = Infinity;
         }
-        if (received - lastSample >= 5000 || best === Infinity || message.countdown) {
+        if (message.t==='started' || received - lastSample >= 5000 || best === Infinity || message.countdown) {
           lastSample = received;
           client.ping(received);
         }
@@ -113,6 +117,10 @@
         calibrate(message);
         if (message.t === 'joined') {
           token = message.token;
+          if (client.room && client.room !== message.room) {
+            clearTimeout(watchdog);
+            client.started = false;
+          }
           client.id = message.id;
           client.room = message.room;
           client.hostId = message.hostId;
@@ -157,8 +165,9 @@
       bag: bag?.filter(i => i.worn && (i.slot === 0 || i.slot === 1))
         .map(({slot, tier, element, upgrade}) => ({slot, worn:true, tier, element, upgrade})),
     });
+    client.rename = name => send({ t: 'rename', name });
     client.hero = data => send({ t: 'hero', ...costume(data) });
-    client.join = (data = {}) => send({ t: 'join', lobbyVersion: data.lobbyVersion, room: data.room, name: data.name, mapId:data.mapId, ...costume(data),
+    client.join = (data = {}) => send({ t: 'join', portalSync: data.portalSync, hometown: data.hometown, lobbyVersion: data.lobbyVersion, room: data.room, name: data.name, mapId:data.mapId, ...costume(data),
       listed: data.listed, fromList: data.fromList, reconnect: data.reconnect });
     client.rooms = () => send({ t: 'rooms' });
     client.portal = (action, mapId, difficulty, activity) => send({ t: 'portal', action, mapId, difficulty, activity });
@@ -168,6 +177,7 @@
     client.ready = value => send({ t: 'ready', value });
     client.emote = kind => send({ t: 'emote', kind });
     client.start = () => send({ t: 'start' });
+    client.setSkies = settings => send({t:'skies',settings});
     client.sendInput = input => send({ t: 'input', ...input });
     client.ping = time => send({ t: 'ping', time });
     client.leave = () => {

@@ -10,7 +10,7 @@
   const readChoice = () => { try { return sessionStorage.getItem('dk3_campaign_map'); } catch (e) { return null; } };
   const progressNow = () => Progress.read();
   const initialProgress = progressNow();
-  const stored = readChoice();
+  const stored = readChoice() || Warband.selected()?.map;
   const firstOpen = MAPS.find(map => Progress.isUnlocked(initialProgress, map.id)) || MAPS[0];
   let selectedId = MAPS.some(map => map.id === stored) ? stored : firstOpen.id;
 
@@ -210,12 +210,5 @@
     try { if (window.top !== window) { window.top.location.assign(home.href); return; } } catch {}
     location.assign(home.href);
   };
-  $('backBtn').onclick = () => {
-    const home = new URL('../mobile.html', location.href);
-    try { if (window.top !== window) { window.top.location.assign(home.href); return; } } catch {}
-    location.assign(home.href);
-  };
-  addEventListener('keydown', event => { if (event.key === 'Escape') $('backBtn').click(); });
-
   showMap(selectedId);
 })();

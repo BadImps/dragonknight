@@ -3,6 +3,10 @@
 window.LobbyHome = (() => {
   const icon = name => '<i>' + LobbyIcons[name] + '</i>';
   const tile = (id, image, label) => '<button id="'+id+'">'+icon(image)+label+'</button>';
+  const modelFiles = Object.freeze({
+    classic:'Knight.glb', obsidian:'Knight.glb', celestial:'Knight.glb', crest:'Knight.glb',
+    auric:'Barbarian.glb', auricf:'Rogue_Hooded.glb', scout:'Rogue.glb', sentinel:'Mage.glb'
+  });
   const emotes = () => [
     ['wave','hand','Wave'],['dance','music-2','Dance'],
     ['salute','shield-check','Salute'],['cheer','party-popper','Cheer']
@@ -10,7 +14,7 @@ window.LobbyHome = (() => {
   function markup(online=false) {
     return `<div class="lobby-home">
       <div class="lobby-layout${online?' co-op':''}" data-phase="lobby">
-        ${online?'<canvas class="lobby-fx" aria-hidden="true"></canvas><div class="lobby-counter" role="status" hidden><small></small><strong></strong></div>':''}
+        <canvas class="lobby-fx" aria-hidden="true"></canvas><div class="lobby-counter" role="status" hidden><small></small><strong></strong></div>
         <div class="lobby-stage-names" aria-label="Heroes"></div>
         <div class="top">
           <button class="profile surface" id="home-profile"><img id="home-portrait" alt=""><span><b id="home-name"></b><small id="home-level"></small>${online?'<span class="lobby-track"><em id="party-xp"></em></span>':''}</span></button>
@@ -52,7 +56,7 @@ window.LobbyHome = (() => {
     const $=id=>home.querySelector('#'+id);
     const dialog=home.querySelector('dialog'), body=home.querySelector('.home-body');
     let roster=[],mapId;
-    const stage=LobbyStage.create(home,context,id=>inspect(roster.find(p=>p.id===id)));
+    const stage=LobbyStage.create(home,{hostTime:()=>performance.now(),...context},id=>inspect(roster.find(p=>p.id===id)));
     const online=!!actions.changeHero;
     $('home-close').onclick=()=>dialog.close();
     if(online){
@@ -79,20 +83,83 @@ window.LobbyHome = (() => {
       panel(p.name);
       line(LobbyStage.classes[p.loadout]+' · Level '+(p.level||1));
       line(p.status);
-      for(const item of p.bag||[])if(item.worn)line(Equipment.name(p,item));
+      for(const item of p.bag||[])if(item.worn){
+        const row=document.createElement('div');body.append(row);RelicArt.describe(row,p,item);
+      }
       if(p.self){
         button('Armory',armory);
         button('My Heroes',()=>{dialog.close();$('btn-new').click()});
       }
+    }
+    function biography(){
+      const hero=Warband.selected();
+      if(!hero){$('btn-new').click();return}
+      const rank=Warband.rank(hero.xp),cost=Warband.renamePrice(hero),gold=GameProgress.read().coins;
+      const fmt=n=>n.toLocaleString('en-US');
+      panel('Hero biography');
+      const bio=document.createElement('section');
+      bio.className='hero-bio';
+      bio.innerHTML='<img alt=""><div><strong></strong><p></p><progress aria-label="Level progress"></progress><small></small></div>';
+      bio.querySelector('img').src='portraits/'+hero.loadout+'.webp';
+      bio.querySelector('strong').textContent=hero.name;
+      bio.querySelector('p').textContent=LobbyStage.classes[hero.loadout]+' · Level '+rank.level;
+      const bar=bio.querySelector('progress');bar.max=rank.xpNext;bar.value=rank.xp;
+      bio.querySelector('small').textContent=rank.xp+' / '+rank.xpNext+' XP';
+      body.append(bio);
+      const fields=document.createElement('section');
+      fields.className='bio-fields';fields.tabIndex=0;
+      fields.setAttribute('aria-label','Hero details and equipment');
+      const worn=(hero.bag||[]).filter(i=>i.worn);
+      for(const [symbol,label,value] of [
+        ['swords','Battlefield',$('home-map').textContent],
+        ['shield-user','Total experience',fmt(hero.xp||0)+' XP'],
+        ['coins','Gold',fmt(gold)],['gem','Shards',fmt(hero.shards||0)],
+        ['backpack','Equipped',worn.length+' / 8'],
+        ['scroll-text','Name changes',fmt(hero.renameCount||0)]
+      ]){
+        const row=document.createElement('div');
+        row.innerHTML=icon(symbol)+'<span>'+label+'</span><b></b>';
+        row.querySelector('b').textContent=value;fields.append(row);
+      }
+      for(const item of worn){
+        const row=document.createElement('div');
+        RelicArt.describe(row,hero,item);fields.append(row);
+      }
+      body.append(fields);
+      const form=document.createElement('form');form.className='hero-rename';
+      form.innerHTML='<input aria-label="New hero name" placeholder="New name" required maxlength="18" autocomplete="off"><button class="done" type="submit"></button><small role="status"></small>';
+      const field=form.querySelector('input'),submit=form.querySelector('button'),message=form.querySelector('small');
+      submit.textContent='Rename';
+      const price=document.createElement('small');
+      price.className='bio-price';
+      price.innerHTML=icon('coins')+fmt(cost)+' gold · +10,000 per rename';
+      form.prepend(price);
+      submit.disabled=gold<cost;
+      if(gold<cost)message.textContent='Earn '+fmt(cost-gold)+' more gold to rename this hero.';
+      else if(online)message.textContent='Your party will see your new name.';
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const name=field.value.trim();
+        if(!name||name===hero.name){message.textContent='Enter a different name.';return}
+        const updated=Warband.rename(hero.id,name,cost);
+        if(!updated){message.textContent='Rename failed. Check the name and your gold balance.';return}
+        Warband.select(updated.id);
+        const sent=!online||actions.rename(updated.name);
+        if(!online)actions.refresh();
+        $('home-name').textContent=updated.name;
+        $('home-coins').textContent=fmt(GameProgress.read().coins);
+        biography();
+        if(!sent)body.querySelector('[role=status]').textContent='Name saved. Rejoin to update the disconnected party.';
+      };
+      body.append(form);
+      const gear=button('',armory);gear.className='bio-gear';gear.innerHTML=icon('backpack')+'Armory';
     }
     function changed(hero){
       dialog.close();
       if(online)actions.changeHero(hero);
       else actions.refresh();
     }
-    function armory(){
-      const hero=Warband.selected();
-      panel('Armory');
+    function legacyArmory(hero){
       if(!hero?.bag?.length)line('Defeat enemies or complete a road watch contract to collect equipment.');
       for(const item of hero?.bag||[]){
         button((item.worn?'Equipped · ':'Equip · ')+Equipment.name(hero,item)+' · '+Equipment.describe(item),()=>{
@@ -115,37 +182,119 @@ window.LobbyHome = (() => {
         body.append(select);
       }
     }
+    function armory(){
+      const me=roster.find(p=>p.self);
+      // Preview the starter without creating a save or editing a network player.
+      const hero=Warband.selected()||{
+        name:me?.name||'Knight',loadout:me?.loadout||'classic',look:me?.look,xp:0,bag:[]
+      };
+      panel('Armory');
+      const spec={
+        name:hero.name,
+        className:LobbyStage.classes[hero.loadout]||'Knight',
+        model:modelFiles[hero.loadout]||'Knight.glb',
+        tint:hero.loadout==='auricf'?'#17171c':undefined,
+        weapon:({auric:'greataxe',auricf:'dual-knives',scout:'crossbow',sentinel:'staff'}[hero.loadout]||'sword')
+      };
+      if(!window.Armory?.mount||!window.CharacterPreview||!document.getElementById('modelStage')){
+        legacyArmory(hero); return;
+      }
+      window.Armory.mount(body,hero,spec,{
+        onChange(){
+          if(online)actions.changeHero(hero);
+          else actions.refresh();
+        },
+        sell:online?undefined:()=>{
+          const progress=GameProgress.addCoins(GameProgress.read(),10);
+          return GameProgress.save(progress);
+        }
+      });
+    }
     function forge(){
       panel('Forge');
       const hero=Warband.selected(), wallet=GameProgress.read();
-      line(wallet.coins.toLocaleString()+' gold · '+(hero?.shards||0)+' shards');
+      const workshop=document.createElement('div');
+      workshop.className='forge-workshop';
+      workshop.innerHTML='<div class="forge-wallet"><span>'+icon('coins')+wallet.coins.toLocaleString()+' gold</span><span>'+icon('gem')+(hero?.shards||0)+' shards</span></div><section>'+icon('anvil')+'<strong>Temper equipment</strong><p></p></section>';
+      body.append(workshop);
       const equipped=hero?.bag?.filter(i=>i.worn)||[];
-      if(!equipped.length)line('Equip gear in the Armory to temper it here.');
+      workshop.querySelector('p').textContent=equipped.length?'Choose a worn item to upgrade it by one rank.':'Equip an item in the Armory to upgrade it here.';
+      if(!equipped.length)button('Open Armory',armory).className='forge-link';
       for(const item of equipped){
         const cost=50*((item.upgrade||0)+1),max=item.upgrade>=15;
-        button(Equipment.name(hero,item)+(max?' · Fully tempered':' · Temper for '+cost+' gold + 1 shard'),()=>{
+        const upgrade=button('',()=>{
           const index=hero.bag.indexOf(item);
           const saved=Chronicle.commit(hero,GameProgress.read(),h=>Chronicle.craft(h,index,'temper'),Warband.save,GameProgress);
           if(saved)changed(hero);else line('Unable to temper equipment.');
         },max||wallet.coins<cost||!hero.shards);
+        RelicArt.describe(upgrade,hero,item,max?'Fully tempered':'Temper · '+cost+' gold + 1 shard');
       }
-      if(actions.index)button('Open the hero and enemy index',()=>{dialog.close();actions.index()});
+      if(actions.index){
+        const link=button('',()=>{dialog.close();actions.index()});
+        link.className='forge-link forge-primary';
+        link.innerHTML=icon('scroll-text')+'Hero and enemy index'+icon('chevron-right');
+      }
     }
-    function quests(){
-      const hero=Warband.selected(),q=hero?.contracts?.[mapId];
+    function quests(tab=0){
+      const h=Warband.selected(),w=GameProgress.read(),q=h?.contracts?.[mapId],stage=w.shieldStage||0;
       panel('Quests');
-      line('Road watch · '+$('home-map').textContent);
-      line(q?.done?'Complete':!q?'Visit Vale or the guild hall to accept a contract for 60 gold and rare gear.':
-        q.count>=8?'Return to Vale or the guild hall for your reward.':q.count+' / 8 enemies defeated');
-      line('Daily dungeon · '+(hero?.daily===Chronicle.day()?'Bounty collected':'Win all three chambers for 500 gold.'));
-      if(!online&&hero){
-        for(const [mode,[name]] of Object.entries(Chronicle.modes)){
-          button((mode===(hero.mode||'campaign')?'Selected · ':'Choose · ')+name,()=>{
-            if(Warband.save({...hero,mode}))changed(hero);
-            else line('Could not save adventure.');
-          },mode===(hero.mode||'campaign'));
+      const ready=QuestBook.ready(h,mapId,w);
+      body.innerHTML='<nav class="categories"></nav><section class="journal-list"></section>';
+      const nav=body.firstChild,list=body.lastChild;
+      [['shield-check','Roadwatch','road'],['swords','Daily Dungeon','daily'],['scroll-text','Available Quests','shield']].forEach(([symbol,title,key],i)=>{
+        const b=document.createElement('button');
+        b.innerHTML=icon(symbol)+title+(ready.includes(key)?' ◆':'');
+        b.setAttribute('aria-pressed',i===tab);b.onclick=()=>quests(i);nav.append(b);
+      });
+      function card(title,status,info,label,run,progress){
+        const d=document.createElement('details');d.className='quest-card';
+        d.innerHTML='<summary><span><strong></strong><small></small></span></summary><p></p>';
+        d.querySelector('strong').textContent=title;
+        d.querySelector('small').textContent=status;
+        d.querySelector('p').textContent=info;
+        if(progress){
+          const bar=document.createElement('progress');
+          bar.max=progress[1];bar.value=progress[0];bar.setAttribute('aria-label',title);
+          d.querySelector('summary span').append(bar);
         }
-      }else if(online)line('Contracts and dungeon bounties are earned in solo adventures.');
+        list.append(d);
+        if(label){
+          const b=document.createElement('button');b.textContent=label;
+          b.onclick=()=>{
+            const error=run();
+            if(error){d.querySelector('p').textContent=error;return}
+            if(!dialog.open)return;
+            if(!online)actions.refresh();
+            quests(tab);
+          };
+          d.append(b);
+        }
+      }
+      function mode(id){
+        const [name,desc]=Chronicle.modes[id],selected=(h?.mode||'campaign')===id;
+        card(name,online?'Solo adventure':selected?'Selected':'Available',desc,
+          !online&&h&&!selected?'Select adventure':'',()=>{if(!Warband.save({...h,mode:id}))return 'Could not save adventure.';changed(Warband.selected())});
+      }
+      if(!h){card('Choose a hero','Hero required','Select a saved hero from home to track quests.');return}
+      if(tab===0){
+        const done=q?.done,claim=ready.includes('road');
+        card('Keep the road clear · '+$('home-map').textContent,done?'Collected':claim?'Ready to turn in':q?q.count+' / 8 defeated':'Available',
+          'Defeat eight enemies on this battlefield in solo play. Earn 60 gold and rare gear. Turn in here, after battle, at Vale or at the guild hall.',
+          claim?'Turn in':!q?'Accept quest':'',()=>{if(claim)return QuestBook.claim(h,mapId,'road');
+            (h.contracts ||= {})[mapId]={count:0,done:false};if(!Warband.save(h))return 'Could not save contract.'},[q?.count||0,8]);
+      }else if(tab===1){
+        const pending=ready.includes('daily'),today=Chronicle.day();
+        card('Daily Dungeon',pending?'Ready to turn in':h.daily===today?'Collected today':(h.dailyRun?.day===today?h.dailyRun.count:0)+' / 3 chambers',
+          'Clear three chambers in one solo run for 500 gold. The roster changes daily. Select the dungeon and enter from home.',
+          pending?'Turn in':!online&&h.mode!=='daily'?'Select dungeon':'',()=>{
+            if(pending)return QuestBook.claim(h,mapId,'daily');
+            h.mode='daily';if(!Warband.save(h))return 'Could not save dungeon.';changed(Warband.selected())},[pending||h.daily===today?3:h.dailyRun?.day===today?h.dailyRun.count:0,3]);
+      }else{
+        card('A shield for the watch',['Available','0 / 2 · Find the merchant','1 / 2 · Find Vale','Ready to turn in','Collected'][stage],
+          'Collect a leather strap from the plaza merchant and a buckle from Vale. Turn in here, after battle or at the plaza smith for 25 gold.',
+          stage===0?'Accept quest':stage===3?'Turn in':'',()=>stage===3?QuestBook.claim(h,mapId,'shield'):GameProgress.save({...w,shieldStage:1})?'':'Could not save errand.',[Math.max(0,Math.min(2,stage-1)),2]);
+        for(const id of Object.keys(Chronicle.modes))if(id!=='daily')mode(id);
+      }
     }
     function settings(){
       panel('Lobby settings');
@@ -159,6 +308,8 @@ window.LobbyHome = (() => {
       choice('Time of day',Object.keys(LobbyStage.hours),stage.state.time,v=>stage.atmosphere(v,stage.state.weather));
       choice('Weather',LobbyStage.weather,stage.state.weather,v=>stage.atmosphere(stage.state.time,v));
       if(actions.options)button('Game options',()=>{dialog.close();actions.options()});
+      if(!online&&window.DragonknightNative?.checkForUpdates)
+        button('Check for updates',()=>document.getElementById('checkUpdatesBtn').click());
       if(actions.quit)button('Quit game',()=>{dialog.close();actions.quit()});
       if(online)button('Room settings',()=>{dialog.close();actions.party()});
       button('Done',()=>dialog.close()).className='done';
@@ -178,10 +329,11 @@ window.LobbyHome = (() => {
     $('btn-coop').onclick=actions.party;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
-    $('btn-quests').onclick=$('home-rewards').onclick=quests;
+    $('btn-quests').onclick=$('home-rewards').onclick=()=>quests();
     $('btn-forge').onclick=$('home-gems').onclick=forge;
-    $('btn-options').onclick=$('home-status').onclick=settings;
-    $('home-profile').onclick=$('home-inspect').onclick=()=>inspect(roster.find(p=>p.self));
+    $('btn-options').onclick=settings;
+    $('home-status').onclick=online?actions.party:actions.town;
+    $('home-profile').onclick=$('home-inspect').onclick=biography;
     function update(players,id,room){
       roster=players;mapId=id;
       const me=players.find(p=>p.self);
@@ -198,9 +350,9 @@ window.LobbyHome = (() => {
       $('home-coins').textContent=amount(GameProgress.read().coins);
       $('home-shards').textContent=amount(hero?.shards||0);
       $('home-map').textContent=map.name;
-      $('home-mission').textContent=room?((room.mode==='hub'?'Social hub':'Arena')+' · '+room.difficulty):
+      $('home-mission').textContent=room?((room.mode==='hub'?'Hometown':'Arena')+' · '+room.difficulty):
         ((hero?.mode&&hero.mode!=='campaign'?Chronicle.modes[hero.mode]?.[0]:'10 waves')+' · '+GamePreferences.read().difficulty);
-      $('home-status').textContent=room?'Room '+room.room+' · '+players.length+' / '+room.maxPlayers+' connected':'Solo adventure';
+      $('home-status').textContent=room?'Room '+room.room+' · '+players.length+' / '+room.maxPlayers+' connected':'Visit Hometown  ›';
       if(room){
         $('home-count').textContent=players.length+'/'+room.maxPlayers;
         const layout=home.querySelector('.lobby-layout');
@@ -220,12 +372,43 @@ window.LobbyHome = (() => {
           if(b.id!=='readyBtn')b.disabled=!!room.countdown;
         }
       }
-      const contract=hero?.contracts?.[id];
-      home.querySelector('.new').hidden=online||!contract||contract.done||contract.count<8;
+
+      home.querySelector('.new').hidden=!QuestBook.ready(hero,id).length;
       stage.setVisible(true);
-      stage.update(players,id,room);
+      stage.update(players,id,room || {mode:"solo"});
     }
-    return {update,emote:stage.emote,hide(){dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
+    let pending=null;
+    function cancelEntry(){
+      if(!pending)return;
+      clearTimeout(pending.timer);
+      pending.layout.inert=false;
+      pending.cancel.remove();
+      document.removeEventListener('keydown',escapeEntry);
+      pending=null;
+      stage.update(roster,mapId,{mode:'solo'});
+    }
+    function escapeEntry(e){
+      if(e.key==='Escape'){e.preventDefault();cancelEntry()}
+    }
+    function enterPortal(town,launch){
+      if(pending||online)return;
+      const layout=home.querySelector('.lobby-layout');
+      const cancel=document.createElement('button');
+      cancel.className='portal-cancel';
+      cancel.textContent='Cancel';
+      cancel.onclick=cancelEntry;
+      home.append(cancel);
+      layout.inert=true;
+      cancel.focus();
+      document.addEventListener('keydown',escapeEntry);
+      const endsAt=performance.now()+3000;
+      stage.update(roster,mapId,{mode:'solo',town,countdown:{endsAt}});
+      pending={layout,cancel,timer:setTimeout(()=>{
+        cancelEntry();
+        launch();
+      },6500)};
+    }
+    return {update,enterPortal,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
   }
   return {markup,mount};
 })();

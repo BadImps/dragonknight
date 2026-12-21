@@ -785,7 +785,9 @@ window.GameVillagers = (() => {
     function addPatrols(){
       if(patrols.length)return;
       for(const [i,role] of ['Guard','Merchant'].entries()){
-        const route=homes[i]?.route;
+        const route=opts.town ? (i ?
+          [{x:-6,z:3},{x:-6,z:-5},{x:1,z:-6}] :
+          [{x:3,z:-4},{x:4,z:0},{x:3,z:4}]) : homes[i]?.route;
         if(!route || route.length<2)continue;
         const limb=A.person(i?'woman':'townsman',i?1.75:1.95);
         if(!limb)continue;
@@ -870,7 +872,13 @@ window.GameVillagers = (() => {
 
     /* ---- staff at districts ---- */
     const shelters = routes.map(r=>r.route[0]);
-    for (const spec of plan.staff || []) {
+    const staff = opts.town ? [
+      {id:'smith-plaza',work:'hammer',model:'townsman',height:1.86,tool:'hammer',x:0,z:-4,yaw:0,anvil:true},
+      {id:'merchant-plaza',work:'vend',model:'woman',height:1.75,x:-4,z:-3,yaw:0},
+      {id:'woodcutter-plaza',work:'chop',model:'townsman',height:1.8,tool:'axe',x:-7,z:6,yaw:1},
+      ...plan.staff
+    ] : plan.staff;
+    for (const spec of staff || []) {
       const limb = A.person(spec.model, spec.height);
       if (!limb) continue;
       const rig = makeRig(limb);
@@ -1210,11 +1218,54 @@ window.GameVillagers = (() => {
       }
     }
 
+    // Sample a round trip directly at the room playhead. No per-device timers
+    // or accumulated movement, including after late joins and backgrounding.
+    function townWalker(v,time) {
+      if (!v.trip) {
+        const nodes=v.route.concat(v.route.slice(0,-1).reverse());
+        let length=0;
+        const legs=[];
+        for(let i=1;i<nodes.length;i++){
+          const a=nodes[i-1],b=nodes[i],dx=b.x-a.x,dz=b.z-a.z;
+          const duration=Math.hypot(dx,dz)/1.35;
+          if(!duration)continue;
+          legs.push({a,dx,dz,duration,start:length,yaw:Math.atan2(dx,dz)});
+          length+=duration;
+          if(i===v.route.length-1)length+=3;
+        }
+        v.trip={legs,period:length+2};
+      }
+      const {legs,period}=v.trip;
+      if(!legs.length)return;
+      const t=(time+v.seed*2)%period;
+      let leg=legs[0];
+      for(const next of legs){if(next.start>t)break;leg=next;}
+      const f=Math.min(1,(t-leg.start)/leg.duration);
+      v.x=leg.a.x+leg.dx*f;v.z=leg.a.z+leg.dz*f;
+      v.yaw=leg.yaw;v.clock=time;v.phase=time*TAU*1.45+v.seed;
+      v.state=f<1?'walk':'idle';
+      if(f<1)poseWalk(v.rig.pose,v,false);
+      else poseIdle(v.rig.pose,v,time,false);
+      applyPose(v.rig,v.rig.pose);
+      v.visible=v.anchor.visible=true;
+      v.anchor.position.set(v.x,0,v.z);
+      v.anchor.rotation.y=v.yaw;
+    }
+
     let threat = false, lastTime = null;
     function update(time) {
       const dt = lastTime === null ? 0.016 : clamp(time - lastTime, 0, 0.1);
       lastTime = time;
       if (dt <= 0) return;
+      if(opts.town){
+        for(const v of patrols)townWalker(v,time);
+        for(const v of people){
+          if(v.kind==='resident')townWalker(v,time);
+          else {v.clock=time;updateWorker(v,dt,false);}
+        }
+        for(const a of animals)updateRoamer(a,dt,false);
+        return;
+      }
       for (const pair of visits) updateVisit(pair,dt);
       for(const v of patrols){v.clock+=dt;updateResident(v,dt,false);}
       for (const v of people) {

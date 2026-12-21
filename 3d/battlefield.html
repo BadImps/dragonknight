@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a0b18">
 <title>Dragonknight — Battlefields</title>
-<link rel="stylesheet" href="ui/menu.css?v=12">
+<link rel="stylesheet" href="ui/menu.css?v=13">
 <style>
 :root{
   color-scheme:dark;
@@ -89,21 +89,68 @@ h1,h2,p,dl,dd{margin:0}
   .title{font-size:24px}
   .subtitle{font-size:12px;margin:8px 0}
 }
-@media(min-width:700px) and (pointer:fine){
-  html,body{background:radial-gradient(60% 60% at 50% 45%,#2a1c32,#0e0914 78%)}
-  .main-menu-root{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:430px;height:min(920px,94vh);overflow:hidden;border-radius:26px;padding:12px;box-shadow:0 0 0 8px #16121f,0 0 0 9px rgba(212,170,100,.5),0 34px 90px rgba(8,2,7,.75)}
-  .menu-card{padding:24px 20px;max-height:calc(min(920px,94vh) - 24px)}
+@font-face{font-family:LobbyDisplay;src:url(ui/lobby-assets/cinzel-latin-800-normal.woff2);font-weight:800}
+@font-face{font-family:LobbyUI;src:url(ui/lobby-assets/barlow-latin-600-normal.woff2);font-weight:600}
+:root{--display:LobbyDisplay,serif;--ui:LobbyUI,sans-serif}
+.main-menu-root{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.menu-root-inner{margin:auto;max-width:540px}
+.menu-card{display:grid;gap:10px;padding:14px;font:600 15px var(--ui);background:linear-gradient(150deg,#422d40fa,#1c1626fa 74%);border:1px solid #d4aa648c;border-radius:20px;max-height:calc(100dvh - 24px)}
+.menu-card::after{display:none}
+header{display:flex;align-items:center;gap:12px;text-align:left}
+header img{border-radius:12px;width:42px;height:42px}
+.eyebrow{display:block;font:600 12px var(--ui);letter-spacing:.09em;margin:0}
+.title{font:800 clamp(16px,4.7vw,22px) var(--display);letter-spacing:0}
+.preview-stage{height:clamp(150px,29dvh,320px)}
+.map-head{margin:0;align-items:center}
+.map-head h2{font-size:20px;letter-spacing:0}
+.map-head span{text-align:right;font-size:13px;max-width:48%}
+.lands{min-width:0;display:grid;gap:10px;align-content:center}
+.stage-list{margin:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.stage{padding:10px;min-height:60px;background:linear-gradient(155deg,#493349,#251b30);border-color:#b58d5966}
+.stage[aria-pressed=true]{background:linear-gradient(135deg,#825334,#432536);border-color:#ffce7e;box-shadow:inset 0 0 0 1px #ffc36a}
+.stage.locked{filter:none}
+.stage .swatch{opacity:.8;inset:10px auto 10px 7px;width:4px;border-radius:5px}
+.stage .copy{padding-left:7px}
+.stage strong{font:600 16px var(--ui);letter-spacing:0}
+.stage small,.hint{font:600 12px var(--ui);letter-spacing:0;color:#ddc8b3}
+.stage:not(.locked) small{color:#a3efc6}
+.lock-notice,.hint{margin:0}
+details{background:#21172488;border-radius:12px;text-align:left;padding:0 12px}
+summary{cursor:pointer;color:#ffd795;padding:11px 0}
+.details{font-size:13px;margin:0;padding-bottom:12px}
+.menu-actions{display:grid;grid-template-columns:1.7fr 1fr;margin:0}
+.menu-actions .btn{font:600 15px var(--ui);letter-spacing:0;text-transform:none;padding:6px;border-radius:12px}
+.menu-actions .primary{background:linear-gradient(#ffe6a6,#efab51);color:#321c22}
+@media(min-width:720px),(min-width:520px) and (orientation:landscape){
+ .menu-root-inner{max-width:1040px}
+ .menu-card{grid-template-columns:1fr 1.05fr;grid-template-rows:auto minmax(120px,1fr) auto;height:min(640px,calc(100dvh - 24px));gap:12px 20px;padding:18px}
+ .lands{grid-area:1/2/4/3;overflow:auto;align-content:safe center;padding:3px}
+ .preview-stage{height:100%;min-height:0}
+ .stage{min-height:clamp(54px,12dvh,90px)}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .menu-card{padding:10px;gap:6px 12px}
+ .lands,.stage-list{gap:5px}
+ .stage{padding:5px 9px;min-height:46px}
+ .stage strong{font-size:14px}
+ .title,.map-head h2{font-size:16px}
+ .hint{display:none}
+ header img{width:34px;height:34px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#backBtn{flex:none;min-height:38px;padding:6px 12px;letter-spacing:0;font-size:14px}
+.menu-card header img{display:none}
+.menu-actions{grid-template-columns:1fr}
 </style>
 </head>
 <body>
 <div class="main-menu-root">
   <div class="menu-root-inner">
     <section class="menu-card" aria-label="Battlefield selection">
-      <p class="eyebrow">A dragon sits on every throne</p>
-      <h1 class="title">CHOOSE YOUR<br><span>BATTLEFIELD</span></h1>
-      <p class="subtitle">Clear all 10 waves and reach the lifetime gold target to open the next land.</p>
+      <header><button class="btn ghost" id="backBtn" type="button">‹ Home</button><img src="icon.png?v=dragon" alt=""><div>
+        <p class="eyebrow">Dragonknight</p>
+        <h1 class="title">Choose your battlefield</h1>
+      </div></header>
 
       <div class="preview-stage">
         <canvas id="mapCanvas" role="img" aria-label="3D preview of the battlefield"></canvas>
@@ -114,20 +161,31 @@ h1,h2,p,dl,dd{margin:0}
         <h2 id="mapName">Highland Q</h2>
         <span id="mapBlurb">Windswept green heights</span>
       </div>
-      <p id="lockNotice" class="lock-notice hidden"></p>
-      <dl id="mapDetails" class="details"></dl>
-
+      <div class="lands">
       <div id="stageList" class="stage-list" role="group" aria-label="Battlefields"></div>
+      <p id="lockNotice" class="lock-notice hidden" role="status"></p>
+      <details><summary>Battlefield details</summary>
+        <dl id="mapDetails" class="details"></dl>
+      </details>
 
       <div class="menu-actions">
         <button class="btn primary wide" id="chooseBtn">Choose battlefield</button>
-        <button class="btn ghost wide" id="backBtn">‹ Back to home</button>
+
       </div>
       <p class="hint">Spending gold never reduces your unlock progress.</p>
+      </div>
     </section>
   </div>
 </div>
 
+<script>
+  function backToHome(){
+    const target=new URL('index.html',location.href);
+    location.replace(target.href);
+  }
+  document.getElementById('backBtn').onclick=backToHome;
+  addEventListener('keydown',event=>{if(event.key==='Escape')backToHome()});
+</script>
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
@@ -147,7 +205,11 @@ h1,h2,p,dl,dd{margin:0}
 <script src="render-budget.js?v=1"></script>
 <script src="progression.js?v=5"></script>
 <script src="warband.js?v=2"></script>
-<script src="sim/coop.js?v=7"></script>
-<script src="battlefield.js?v=5"></script>
+<script src="sim/skies.js?v=1"></script>
+<script src="sim/fieldcraft.js?v=1"></script>
+<script src="sim/village-events.js?v=1"></script>
+<script src="sim/world-hunt.js?v=1"></script>
+<script src="sim/coop.js?v=305"></script>
+<script src="battlefield.js?v=307"></script>
 </body>
 </html>

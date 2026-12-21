@@ -1,0 +1,60 @@
+@font-face{font-family:LobbyDisplay;src:url(lobby-assets/cinzel-latin-800-normal.woff2);font-weight:800}
+@font-face{font-family:LobbyUI;src:url(lobby-assets/barlow-latin-600-normal.woff2);font-weight:600}
+:root{--display:LobbyDisplay,serif;--ui:LobbyUI,sans-serif}
+#app{inset:0;transform:none;width:auto;height:auto;border-radius:0;box-shadow:none;overflow:auto}
+#app .menu-root-inner{max-width:540px}
+#selectionPanel{padding:16px;gap:8px;background:linear-gradient(150deg,#422d40f7,#1c1626fa 74%);border:1px solid #d4aa648c;border-radius:20px;height:min(900px,calc(100dvh - 40px));max-height:none}
+#selectionPanel>*{margin:0;min-width:0}
+#selectionPanel::before,#selectionPanel::after,#hint:empty{display:none}
+.hero-header{display:flex;gap:12px;align-items:center;text-align:left}
+.hero-header img{width:42px;height:42px;border-radius:12px}
+.hero-header .title{font:800 clamp(17px,4.7vw,23px)/1.2 var(--display);letter-spacing:0}
+.hero-header .eyebrow{display:block;font:600 12px var(--ui);letter-spacing:.09em;margin:0}
+.hero-header .subtitle{margin-left:auto;font:600 13px var(--ui)}
+#selectionPanel .hero-identity h2{color:#ffe5b5;overflow-wrap:anywhere}
+#selectionPanel .character-stage{background:radial-gradient(ellipse at 50% 72%,#d99966,#79455a 46%,#291e34 90%);min-height:158px}
+#selectionPanel .character-stage:after{background:#ffc46c44;box-shadow:0 0 15px #ffb14b88,inset 0 0 14px #ffcb77}
+#selectionPanel .stage-tools button,#selectionPanel .battlefield-tile,#selectionPanel .character,#adventureMode{background:linear-gradient(155deg,#493349,#251b30);border:1px solid #b58d5966;color:#ffeaca;border-radius:12px}
+#selectionPanel .character[aria-pressed=true]{background:linear-gradient(135deg,#825334,#432536);border-color:#ffce7e;box-shadow:inset 0 0 0 1px #ffc36a}
+#selectionPanel .character-name{color:#fff2d9;font:600 15px var(--ui)}
+#selectionPanel .character-zone{max-width:100%}
+#selectionPanel .portrait{overflow:hidden;border-radius:10px}
+.portrait img{width:100%;height:100%;object-fit:cover}
+#selectionPanel .menu-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+#selectionPanel .btn{font:600 16px var(--ui);letter-spacing:0;border-radius:12px;min-height:42px;padding:7px;text-transform:none}
+#enterWorld{background:linear-gradient(#ffe6a6,#efab51);color:#321c22}
+#adventureMode{padding:7px;max-width:48%;background-color:#291e34}
+#selectionPanel .utility-row{display:flex;justify-content:space-between;align-items:center}
+#selectionPanel .hint{display:none}
+@media(max-width:719px) and (orientation:portrait), (max-width:519px){
+  #selectionPanel{padding:12px;height:calc(100dvh - 26px);gap:6px}
+  #rosterList{flex-direction:row;overflow:auto;gap:5px;max-height:none;padding:2px;min-height:76px}
+  #rosterList .character{flex:0 0 calc((100% - 20px)/5);min-width:52px;flex-direction:column;padding:5px 1px;gap:3px;justify-content:center}
+  #rosterList .portrait{width:38px;height:38px;flex:none}
+  #rosterList .character-copy{display:block;width:100%;text-align:center}
+  #rosterList .character-name{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px}
+  #rosterList .character-meta,#rosterList .character-zone,.hero-header .subtitle{display:none}
+}
+@media(min-width:720px),(min-width:520px) and (orientation:landscape){
+  #app .menu-root-inner{max-width:1040px}
+  #selectionPanel{display:grid;grid-template-columns:1fr 1.1fr;grid-template-rows:auto auto minmax(110px,1fr) auto auto auto;column-gap:20px;height:min(740px,calc(100dvh - 40px))}
+  .hero-header{grid-area:1/1}
+  #selectionPanel .hero-identity{grid-area:2/1}
+  #selectionPanel .character-stage{grid-area:3/1/5/2;min-height:110px}
+  #nameEntry,#nameManage{grid-area:5/1}
+  #selectionPanel .utility-row{grid-area:6/1}
+  #selectionPanel .roster-label{grid-area:1/2}
+  #rosterList{grid-area:2/2/4/3;max-height:none}
+  #rosterList .character{flex:1 0 54px}
+  #battlefieldTile{grid-area:4/2}
+  #selectionPanel .campaign-status{grid-area:5/2}
+  #selectionPanel .menu-actions{grid-area:6/2}
+}
+@media(max-height:500px){
+  #selectionPanel{padding:10px;gap:5px 12px;height:calc(100dvh - 26px);grid-template-rows:auto auto minmax(56px,1fr) auto auto auto}
+  #selectionPanel .character-stage{min-height:90px}
+  #selectionPanel .menu-actions{padding:0}
+  .hero-header img{width:30px;height:30px}
+  .hero-header .title{font-size:17px}
+  .hero-header .eyebrow,.hero-header .subtitle,.hero-title{display:none}
+}

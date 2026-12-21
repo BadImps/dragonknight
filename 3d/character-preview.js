@@ -84,24 +84,20 @@ window.CharacterPreview = (() => {
   }
 
   function equip(root, weapon, donor) {
-    if (weapon === 'sword' && !root.getObjectByName('1H_Sword')) {
-      let slot;
-      root.traverse(o => { if (/^handslot[._]?r$/i.test(o.name)) slot = o; });
-      const sword = donor.scene.getObjectByName('1H_Sword');
-      if (slot && sword) slot.add(sword.clone());
-    }
-    root.traverse(slot => {
-      if (!/^handslot[._]?[lr]$/i.test(slot.name)) return;
-      const name = /l$/i.test(slot.name)
-        ? (weapon === 'sword' ? 'Badge_Shield'
-          : weapon === 'dual-knives' ? 'Knife_Offhand' : null)
-        : { sword: '1H_Sword', greatsword: '2H_Sword', greataxe: '2H_Axe',
-            knife: 'Knife', 'dual-knives': 'Knife', crossbow: '2H_Crossbow', staff: '2H_Staff',
-            wand: '1H_Wand' }[weapon];
-      for (const child of [...slot.children]) {
-        if (!child.isBone && child.name !== name) slot.remove(child);
+    const hands=[];
+    root.traverse(o=>{if(/^handslot[._]?[lr]$/i.test(o.name))hands.push(o);});
+    const rightName={sword:'1H_Sword',greatsword:'2H_Sword',greataxe:'2H_Axe',knife:'Knife',
+      'dual-knives':'Knife',crossbow:'2H_Crossbow',staff:'2H_Staff',wand:'1H_Wand'}[weapon];
+    for(const slot of hands){
+      const left=/l$/i.test(slot.name);
+      const name=left?(weapon==='sword'?'Badge_Shield':weapon==='dual-knives'?'Knife_Offhand':null):rightName;
+      let chosen=name&&slot.children.find(o=>o.name===name);
+      if(name&&!chosen){
+        const source=donor.scene.getObjectByName(name);
+        if(source){chosen=source.clone(true);slot.add(chosen);}
       }
-    });
+      for(const child of [...slot.children])if(!child.isBone&&child!==chosen)slot.remove(child);
+    }
   }
 
   function makeInstance(gltf, spec, donor) {

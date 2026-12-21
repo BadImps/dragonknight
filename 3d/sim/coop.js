@@ -12,6 +12,10 @@
    ENEMY_STATS = ENEMY_TYPES + DRAGON_TYPES). Update both together.
    ============================================================ */
 (function (root) {
+  const skies=typeof module!=='undefined'?require('./skies.js'):root.HighlandSkies;
+  const hunt=typeof module!=='undefined'?require('./world-hunt.js'):root.WorldHunt;
+  const events=typeof module!=='undefined'?require('./village-events.js'):root.VillageEvents;
+  const field=typeof module!=='undefined'?require('./fieldcraft.js'):root.Fieldcraft;
   const TAU = Math.PI * 2;
   const ARENA_R = 76;
   const MAX_WAVE = 10;
@@ -95,6 +99,11 @@
     const difficulty = DIFFICULTY[options.difficulty] ? options.difficulty : 'Normal';
     const seed = (Number(options.seed) >>> 0) || 1;
     return {
+      skies: skies.create(Date.now()),
+      town: options.town === true,
+      hunt: options.town ? hunt.create() : null,
+      event: options.town ? events.create() : null,
+      field: options.town ? field.create() : null,
       map: {
         id: map.id || 'highland',
         enemies: (map.enemies || DEFAULT_MAP.enemies).slice(),
@@ -133,6 +142,14 @@
       kills: 0, damageDealt: 0, revives: 0, downed: false, reviveTimer: 0, aid: 0, offline: false,
       input: { moveX: 0, moveZ: 0, attack: false, potion: false, seq: 0 },
     };
+    if (world.town) {
+      // Stagger rows at the square, including guests joining a running town.
+      const row = Math.floor(slot / 4);
+      player.x = [-1.35,1.35,-.95,1.75][slot % 4];
+      player.z = (slot % 4 >= 2 ? -1.25 : 1.25) + [0, 6, -6][row];
+      player.facing = 0;
+      world.navigation?.place(player);
+    }
     world.players.set(player.id, player);
     return player;
   }
@@ -145,6 +162,7 @@
     const player = world.players.get(id);
     if (!player) return false;
     input = input || {};
+    if(world.field)field.request(world,player,input.fieldAction);
     const axis = value => Number.isFinite(+value) ? clamp(+value, -1, 1) : 0;
     let moveX = axis(input.moveX), moveZ = axis(input.moveZ);
     const length = Math.hypot(moveX, moveZ);
@@ -152,6 +170,7 @@
     player.input = {
       moveX, moveZ,
       attack: !!input.attack,
+      hunt: Number.isSafeInteger(input.hunt)?input.hunt:null,
       potion: !!input.potion,
       seq: Number.isInteger(input.seq) ? input.seq : player.input.seq,
     };
@@ -296,6 +315,7 @@
     world.tick++;
 
     for (const player of world.players.values()) {
+      if(world.field)field.step(world,player,dt);
       if (player.offline) continue;
       if (player.downed) {
         recover(world, player, dt);
@@ -317,6 +337,7 @@
         player.x *= limit / distance;
         player.z *= limit / distance;
       }
+      if(world.town) continue;
       player.attackCd = Math.max(0, player.attackCd - dt);
       if (input.attack && player.attackCd <= 0) attack(world, player);
       if (input.potion) {
@@ -328,6 +349,11 @@
       }
     }
 
+    if(world.event){
+      const party=[...world.players.values()];
+      hunt.step(world.hunt,party,dt);
+      if(world.hunt.phase==='roaming')events.step(world.event,party,dt);
+    }
     world.fireballs=world.fireballs.filter(shot=>advanceShot(world,shot,dt));
     for (const enemy of world.enemies) {
       if (enemy.dead) continue;
@@ -402,6 +428,9 @@
 
   function snapshot(world) {
     return {
+      ...(world.hunt?{hunt:hunt.snapshot(world.hunt)}:{}),
+      ...(world.event?{event:events.snapshot(world.event)}:{}),
+      ...(world.field?{field:field.snapshot(world.field,world.time)}:{}),
       mapId: world.map.id,
       difficulty: world.difficulty,
       time: round2(world.time),
@@ -412,6 +441,7 @@
       won: world.waveState === 'won',
       players: [...world.players.values()].map(player => ({
         id: player.id, name: player.name, loadout: player.loadout,
+        ...(player.job?{job:{id:player.job.id,finish:player.job.finish}}:{}),
         relic: player.relic,
         x: round2(player.x), z: round2(player.z), facing: round2(player.facing),
         swing: player.swing, strikeFacing: round2(player.strikeFacing),
@@ -431,7 +461,7 @@
   }
 
   const api = {
-    ARENA_R, MAX_WAVE, WAVE_DELAY, REVIVE_TIME,
+    skies, ARENA_R, MAX_WAVE, WAVE_DELAY, REVIVE_TIME,
     HERO, DIFFICULTY, ENEMY_STATS,
     createWorld, addPlayer, removePlayer, applyInput,
     startRun, startWave, spawnEnemy, enemyStats,

@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.png">
 <title>Dragonknight — Co-op Online</title>
+<link rel="stylesheet" href="ui/menu.css?v=14">
+<link rel="stylesheet" href="armory.css">
 <style>
   :root { color-scheme: dark;
     --gold: #ffd795; --gold-deep: #e59a4f; --red: #ff5f87; --ember: #ff9d6e;
@@ -27,7 +29,7 @@
   canvas.webgl { position: fixed; inset: 0; display: block; z-index: 0; }
   .hidden { display: none !important; }
   /* Golden-hour storybook backdrop shared with the hub and character select. */
-  .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow-y: auto;
+  .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow-y: auto; min-width: 0;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     background:
       radial-gradient(circle at 50% 34%, rgba(255, 228, 174, .52) 0, rgba(255, 192, 124, .28) 8%, rgba(255, 166, 112, .12) 22%, transparent 44%),
@@ -35,7 +37,7 @@
       radial-gradient(70% 56% at 92% 8%, rgba(148, 98, 158, .36), transparent 62%),
       radial-gradient(110% 55% at 50% 108%, #130b1c 10%, transparent 72%),
       linear-gradient(180deg, #5d3c56 0%, #88596a 22%, #c98670 44%, #6b4360 64%, #2c1c37 84%, var(--ink) 100%); }
-  .card { position: relative; width: min(520px, 100%); margin: auto; padding: 32px 28px; text-align: center;
+  .card { position: relative; width: 100%; max-width: min(520px, calc(100vw - 32px)); min-width: 0; margin: auto; padding: 32px 28px; text-align: center;
     border: 1px solid var(--border); border-radius: 18px;
     background:
       radial-gradient(120% 70% at 50% -12%, rgba(255, 196, 120, .2), transparent 56%),
@@ -45,7 +47,7 @@
   .card::before { content: ""; position: absolute; inset: 7px; border: 1px solid var(--line-soft); border-radius: 13px; pointer-events: none; }
   .card::after { content: ""; position: absolute; top: -6px; left: 50%; width: 10px; height: 10px; margin-left: -5px;
     background: linear-gradient(135deg, #fff1bd, #ffb347); transform: rotate(45deg); box-shadow: 0 0 16px rgba(255, 186, 100, .85); }
-  h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(32px, 8vw, 48px); line-height: .98; letter-spacing: .05em;
+  h1 { margin: 0; max-width: 100%; overflow-wrap:anywhere; font-family: var(--display); font-weight: 800; font-size: clamp(32px, 8vw, 48px); line-height: .98; letter-spacing: .05em;
     color: #ffe9be; text-shadow: 0 3px 0 #491e1e, 0 6px 16px rgba(35, 12, 19, .9); }
   h1 span { color: var(--gold); }
   .subtitle { color: var(--muted); font-size: 13px; letter-spacing: .05em; margin: 14px 0 22px;
@@ -208,19 +210,55 @@
     pointer-events:auto; background:linear-gradient(155deg,#4a2c44,#241726); color:#ffe3a9; border-color:var(--gold);
     box-shadow:inset 0 1px 0 #fff1c72e,0 0 18px #ffb96633,0 6px 14px #08020788; padding:10px 14px 10px 28px; font-size:12px; }
   #portalBtn small { display:block; color:#ffcf8a; font-size:10px; margin-top:4px; letter-spacing:.08em; }
-  #portal { max-height:92dvh; overflow:auto; color:var(--text); }
   #portal::backdrop { background:#120a18c7; backdrop-filter:blur(5px); }
-  #company { max-height:88dvh; overflow:auto; color:var(--text); }
+  :is(#company,#portal) {
+    position:fixed; inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    margin:auto; width:min(520px,calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding:18px; overflow:hidden; color:var(--text);
+  }
+  :is(#company,#portal)[open] {display:flex;flex-direction:column;gap:8px}
+  :is(#company,#portal) h2 {margin:0;color:var(--gold);font-size:20px}
+  #companyList, #portalList {overflow-y:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+  #company #socialNotice {margin:0;overflow-wrap:anywhere}
+  #company #socialNotice:empty {display:none}
+  #companyActions {display:flex;justify-content:center;gap:4px}
+  #company #companyClose {flex:1;max-width:160px}
+  #companyPlayers p:not(.hint) {display:flex;align-items:center;flex-wrap:wrap;text-align:left;border-top:1px solid var(--line-soft);padding-top:6px}
+  #companyPlayers p strong {flex:1;min-width:68px;margin:0;padding-left:6px}
+  @media(max-width:460px){
+    #companyPlayers p:not(.hint){justify-content:center;text-align:center}
+    #companyPlayers p strong{flex-basis:100%;padding:0}
+  }
+  @media(max-height:440px){
+    :is(#company,#portal) {padding:12px 16px;gap:4px}
+    #company #companyPlayers p {margin:2px 0;padding-top:2px}
+  }
   #company::backdrop { background:#120a18c7; backdrop-filter:blur(5px); }
-  #company .btn { min-height:36px; padding:8px 14px; font-size:11px; margin:3px; }
-  #company .btn::before { display:none; }
+  :is(#company,#portal) .btn { min-height:36px; padding:8px 14px; font-size:11px; margin:3px; }
+  :is(#company,#portal) .btn::before { display:none; }
   #companyPlayers p { margin:8px 0; overflow-wrap:anywhere; }
   #companyPlayers strong { display:block; margin-bottom:5px; color: var(--gold); }
+  @media (orientation:landscape) {
+    #chat.collapsed {top:max(68px,env(safe-area-inset-top));bottom:auto}
+  }
   #chat.collapsed #chatLog, #chat.collapsed #chatForm { display:none; }
   #chat .chat-head { background: rgba(25, 17, 32, .72); padding: 4px 10px; border-radius: 12px; gap: 4px; border: 1px solid var(--line-soft); }
   #chat .chat-head button { min-height: 30px; letter-spacing: .02em; color: #fff4de; }
   #chat.scope #scope { color: var(--gold); }
-  #portal h2 { margin:0; color:var(--gold); font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: .03em; }
+  #portalActions {display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+  #portalActions .btn {flex:1 1 40%;margin:0;padding-inline:6px;letter-spacing:.04em}
+  #portalList .field {margin:6px 0;min-width:0}
+  #portalList .hint {margin:0 0 6px}
+  #portalList select {min-height:38px;margin-top:4px;padding:6px 10px;font-size:13px}
+  #portalList .row .field {flex:1 1 0}
+  #portalList #partyList {margin:4px 0}
+  #portalList #partyList li {padding:5px 0}
+  @media(min-width:500px){
+    #portalFields {display:grid;grid-template-columns:1.1fr 1.6fr;gap:10px}
+    #portalActions .btn {flex:1 1 auto}
+    #portalList #partyList {display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+  }
   #partyList, #highlights { padding:0; margin:12px 0; list-style:none; }
   #partyList li, #highlights li { display:flex; justify-content:space-between; align-items:center; gap:10px;
     text-align:left; padding:10px 0; font-size:14px; border-bottom:1px solid var(--line-soft); overflow-wrap:anywhere; }
@@ -234,13 +272,6 @@
   @media(max-height:520px){
     #chatLog{max-height:12vh}
     #chat{bottom:152px;width:min(260px,35vw);gap:3px;padding:5px}
-    #portal .btn{min-height:38px;padding-block:7px}
-    #portal{padding:16px 20px}
-    #portal .field{margin:5px 0}
-    #partyList li{padding:5px 0}
-    #partyList{margin:4px 0}
-    #partyReady,#partyLeave{width:48%;display:inline-block}
-    #partyLaunch{width:100%}
   }
   #toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 8px); z-index: 30; max-width: 90vw;
     padding: 10px 18px; border-radius: 999px; border: 1px solid var(--border); background: linear-gradient(155deg, rgba(57, 44, 64, .97), rgba(25, 22, 32, .97));
@@ -275,27 +306,31 @@
   </defs>
 </svg>
 
-<link rel="stylesheet" href="ui/lobby.css?v=27">
+<link rel="stylesheet" href="ui/lobby.css?v=304">
 <div id="lobby" class="screen">
   <div class="card">
-    <h1>DRAGON<br><span>KNIGHT</span></h1>
-    <p class="subtitle">Co-op online · fight the horde together</p>
-
+    <header class="party-title"><button id="backBtn">‹ Home</button><h1>Party</h1><span data-emblem="users-round"></span></header>
     <div id="joinPanel">
+      <section class="party-hero">
+        <div class="party-profile"><img id="partyFace" alt=""><div><small>Your hero</small><strong id="partyClass"></strong></div></div>
       <div class="row">
         <label class="field">Name
           <input id="playerName" maxlength="18" autocomplete="off" placeholder="Knight">
         </label>
         <label class="field">Room code
-          <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Join code">
+          <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Code">
         </label>
       </div>
-      <label class="list-choice"><input type="checkbox" id="listed">Show my room code in nearby listings</label>
+      <label class="list-choice"><input type="checkbox" id="listed">List my room nearby</label>
+      </section>
+      <section class="party-connect">
+        <nav id="partyMethods" aria-label="Connection method"></nav>
+        <div class="party-content">
       <section id="hostPanel" class="hidden" aria-labelledby="hostTitle">
         <h2 id="hostTitle">Host on this phone</h2>
         <p class="hint" id="hostInfo" role="status">Use the same Wi-Fi or hotspot. Hosting generates a new code.</p>
         <button type="button" class="btn primary wide" id="hostBtn">Host on this phone</button>
-        <label class="field">Host IP address (if not found below)
+        <label class="field">Host IP address
           <input id="hostIp" inputmode="decimal" autocomplete="off" placeholder="192.168.1.5">
         </label>
         <button type="button" id="joinPhone" class="btn wide">Join phone by code</button>
@@ -306,20 +341,19 @@
         <div id="nearbyList"></div>
         <button type="button" class="btn ghost wide" id="nearbyRefresh">Scan again</button>
       </section>
-      <details id="manualServer" open>
-        <summary>Connect by server address</summary>
+      <section id="manualServer">
+        <h2>Server room</h2><p class="hint">Enter a code to join, or leave it blank to create a room.</p>
         <label class="field">Server
           <input id="serverUrl" spellcheck="false" autocomplete="off" placeholder="ws://192.168.1.10:8787/ws">
         </label>
-        <button class="btn primary wide" id="joinBtn">Join / Create room</button>
+        <button class="btn primary wide" id="joinBtn">Join or create room</button>
         <button class="btn wide" id="browseBtn">Browse rooms</button>
         <div class="room-results" id="manualResults" role="status"></div>
-      </details>
+      </section>
+        </div>
+      </section>
     </div>
-
     <p id="lobbyStatus" role="status"></p>
-    <p class="hint">Share the code with your party. Keep the host app open during play.</p>
-    <button class="link" id="backBtn">‹ Back to game</button>
   </div>
   <div id="roomPanel" class="hidden"></div>
   <dialog class="home-dialog" id="room-tools" aria-labelledby="roomCodeLabel">
@@ -328,7 +362,7 @@
     <div class="row">
       <label class="field">Battlefield<select id="mapSelect"></select></label>
       <label class="field">Difficulty<select id="difficultySelect"><option>Easy</option><option selected>Normal</option><option>Hard</option></select></label>
-      <label class="field">Mode<select id="modeSelect"><option value="hub">Social hub</option><option value="coop">Co-op arena</option></select></label>
+      <label class="field">Mode<select id="modeSelect"><option value="hub">Hometown</option><option value="coop">Co-op arena</option></select></label>
     </div>
     <ul id="lobbyPlayers"></ul>
     <button id="leaveBtn">Leave room</button>
@@ -358,18 +392,24 @@
 
 <dialog class="card" id="portal" aria-labelledby="portalTitle">
   <h2 id="portalTitle">Co-op portal</h2>
+  <div id="portalList">
   <p class="hint" id="partyHint" role="status"></p>
+  <div id="portalFields">
   <label class="field">Expedition<select id="activity"><option value="arena">Arena · 10 waves</option><option value="dungeon">Embervault · 3 chambers</option><option value="raid">Dragon raid · Enraged boss</option></select></label>
   <div class="row">
     <label class="field">Battlefield<select id="portalMap"></select></label>
     <label class="field">Difficulty<select id="portalDifficulty"></select></label>
   </div>
+  </div>
   <ul id="partyList"></ul>
-  <button class="btn primary wide" id="partyJoin">Form party</button>
-  <button class="btn wide hidden" id="partyReady">Ready</button>
-  <button class="btn primary wide hidden" id="partyLaunch">Enter arena</button>
-  <button class="btn ghost wide hidden" id="partyLeave">Leave party</button>
-  <button class="link" id="portalClose">Back to hub</button>
+  </div>
+  <div id="portalActions">
+  <button class="btn primary" id="partyJoin">Form party</button>
+  <button class="btn hidden" id="partyReady">Ready</button>
+  <button class="btn primary hidden" id="partyLaunch">Enter arena</button>
+  <button class="btn ghost hidden" id="partyLeave">Leave party</button>
+  <button class="btn" id="portalClose" autofocus>Close</button>
+  </div>
 </dialog>
 <p id="connection" class="hidden" role="status"></p>
 <p id="aidHint" class="hidden" role="status"></p>
@@ -384,9 +424,10 @@
 
 <dialog class="card" id="company" aria-label="Friends and party">
   <h2>Friends &amp; party</h2><p id="socialNotice" role="status"></p>
-  <div id="incoming"></div><div id="companyPlayers"></div>
+  <div id="companyList"><div id="incoming"></div><div id="companyPlayers"></div></div>
+  <div id="companyActions">
   <button class="btn" id="waveEmote">Wave</button><button class="btn" id="cheerEmote">Cheer</button>
-  <button class="btn wide" id="companyClose">Close</button>
+  <button class="btn" id="companyClose" autofocus>Close</button></div>
 </dialog>
 <div id="chat" class="hidden" aria-label="Chat">
   <div class="chat-head"><button id="chatToggle">Chat</button><button id="scope">Hub</button><button id="friends">Friends</button><button type="button" id="hubLeave">Leave</button></div>
@@ -400,37 +441,53 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="loading">Loading Dragonknight…</div>
 
+<!-- Shared inspect stage used by the homepage and character-select Armory. -->
+<div hidden id="stageDock"><div id="modelStage">
+  <canvas id="heroCanvas" aria-label="Rotate your hero"></canvas>
+  <div id="modelMessage"><span id="modelStatus"></span><button id="previewRetry" hidden>Retry</button></div>
+</div></div>
+
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
 <script src="ui/lobby-assets/icons.js?v=27"></script>
-<script src="ui/lobby-effects.js?v=27"></script>
-<script src="ui/lobby-stage.js?v=27"></script>
-<script src="ui/lobby-home.js?v=27"></script>
+<script src="ui/lobby-effects.js?v=306"></script>
+<script src="ui/lobby-stage.js?v=306"></script>
+<link rel="stylesheet" href="ui/panels.css?v=308">
+<link rel="stylesheet" href="ui/party.css?v=1">
+<script src="ui/quests.js?v=306"></script>
+<script src="ui/lobby-home.js?v=309"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
-<script src="toon.js?v=7"></script>
+<script src="toon.js?v=8"></script>
 <script src="dragon.js?v=19"></script>
-<script src="vale.js?v=10"></script>
+<script src="vale.js?v=11"></script>
 <script src="map-assets.js?v=10"></script>
 <script src="world-art.js?v=8"></script>
-<script src="climate.js?v=1"></script>
+<script src="climate.js?v=303"></script>
 <script src="districts.js?v=5"></script>
-<script src="villagers.js?v=2"></script>
-<script src="maps.js?v=37"></script>
-<script src="regional.js?v=3"></script>
+<script src="villagers.js?v=4"></script>
+<script src="maps.js?v=38"></script>
+<script src="regional.js?v=306"></script>
 <script src="render-budget.js?v=1"></script>
 <script src="creatures.js?v=2"></script>
-<script src="progression.js?v=5"></script>
+<script src="progression.js?v=6"></script>
 <script src="warband.js?v=2"></script>
 <script src="chronicle.js"></script>
-<script src="equipment.js?v=3"></script>
+<script src="equipment.js?v=4"></script>
 <script src="appearance.js"></script>
-<script src="sim/coop.js?v=8"></script>
-<script src="net/snapshot-buffer.js?v=3"></script>
-<script src="net/coop-client.js?v=5"></script>
-<script src="combat-fx.js?v=1"></script>
+<script src="character-preview.js?v=10"></script>
+<script src="relic-art.js?v=307"></script>
+<script src="armory.js"></script>
+<script src="sim/skies.js?v=1"></script>
+<script src="sim/fieldcraft.js?v=1"></script>
+<script src="sim/village-events.js?v=1"></script>
+<script src="sim/world-hunt.js?v=1"></script>
+<script src="sim/coop.js?v=305"></script>
+<script src="net/snapshot-buffer.js?v=8"></script>
+<script src="net/coop-client.js?v=309"></script>
+<script src="combat-fx.js?v=2"></script>
 <link rel="stylesheet" href="controls.css">
 <script src="preferences.js?v=1"></script>
 <script src="controls.js"></script>
@@ -438,7 +495,12 @@
 <script src="threats.js"></script>
 <script src="net/dungeon.js"></script>
 <script src="sim/navigation.js"></script>
-<script src="net/host.js?v=4"></script>
-<script src="net/online.js?v=19"></script>
+<script src="net/host.js?v=309"></script>
+<script src="town-life.js?v=306"></script>
+<script src="fieldcraft.js?v=307"></script>
+<script src="village-events.js?v=2"></script>
+<script src="world-hunt.js?v=1"></script>
+<script src="hometown.js?v=308"></script>
+<script src="net/online.js?v=311"></script>
 </body>
 </html>

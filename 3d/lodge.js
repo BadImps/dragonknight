@@ -123,6 +123,10 @@ const Lodge=(()=>{
     journalText(b,`Wear 3 legendary items of one element: +20% damage · ${state.build.set?'Active':'Inactive'}`);
     row(b,'Retrain all points · 250 gold',()=>buy(d=>{d.attributes={};d.talents={};return 250;},skills),state.gold<250||(!h.attributes&&!h.talents));
   }
+  function gearRow(parent,hero,item,action,click,disabled){
+    const b=row(parent,'',click,disabled);
+    RelicArt.describe(b,hero,item,action);
+  }
   function smith(index){
     const h=state.hero;
     const b=panel('Blacksmith');
@@ -132,7 +136,7 @@ const Lodge=(()=>{
     const item=h.bag?.[index];
     if(item){
       const rank=item.upgrade||0, price=50*(rank+1);
-      journalText(b,`${Equipment.title(item)} · ${Equipment.name(h,item)} · ${Equipment.describe(item)}`);
+      RelicArt.describe(journalText(b,'','div'),h,item,Equipment.title(item));
       const craft=(op,element)=>buy(d=>C.craft(d,index,op,element),()=>smith(op==='salvage'?undefined:index));
       row(b,rank===15?'Fully tempered · +15':`Temper to +${rank+1} · ${price} gold + 1 shard`,()=>craft('temper'),rank>=15||state.gold<price||!shards);
       journalText(b,'One socket · 250 gold + 3 shards. Replacing a gem destroys the old gem.');
@@ -149,7 +153,7 @@ const Lodge=(()=>{
     }
     row(b,'Merchant · gear, crafting & cosmetics',merchant);
     if(!h.bag?.length)journalText(b,'No equipment yet. Find a chest or craft your first piece.');
-    h.bag?.forEach((piece,i)=>row(b,`${piece.worn?'Worn · ':''}${Equipment.title(piece)} · ${Equipment.name(h,piece)}`,()=>smith(i)));
+    h.bag?.forEach((piece,i)=>gearRow(b,h,piece,piece.worn?'Equipped':'Inspect',()=>smith(i)));
   }
   function merchant(){
     const b=panel('Travelling merchant'), h=state.hero, day=C.day();
@@ -160,7 +164,7 @@ const Lodge=(()=>{
       const item={slot:(day+i*3)%8,element:(day+i)%3,tier:i+1};
       const price=[125,350,950][i];
       const sold=h.stock?.day===day && h.stock.items.includes(i);
-      row(b,`${Equipment.name(h,item)} · ${sold?'Sold':price+' gold'}`,()=>buy(d=>{
+      gearRow(b,h,item,sold?'Sold':price+' gold',()=>buy(d=>{
         if(d.stock?.day!==day)d.stock={day,items:[]};
         if(d.stock.items.includes(i)||!Equipment.collect(d,item))return null;
         d.stock.items.push(i);return price;
@@ -168,7 +172,7 @@ const Lodge=(()=>{
     }
     journalText(b,`Craft a rare ${Chronicle.lands[selectedMap][1]} relic · 5 shards + 150 gold`);
     const grid=journalText(b,'','div');grid.className='lodge-grid';
-    Equipment.slots.forEach((slot,i)=>row(grid,slot,()=>buy(d=>{
+    Equipment.slots.forEach((slot,i)=>gearRow(grid,h,C.relic(selectedMap,i),slot,()=>buy(d=>{
       if(!(d.shards>=5)||!Equipment.collect(d,C.relic(selectedMap,i)))return null;
       d.shards-=5;return 150;
     },merchant),full||state.gold<150||!(h.shards>=5)));
@@ -205,11 +209,12 @@ const Lodge=(()=>{
     h.season=seasonStats(h);
     const records=h.season.records;
     records[state.mode]=Math.max(state.score,records[state.mode]||0);
-    const bounty=win&&state.mode==='daily'&&h.daily!==state.day;
-    if(bounty){
-      const paid=C.commit(h,state.wallet,d=>{d.daily=state.day;return 0;},Warband.save,GameProgress);
-      if(paid){state.gold+=500;return ' · Daily bounty +500 gold';}
-    }else Warband.save(h);
+    if(win&&state.mode==='daily'&&h.daily!==state.day&&!h.dailyPending?.includes(state.day)){
+      (h.dailyPending ||= []).push(state.day);
+      h.dailyRun={day:state.day,count:3};
+      return Warband.save(h)?' · Daily reward ready':' · Could not save bounty';
+    }
+    Warband.save(h);
     return '';
   }
   function adventures(){

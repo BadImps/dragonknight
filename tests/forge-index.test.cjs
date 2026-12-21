@@ -105,7 +105,7 @@ test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => 
   assert.equal(enemyById('wolf').modelFile, 'Wolf.glb');
   assert.equal(enemyById('alphaWolf').modelFile, 'Wolf.glb');
   assert.equal(enemyById('bear').modelFile, 'Bear.glb');
-  assert.equal(enemyById('orc').modelFile, 'OrcWarrior.glb');
+  assert.equal(enemyById('orc').modelFile, 'OrcCook.glb');
   for (const [base, elite] of [['wolf', 'alphaWolf'], ['brute', 'greaterBrute']]) {
     assert.equal(enemyById(elite).height,enemyById(base).height*1.5);
     for (const key of ['height', 'hp', 'damage', 'xp', 'gold'])
@@ -117,22 +117,26 @@ test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => 
 });
 
 test('regional models are self-contained and rigged creatures have movement clips',()=>{
-  for(const id of Object.keys(require('../3d/regional.js').stats)){
+  for(const id of Object.keys(require('../3d/regional.js').files)){
     const folder='fantasy/creatures';
     const bytes=fs.readFileSync(path.join(root,'3d/models',folder,enemyById(id).modelFile));
     assert.equal(bytes.toString('ascii',0,4),'glTF');
     assert.equal(bytes.readUInt32LE(8),bytes.length);
     const gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
     assert.ok(gltf.meshes.length && gltf.buffers.every(b=>!b.uri));
-    assert.ok(gltf.skins[0].joints.length>=4,id);
-    assert.equal(gltf.meshes[0].primitives.length,1,id);
-    assert.ok(gltf.meshes[0].primitives[0].attributes.COLOR_0!=null,id);
-    for(const motion of ['Idle','Walk','Attack','Death']){
-      const clip=gltf.animations.find(a=>a.name===motion);
-      assert.ok(clip?.channels.some(channel=>{
-        const output=gltf.accessors[clip.samplers[channel.sampler].output];
-        return output.count>1;
-      }),`${id} ${motion}`);
+    assert.equal(enemyById(id).modelFile,require('../3d/regional.js').files[id]+'.glb');
+    assert.ok(gltf.images.every(image=>image.bufferView!=null),id);
+    if(id==='orc'||id==='thornBoar'){
+      assert.ok(gltf.skins[0].joints.length>=4,id);
+      for(const motion of id==='orc'?['idle','walk','attack','hurt']:['walk']){
+        const clip=gltf.animations.find(c=>c.name===motion);
+        assert.ok(clip?.samplers.some(s=>gltf.accessors[s.output].count>1),id+' '+motion);
+      }
+    }else{
+      const pos=gltf.accessors[gltf.meshes[0].primitives[0].attributes.POSITION];
+      assert.equal(pos.componentType,5126);
+      assert.equal(pos.type,'VEC3');
+      assert.ok(pos.count>1000,id);
     }
   }
 });

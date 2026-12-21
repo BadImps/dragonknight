@@ -1,0 +1,57 @@
+/* Party shares the lobby landscape, brass trim and hero portraits. */
+#lobby:not(.joined){background:linear-gradient(#27162730,#190e2177),url(lobby-background.jpg) center/cover;padding:clamp(10px,3vh,28px) max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+#lobby:not(.joined)>.card{width:min(920px,100%);height:min(100%,550px);padding:0;background:none;border:0;box-shadow:none;gap:12px;font:600 15px LobbyUI,sans-serif;color:#fff0d5}
+#lobby>.card:before,#lobby>.card:after{display:none}
+.party-title{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#lobby:not(.joined) .party-title h1{font:800 clamp(24px,4vw,34px) LobbyDisplay;color:#ffe3a9;text-shadow:0 3px #491e1e,0 4px 10px #240c14;letter-spacing:.04em}
+.party-title>span{justify-self:end;color:#ffdc91;filter:drop-shadow(0 2px 3px #211326)}
+.party-title svg{width:34px;height:34px}
+.party-hero,.party-connect,#backBtn,#partyMethods button,#joinPanel .btn{
+ background:linear-gradient(155deg,#493349f7,#201729f7);border:1px solid #c99960;border-radius:16px;
+ box-shadow:inset 0 1px #ffedbb33,0 3px 0 #140e19,0 8px 20px #13091344;color:#ffedce}
+#backBtn{justify-self:start;padding:9px 16px;font:700 16px LobbyUI;cursor:pointer;border-radius:12px}
+#lobby #joinPanel:not(.hidden){display:grid;grid-template-columns:2fr 3fr;grid-template-rows:minmax(0,1fr);gap:14px;overflow:hidden;padding:2px 3px 6px}
+#joinPanel .party-hero,#joinPanel .party-connect{min-width:0;min-height:0;margin:0;padding:clamp(12px,2vw,22px);display:flex;flex-direction:column;gap:10px}
+#joinPanel .party-hero{justify-content:safe center;background:radial-gradient(ellipse at top,#85534480,transparent 65%),linear-gradient(150deg,#39283cf7,#201729fa);overflow-y:auto}
+.party-profile{display:flex;align-items:center;gap:14px;text-align:left;padding-bottom:12px;border-bottom:1px solid #ffdc932f}
+.party-profile img{width:clamp(58px,11vh,100px);aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid #ffcf7a;box-shadow:0 0 20px #e0944244;background:#2a1d30}
+.party-profile small,#joinPanel .field{font:700 12px LobbyUI;color:#eabf82;text-transform:uppercase;letter-spacing:.1em}
+.party-profile strong{display:block;font:800 clamp(14px,2vw,19px) LobbyDisplay;color:#ffe0a3;margin-top:4px}
+#joinPanel .row{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px}
+#joinPanel .field{margin:0;min-width:0}
+#joinPanel input:not([type=checkbox]){border-radius:10px;min-width:0;min-height:40px;padding:8px 10px;font:600 16px LobbyUI;background:#160f1ec9;border:1px solid #946c52}
+#joinPanel #roomCode{letter-spacing:.12em;text-align:center;text-transform:uppercase}
+#joinPanel .list-choice{margin:0;min-height:30px;font-size:14px}
+#partyMethods:not([hidden]){display:flex;gap:6px}
+#partyMethods button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;font:700 14px LobbyUI;padding:9px 3px;border-radius:10px;cursor:pointer}
+#partyMethods svg{width:18px;height:18px}
+#partyMethods button[aria-pressed=true],#joinPanel .btn.primary,#room-tools #room-done{background:linear-gradient(#ffe6a6,#efab51);border-color:#ffe2a6;color:#321c22;text-shadow:none}
+.party-content{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;padding:0 3px 6px}
+#joinPanel .party-content section{margin:0;text-align:left;overflow:visible}
+#joinPanel .party-content h2{font:800 20px LobbyDisplay;color:#ffdd99;margin:0}
+#joinPanel .hint{margin:6px 0 12px;text-align:left;font:600 14px/1.3 LobbyUI;color:#e0caba}
+#joinPanel .btn{font:700 16px LobbyUI;text-transform:none;letter-spacing:0;border-radius:11px;margin:9px 0 0;min-height:42px}
+#joinPanel .btn:before{display:none}
+#lobbyStatus:not(:empty){margin:0;background:#221829ed;border-radius:10px;padding:7px}
+#room-tools[open]{border:1px solid #c89d61;border-radius:18px}
+#room-tools #lobbyPlayers li{background:linear-gradient(140deg,#493448,#22192b);box-shadow:inset 0 1px #fff2ca24}
+#room-tools #lobbyPlayers li.is-ready{border-color:#8ad9b3;background:linear-gradient(140deg,#274540,#1b1a29)}
+#room-tools #lobbyPlayers li:not(.is-ready) small{color:#dcc3ac}
+#room-tools #lobbyPlayers img{width:clamp(34px,10vh,62px);height:auto;aspect-ratio:1;object-fit:cover}
+#room-tools #lobbyPlayers span{font:700 16px LobbyUI;text-align:left}
+#room-tools #leaveBtn{margin:0;text-align:center;color:#ffb5a5}
+@media(orientation:portrait){
+ #lobby:not(.joined)>.card{height:min(100%,840px);max-width:510px}
+ #lobby #joinPanel:not(.hidden){grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:12px}
+ #joinPanel .party-hero{max-height:39dvh}
+ .party-profile img{width:60px}
+ #room-tools #lobbyPlayers{grid-template-columns:1fr}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #lobby:not(.joined)>.card{gap:6px}
+ #joinPanel .party-hero,#joinPanel .party-connect{padding:10px;gap:7px}
+ #joinPanel .row{grid-template-columns:minmax(0,1fr) 84px}
+ #joinPanel .hint{margin:4px 0 7px}
+ #joinPanel .btn{min-height:36px;margin-top:6px}
+ #room-tools #lobbyPlayers li{padding:4px 8px}
+}

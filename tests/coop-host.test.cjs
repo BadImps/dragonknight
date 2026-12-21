@@ -312,3 +312,122 @@ test('a lone 2.7 host starts alone through the shared countdown', () => {
   assert.equal(last('p1', 'started').mode, 'coop');
   host.stop();
 });
+
+test('Hometown shares four independent positions, including late arrivals, without starting combat', () => {
+  const {host,receive,say,last,tick}=harness();
+  const peers=['p1','p2','p3','p4'];
+  for(const id of peers){
+    receive(id,'open');
+    say(id,{t:'join',room:'TOWN',name:id,hometown:true});
+    if(id==='p2') say('p1',{t:'start'});
+    tick(2);
+  }
+  const before=last('p1','snap').players;
+  assert.equal(new Set(before.map(p=>p.x+','+p.z)).size,4);
+  peers.forEach((id,i)=>say(id,{t:'input',moveX:[0,-1,1,0][i],moveZ:[1,0,0,-1][i],attack:true}));
+  tick(40);
+  const after=last('p1','snap').players;
+  for(const [i,id] of peers.entries()){
+    const snap=last(id,'snap');
+    assert.equal(last(id,'started').mode,'hub');
+    assert.equal(snap.waveState,'idle');
+    assert.deepEqual(snap.enemies,[]);
+    assert.deepEqual(snap.players,after);
+    assert.equal(after[i].swing,0);
+    assert.ok(Math.hypot(after[i].x-before[i].x,after[i].z-before[i].z)>5);
+  }
+  say('p3',{t:'leave'});
+  tick(2);
+  for(const id of ['p1','p2','p4']) assert.equal(last(id,'snap').players.length,3);
+  host.stop();
+});
+
+test('four heroes share both lobby and hometown portal departure times',()=>{
+  const clock=clockHarness();
+  const {receive,say,last,advance,host}=clock;
+  const peers=['p1','p2','p3','p4'], rigs=['classic','auric','sentinel','scout'];
+  peers.forEach((id,i)=>{
+    receive(id,'open');
+    say(id,{t:'join',name:id,room:'TOWN',hometown:true,lobbyVersion:27,portalSync:true,loadout:rigs[i]});
+  });
+  function check(mode){
+    const start=clock.now;
+    for(const peer of peers){
+      const m=last(peer,'lobby');
+      assert.equal(m.mode,mode);
+      assert.deepEqual(m.players.map(p=>p.loadout),rigs);
+      assert.ok(m.players.every(p=>p.ready));
+      assert.deepEqual(m.countdown,{endsAt:start+5000,launchAt:start+8500});
+    }
+    advance(8499);
+    for(const peer of peers)assert.notEqual(last(peer,'started')?.mode,mode);
+    advance(1);
+    for(const peer of peers)assert.equal(last(peer,'started').mode,mode);
+  }
+  for(const peer of peers)say(peer,{t:'ready',value:true});
+  check('hub');
+  for(const action of ['join','ready'])for(const peer of peers)say(peer,{t:'portal',action});
+  say('p1',{t:'portal',action:'launch'});
+  check('coop');
+  host.stop();
+});
+test('LAN host synchronizes skies and rejects guest overrides',()=>{
+  const {host,receive,say,last}=harness();
+  try{
+    for(const id of ['p1','b','c','d']){
+      receive(id,'open');
+      say(id,{t:'join',room:'SKYS',name:id,hometown:true});
+    }
+    say('p1',{t:'start'});
+    const settings={weather:'Storm',hour:22,length:60,intensity:90,playing:false};
+    say('b',{t:'skies',settings});
+    assert.ok(!last('p1','skies'));
+    say('p1',{t:'skies',settings});
+    const plan=last('p1','skies').skies;
+    for(const id of ['b','c','d'])assert.deepEqual(last(id,'skies').skies,plan);
+    say('d',{t:'leave'});
+    receive('e','open');say('e',{t:'join',room:'SKYS',name:'late',hometown:true});
+    assert.deepEqual(last('e','started').skies,plan);
+  }finally{host.stop();}
+});
+
+test('LAN guest can challenge a single roaming boss and the full party shares the result',()=>{
+ const {host,receive,say,last,tick}=harness();
+ try{
+  const ids=['p1','b','c','d'];
+  for(const id of ids){
+   receive(id,'open');say(id,{t:'join',name:id,room:'HUNT',hometown:true});
+  }
+  say('p1',{t:'start'});
+  say('c',{t:'input',hunt:0});tick(4);
+  assert.equal(last('b','snap').hunt.phase,'hunting');
+  for(const id of ids)say(id,{t:'input',attack:true});
+  for(let i=0;i<100;i++){
+   tick(2);
+   const snap=last('p1','snap');
+   for(const id of ids.slice(1))assert.deepEqual(last(id,'snap').hunt,snap.hunt);
+   if(snap.hunt.phase==='victory')break;
+  }
+  const s=last('p1','snap');
+  assert.ok(s.players.every(p=>p.swing>0));
+  assert.equal(s.hunt.phase,'victory');
+  assert.equal(s.hunt.hp,0);
+  tick(130);
+  assert.equal(last('c','snap').hunt.type,1);
+ }finally{host.stop()}
+});
+test('phone host preserves readiness and carries the renamed player into battle',()=>{
+  const {receive,say,last,host}=harness();
+  const ids=['p1','p2','p3','p4'];
+  for(const id of ids){receive(id,'open');say(id,{t:'join',room:'TEST',name:id})}
+  say('p3',{t:'ready',value:true});
+  say('p3',{t:'rename',id:'p1',name:'Ari'});
+  for(const id of ids){
+    const players=last(id,'lobby').players;
+    assert.deepEqual(players.map(p=>p.name),['p1','p2','Ari','p4']);
+    assert.equal(players[2].ready,true);
+  }
+  say('p1',{t:'start'});
+  assert.equal(host.rooms.get('TEST').world.players.get('p3').name,'Ari');
+  host.stop();
+});

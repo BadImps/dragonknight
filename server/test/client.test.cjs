@@ -154,3 +154,21 @@ test('version 2.7 clients share the host-clock countdown and relay emotes', asyn
   assert.equal(hostCancel.players.find(p => p.id === guest.id).ready, false);
   assert.equal(guestCancel.players.find(p => p.id === guest.id).ready, false);
 });
+test('four connected clients see a rename on the same seat without rejoining', async t=>{
+  const server=createGameServer(),port=await server.listen(0,'127.0.0.1');
+  const players=Array.from({length:4},()=>createClient({WebSocket}));
+  t.after(async()=>{for(const c of players)c.close();await server.close()});
+  let room;
+  for(const [i,c] of players.entries()){
+    await c.connect('ws://127.0.0.1:'+port+'/ws');
+    const joined=next(c,'joined');
+    c.join({room,name:'Knight'+i});
+    room=(await joined).room;
+  }
+  const views=players.map(c=>next(c,'lobby',m=>m.players.some(p=>p.name==='Ari')));
+  assert.ok(players[2].rename('Ari'));
+  for(const view of await Promise.all(views)){
+    assert.deepEqual(view.players.map(p=>p.name),['Knight0','Knight1','Ari','Knight3']);
+    assert.equal(view.players[2].id,players[2].id);
+  }
+});

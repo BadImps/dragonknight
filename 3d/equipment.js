@@ -63,15 +63,24 @@ window.Equipment = (() => {
     item.worn=true;
   }
   function paint(root,hero) {
-    const weapon=equipped(hero,0), armor=equipped(hero,1);
+    const weapon=equipped(hero,0), armor=equipped(hero,1), helm=equipped(hero,3), cloak=equipped(hero,7);
     root.traverse(o=>{
-      if(!o.isMesh || !o.material.emissive)return;
+      if(!o.isMesh)return;
+      if(/_Helmet$/i.test(o.name))o.visible=!!helm&&!hero?.look?.style;
+      if(/_Cape$/i.test(o.name))o.visible=!!cloak;
+      if(o.userData.dkOutline)o.userData.dkOutline.visible=o.visible;
+      const materials=Array.isArray(o.material)?o.material:[o.material];
+      if(!materials.some(m=>m?.emissive))return;
       const blade=/Sword|Axe|Crossbow|Knife|Staff|Dagger/i.test(o.name);
+      const cape=/_Cape$/i.test(o.name), head=/_Helmet$/i.test(o.name);
       if(!blade&&!/_Arm|_Body|_Cape|_Leg|_Helmet/.test(o.name))return;
-      const item=blade?weapon:armor;
+      const item=blade?weapon:cape?cloak:head?helm:armor;
       const finish=[null,'#ffc445','#58ecff','#c375ff'][hero?.finish];
-      o.material.emissive.set(finish||sparks[item?.element]||'#000000').convertSRGBToLinear();
-      o.material.emissiveIntensity=(blade?.24:.07)*(1+(item?.tier||0)*.42+(item?.upgrade||0)*.045+(finish?1:0));
+      for(const material of materials){
+        if(!material?.emissive)continue;
+        material.emissive.set(finish||sparks[item?.element]||'#000000').convertSRGBToLinear();
+        material.emissiveIntensity=(blade?.24:cape?.13:.07)*(1+(item?.tier||0)*.42+(item?.upgrade||0)*.045+(finish?1:0));
+      }
     });
   }
   return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,collect,equip,paint,resonance,procPercent };

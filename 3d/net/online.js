@@ -125,7 +125,10 @@
       const row=document.createElement('p');row.textContent=name+' · Away';box.append(row);
       socialButton(row,'Remove',()=>{friends.delete(name);write('dk3_friends',JSON.stringify([...friends]));company();});
     }
-    if(!$('company').open)$('company').showModal();
+    if(!$('company').open){
+      $('company').showModal();
+      $('companyList').scrollTop=0;
+    }
     $('friends').textContent='Friends';
   }
   $('friends').onclick=company;
@@ -198,7 +201,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn wide room-option';
-        button.textContent = `${map.name} · ${room.mode === 'hub' ? 'Social hub' : 'Co-op arena'} · ${room.count}/${room.capacity}`;
+        button.textContent = `${map.name} · ${room.mode === 'hub' ? 'Hometown' : 'Co-op arena'} · ${room.count}/${room.capacity}`;
         const detail = document.createElement('small');
         detail.textContent = `Join ${room.room} · ${room.difficulty}`;
         button.append(detail);
@@ -266,7 +269,7 @@
 
   if (nearbyBridge?.scanNearbyGames) {
     $('nearby').classList.remove('hidden');
-    $('manualServer').open = false;
+
     $('nearbyRefresh').onclick = scanNearby;
     addEventListener('pagehide', stopNearbyScan);
     addEventListener('pageshow', () => {
@@ -356,6 +359,27 @@
       setStatus('Choose a nearby phone or enter its IP address.',true);
     };
   }
+  const profile=Warband.selected(),role=profile?.loadout||'classic';
+  $('partyFace').src='portraits/'+role+'.webp';
+  $('partyClass').textContent=LobbyStage.classes[role]+' · Level '+Warband.rank(profile?.xp).level;
+  document.querySelector('[data-emblem]').innerHTML=LobbyIcons['users-round'];
+  const methods=[
+    ['nearby','Nearby','users-round'],['hostPanel','Phone','shield-user'],['manualServer','Server','swords']
+  ].filter(([id])=>!$(id).classList.contains('hidden'));
+  function selectMethod(selected){
+    for(const [id] of methods){
+      $(id).hidden=id!==selected;
+      $('tab-'+id).setAttribute('aria-pressed',String(id===selected));
+    }
+  }
+  for(const [id,title,symbol] of methods){
+    const tab=document.createElement('button');
+    tab.id='tab-'+id;tab.innerHTML=LobbyIcons[symbol]+title;
+    tab.onclick=()=>selectMethod(id);
+    $('partyMethods').append(tab);
+  }
+  $('partyMethods').hidden=methods.length===1;
+  selectMethod(methods[0][0]);
   addEventListener('pagehide',()=>{if(host)stopHosting();else client?.close();});
 
   function wireClient(c) {
@@ -371,7 +395,22 @@
       setStatus('');
     });
     c.on('lobby', message => {
-      if(c!==client||inMatch)return;
+      if(c!==client)return;
+      if(inMatch){
+        // A portal transfer emits intermediate rosters as each seat joins.
+        // Only switch scenes once the complete party has its shared deadline.
+        if(matchMode!=='hub'||message.mode!=='coop'||!message.countdown)return;
+        inMatch=false;
+        clearInterval(inputTimer);
+        resetControls();
+        buffer=null;
+        Hometown.close();
+        $('portal').close();
+        $('company').close();
+        for(const panel of [ui.hud,ui.touch,ui.chat])panel.classList.add('hidden');
+        clearMatchScene();
+        ui.lobby.classList.remove('hidden');
+      }
       lastLobby=message;
       Promise.all([modelsReady,mapAssetsReady]).then(()=>{
         if(c===client&&!inMatch&&lastLobby===message)renderLobby(message);
@@ -387,10 +426,15 @@
     c.on('appearance', message => {
       if (c===client && inMatch) matchLooks=new Map(message.players.map(p=>[p.id,p]));
     });
-    c.on('started', message => { if(c===client)beginMatch(message); });
+    c.on('skies',message=>{if(c===client)c.skyPlan=message.skies;});
+    c.on('started', message => {
+      if(c!==client)return;
+      c.skyPlan=message.skies;
+      beginMatch(message);
+    });
     c.on('snap', message => {
       if(!buffer || client!==c)return;
-      buffer.push(message);
+      buffer.push(message, performance.now());
       // Snapshots contain the party total, including rewards seen before a reconnect.
       if(inMatch && matchMode==='coop' && Number.isSafeInteger(message.gold)
         && message.gold>creditedGold && message.gold<=100000){
@@ -412,7 +456,7 @@
       socialButton(box,m.action==='invite'?'Join party':'Accept swap',()=>{
         if(m.action==='invite')client.portal('join');else client.social('accept',m.id,m.offer);
         box.replaceChildren();$('company').close();
-        if(m.action==='invite')$('portal').showModal();
+        if(m.action==='invite')openPortal();
       });
       socialButton(box,'Decline',()=>{box.replaceChildren();$('socialNotice').textContent='';});
     });
@@ -441,6 +485,7 @@
         return;
       }
       if (inMatch) {
+        Hometown.close();
         ui.touch.classList.add('hidden');
         ui.chat.classList.add('hidden');
         $('portal').close();
@@ -472,6 +517,10 @@
         return currentMap;
       }},{
         party:()=>tools.showModal(),map:()=>tools.showModal(),
+        rename(name){
+          ui.playerName.value=name;
+          return client.rename(name);
+        },
         emote:kind=>client.emote(kind),changeHero:hero=>client.hero(heroData(hero))
       });
     }
@@ -484,9 +533,14 @@
     roomStage.update(roster,message.mapId,message);
     ui.lobbyPlayers.replaceChildren(...message.players.map(player => {
       const item = document.createElement('li');
-      item.textContent = player.name
-        + (player.id === message.hostId ? ' · host' : '')
-        + (player.ready ? ' · ready' : '');
+      const face=document.createElement('img'),label=document.createElement('span');
+      const role=['classic','auric','auricf','scout','sentinel'].includes(player.loadout)?player.loadout:'classic';
+      face.src='portraits/'+role+'.webp';face.alt='';
+      label.textContent=player.name+(player.id===message.hostId?' · Host':'');
+      const status=document.createElement('small');
+      item.classList.toggle('is-ready',!!player.ready);
+      status.textContent='Lv. '+(player.level||1)+' · '+(player.ready?'Ready':'Waiting');
+      label.append(status);item.append(face,label);
       return item;
     }));
     ui.mapSelect.value = message.mapId;
@@ -500,7 +554,7 @@
     ui.startBtn.classList.toggle('hidden',!showStart);
     ui.readyBtn.classList.toggle('cancel-ready',me.ready);
     ui.readyBtn.textContent=counting?'Cancel':me.ready?'Unready':'Ready up';
-    ui.startBtn.textContent=modern?'Start alone':message.mode==='hub'?'Enter hub':'Start match';
+    ui.startBtn.textContent=modern?'Start alone':message.mode==='hub'?'Enter hometown':'Start match';
     if(!modern)setStatus('Update the host to 2.7 for emotes and countdown.',true);
     ui.mapSelect.disabled = !host;
     ui.difficultySelect.disabled = !host;
@@ -535,7 +589,7 @@
       if (!nearbyUrl&&!nearbyBridge?.lanConnect) write('dk3_server_url', url);
       const selected=Warband.selected();
       c.join({
-        lobbyVersion:27, room: code,
+        portalSync:true, hometown:true, lobbyVersion:27, room: code,
         fromList: !!listing, listed: $('listed').checked, reconnect: url!=='owner',
         name: ui.playerName.value.trim(),
         ...heroData(selected),
@@ -552,7 +606,7 @@
   ui.joinBtn.onclick = () => joinRoom();
   ui.roomCode.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
-    if ($('manualServer').open) joinRoom();
+    if (!$('manualServer').hidden) joinRoom();
     else $('joinPhone').click();
   });
   ui.mapSelect.onchange = () => {
@@ -588,7 +642,13 @@
     setStatus('');
     if (nearbyBridge?.scanNearbyGames) scanNearby();
   };
-  ui.backBtn.onclick = () => { if(host)stopHosting();else client?.close(); location.href = 'index.html'; };
+  ui.backBtn.onclick = () => {
+    if(host)stopHosting();else if(client){const current=client;client=null;current.close();}
+    hideLobby();
+    if(currentMap&&!inMatch){GameMaps.dispose(currentMap,scene);currentMap=null;}
+    ui.lobby.classList.add('hidden');
+    if(window.__dk3menu)window.__dk3menu.show();else location.assign('index.html');
+  };
 
   function statRow(label, value) {
     const row = document.createElement('li');
@@ -600,10 +660,12 @@
 
   for (const option of ui.mapSelect.options) $('portalMap').append(option.cloneNode(true));
   for (const option of ui.difficultySelect.options) $('portalDifficulty').append(option.cloneNode(true));
-  $('portalBtn').onclick = () => {
+  function openPortal(){
     resetControls();
     $('portal').showModal();
-  };
+    $('portalList').scrollTop=0;
+  }
+  $('portalBtn').onclick=openPortal;
   $('portalClose').onclick = () => $('portal').close();
   for (const action of ['Join', 'Leave', 'Ready', 'Launch']) {
     $('party' + action).onclick = () => client.portal(action.toLowerCase());
@@ -618,13 +680,13 @@
     const leader = players[0]?.id === client.id;
     $('partyCount').textContent = `${players.length} / ${capacity} · ${players.length ? 'Party' : 'Form party'}`;
     $('partyHint').textContent = players.length
-      ? `${players[0].name} leads. Everyone must ready up before entering.`
+      ? `${leader?'You lead':players[0].name+' leads'}. Everyone must ready up before entering.`
       : `Choose a battlefield with up to ${capacity-1} other knights. The rest stay in the hub.`;
     $('portalMap').value = mapId;
     $('portalDifficulty').value = difficulty;
     $('activity').disabled = $('portalMap').disabled = $('portalDifficulty').disabled = !leader;
     $('partyList').replaceChildren(...players.map(p =>
-      statRow(p.name + (p === me ? ' · you' : ''), p.ready ? 'Ready' : 'Waiting')));
+      statRow(p.name + (p === me && p.name !== 'You' ? ' · you' : ''), p.ready ? 'Ready' : 'Waiting')));
     $('partyJoin').classList.toggle('hidden', !!me);
     $('partyJoin').disabled = players.length >= capacity;
     $('partyJoin').textContent = players.length >= capacity ? 'Party full' : players.length ? 'Join party' : 'Form party';
@@ -726,8 +788,7 @@
     return gate;
   }
   let gate = null;
-  function initArena(mapId, seed) {
-    if (!renderer) initRenderer();
+  function clearMatchScene() {
     combat.clear();
     syncFireballs([]);
     if (currentMap) { GameMaps.dispose(currentMap, scene); currentMap = null; }
@@ -736,7 +797,15 @@
     playerEntries.clear(); enemyEntries.clear();
     for (const el of labelEls.values()) el.remove();
     labelEls.clear();
-    currentMap = activity==='dungeon'?buildVault(scene,mapId):GameMaps.build(scene, mapId, Sim.ARENA_R, mulberry32(0xc0ffee));
+  }
+  function initArena(mapId, seed) {
+    if (!renderer) initRenderer();
+    clearMatchScene();
+    currentMap = activity==='dungeon'?buildVault(scene,mapId):GameMaps.build(scene, mapId, Sim.ARENA_R, mulberry32(0xc0ffee),matchMode==='hub');
+    if(matchMode==='hub'){
+      TownLife.open(currentMap);
+      FieldUI.open(currentMap,null,id=>sendInput(id));
+    }
     const world=host?.rooms.get(client.room)?.world;
     if(world&&activity!=='dungeon')world.navigation=createNavigation(currentMap.colliders);
     gate = matchMode === 'hub' ? makeGate() : null;
@@ -890,7 +959,11 @@
         }
         playerEntries.set(player.id, entry);
       }
-      const moving = Math.hypot(player.x - entry.lastX, player.z - entry.lastZ) > 0.02;
+      // Measure speed instead of distance per frame. Bridge brief packet gaps.
+      const distance = Math.hypot(player.x - entry.lastX, player.z - entry.lastZ);
+      entry.stride = entry.stride !== undefined && distance > .15 * dt
+        ? .11 : Math.max(0, (entry.stride || 0) - dt);
+      const moving = entry.stride > 0 && !player.offline && !player.downed;
       entry.lastX = player.x; entry.lastZ = player.z;
       entry.wrap.position.set(player.x, 0, player.z);
       entry.wrap.rotation.z = player.downed ? Math.PI / 2 : 0;
@@ -906,7 +979,7 @@
       entry.wrap.rotation.y = entry.swingTime ? player.strikeFacing : player.facing;
       if(player.hp<entry.hp) combat.impact(player.x,1.4,player.z,0xff4657);
       entry.hp=player.hp;
-      play(entry, entry.swingTime && entry.anim.attack ? entry.anim.attack : moving ? entry.anim.run : entry.anim.idle, .08);
+      play(entry, (entry.swingTime || player.job?.finish) && entry.anim.attack ? entry.anim.attack : moving ? entry.anim.run : entry.anim.idle, .08);
       entry.mixer.update(dt);
     }
     for (const [id, entry] of playerEntries) {
@@ -915,21 +988,28 @@
   }
 
   const shots=new Map();
-  const shotGeometry=new THREE.SphereGeometry(.6,12,8);
+  const shotGeometries={
+    dragon:new THREE.DodecahedronGeometry(.48,1),
+    wyrm:new THREE.IcosahedronGeometry(.52,1),
+    ice:new THREE.OctahedronGeometry(.5,1),
+  };
   const beam=GameProgress.beam;
   const beamGeometry=new THREE.CylinderGeometry(beam.radius,beam.radius,beam.length,16)
     .rotateX(Math.PI/2).translate(0,2.2,beam.length/2);
-  function syncFireballs(list){
+  function syncFireballs(list,dt=0){
     const seen=new Set();
     for(const shot of list){
       seen.add(shot.id);
       let mesh=shots.get(shot.id);
       if(!mesh){
-        mesh=new THREE.Mesh(shotGeometry,new THREE.MeshBasicMaterial({color:CombatFX.element(shot.type)}));
+        mesh=new THREE.Mesh(shotGeometries[shot.type]||shotGeometries.dragon,
+          new THREE.MeshBasicMaterial({color:CombatFX.element(shot.type)}));
         shots.set(shot.id,mesh);
         scene.add(mesh);
       }
       mesh.position.set(shot.x,1.5,shot.z);
+      mesh.rotation.x+=dt*(shot.type==='ice'?2.8:4.1);
+      mesh.rotation.y+=dt*(shot.type==='wyrm'?3.6:2.2);
     }
     for(const [id,mesh] of shots){
       if(seen.has(id))continue;
@@ -939,12 +1019,12 @@
     }
   }
   function syncEnemies(state, dt) {
-    syncFireballs(state.fireballs||[]);
+    syncFireballs(state.fireballs||[],dt);
     const seen = new Set();
     for (const enemy of state.enemies) {
       seen.add(enemy.id);
       let entry = enemyEntries.get(enemy.id);
-      if (!entry && Regional.stats[enemy.type]) {
+      if (!entry && Regional.files[enemy.type]) {
         entry=Regional.create(enemy.type);
         scene.add(entry.wrap);
         enemyEntries.set(enemy.id,entry);
@@ -957,7 +1037,7 @@
         enemyEntries.set(enemy.id, entry);
       }
       const dx = enemy.x - entry.lastX, dz = enemy.z - entry.lastZ;
-      const moving = Math.hypot(dx, dz) > 0.02;
+      const moving = Math.hypot(dx, dz) > .15 * dt;
       if(enemy.boss && enemy.focusPhase){
         entry.wrap.rotation.y=enemy.facing;
         if(!entry.beam){
@@ -968,6 +1048,15 @@
         }
         entry.beam.visible=enemy.focusPhase!=='idle';
         entry.beam.material.opacity=enemy.focusPhase==='beam'?.9:.16;
+        if(!entry.beamLane){
+          entry.beamLane=new THREE.Mesh(new THREE.PlaneGeometry(beam.length,beam.radius*2),
+            new THREE.MeshBasicMaterial({color:CombatFX.element(enemy.type),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+          entry.beamLane.rotation.set(-Math.PI/2,-Math.PI/2,0);
+          entry.beamLane.position.set(0,.22,beam.length/2);
+          entry.wrap.add(entry.beamLane);
+        }
+        entry.beamLane.visible=enemy.focusPhase==='charge';
+        entry.beamLane.material.opacity=.1+.12*(.5+.5*Math.sin(state.time*9));
       }else if (moving) entry.wrap.rotation.y = Math.atan2(dx, dz);
       entry.lastX = enemy.x; entry.lastZ = enemy.z;
       entry.wrap.position.set(enemy.x, 0, enemy.z);
@@ -981,7 +1070,7 @@
       entry.wrap.rotation.order='YXZ';
       entry.wrap.rotation.x=motion.matches||entry.beam?.visible?0:-.18*Math.sin(Math.PI*entry.recoil/.14);
       if(entry.update){
-        const reach=Regional.stats[enemy.type].r+Sim.HERO.radius+.35;
+        const reach=(Regional.stats[enemy.type]?.r??.95)+Sim.HERO.radius+.35;
         const touching=state.players.some(p=>!p.offline && !p.downed && Math.hypot(p.x-enemy.x,p.z-enemy.z)<=reach);
         entry.update(dt,state.time,touching?'Attack':moving?'Walk':'Idle');
         continue;
@@ -991,6 +1080,11 @@
     }
     for (const [id, entry] of enemyEntries) {
       if (!seen.has(id)) {
+        if(entry.die){
+          if(entry.fallTime===undefined){entry.die();entry.fallTime=0;}
+          entry.update(dt,state.time);
+          if((entry.fallTime+=dt)<1.1)continue;
+        }
         combat.impact(entry.lastX,1.4,entry.lastZ,0xffbd51);
         removeEntry(entry); enemyEntries.delete(id);
       }
@@ -1010,13 +1104,14 @@
   }
   function positionLabel(el, x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera);
-    if (v.z > 1) { el.style.display = 'none'; return; }
+    if (v.z > 1 || v.z < -1) { el.style.display = 'none'; return; }
     el.style.display = '';
     el.style.transform = 'translate(-50%,-50%) translate('
       + ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px,'
       + ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px)';
   }
   function syncLabels(state) {
+    const me=matchMode==='hub' && state.players.find(p=>p.id===client.id);
     const seen = new Set();
     for (const player of state.players) {
       if (!(player.id === client.id ? nameplates.ownNameplate : nameplates.otherNameplates)) continue;
@@ -1025,9 +1120,12 @@
       const el = labelFor(key, 'player');
       const status = player.offline ? ' · Reconnecting' : !player.downed ? '' :
         player.aid ? ` · Reviving ${Math.round(player.aid * 100)}%` : ` · Down ${Math.ceil(player.reviveTimer || 0)}s`;
-      el.querySelector('span').textContent = player.name + status;
+      const name = el.querySelector('span');
+      if (!el.classList.contains('distant') && name.textContent !== player.name + status)
+        name.textContent = player.name + status;
       el.querySelector('i').style.width = clamp((player.aid || player.hp / player.maxHp) * 100, 0, 100) + '%';
       positionLabel(el, player.x, 2.5, player.z);
+      if(me) Hometown.guide(el,player,me,camera);
     }
     for (const enemy of state.enemies) {
       if (enemy.boss) continue; // The top HUD already tracks dragon health.
@@ -1061,7 +1159,7 @@
       return row;
     }));
     ui.waveText.textContent = matchMode === 'hub'
-      ? 'HUB · ' + state.players.length + (state.players.length === 1 ? ' knight' : ' knights')
+      ? 'Hometown · ' + state.players.length + (state.players.length === 1 ? ' knight' : ' knights')
       : activity==='dungeon'?'Vault '+state.wave+' / 3':activity==='raid'?'Dragon raid':'WAVE ' + state.wave + ' / ' + Sim.MAX_WAVE;
     ui.goldText.textContent = matchMode === 'hub' ? 'Room ' + client.room : 'Gold ' + bagGold;
     const boss = matchMode === 'hub' ? null : state.enemies.find(enemy => enemy.boss);
@@ -1101,24 +1199,37 @@
       gate.rotation.y = lastTs * .0004;
       gate.position.y = .18 + Math.sin(lastTs * .002) * .08;
     }
-    camera.position.lerp(new THREE.Vector3(me.x, 21, me.z + 16), 1 - Math.pow(0.0015, dt));
-    camera.lookAt(me.x, 0.6, me.z);
+    if(matchMode==='hub'){Hometown.follow(camera,me,dt);HuntUI.follow(camera,me,state.hunt);}
+    else {
+      camera.position.lerp(new THREE.Vector3(me.x, 21, me.z + 16), 1 - Math.pow(0.0015, dt));
+      camera.lookAt(me.x, 0.6, me.z);
+    }
     sun.target.position.set(me.x, 0, me.z);
     sun.position.set(me.x + 26, 40, me.z + 16);
-    currentMap.climate?.update(Math.max(0,state.time),undefined,'Auto',lastTs*.001);
-    currentMap.update(lastTs * .001, me.x, me.z);
+    Hometown.updateClimate(currentMap.climate,state.time,client);
+    currentMap.update(matchMode==='hub'?Math.max(0,state.time):lastTs*.001, me.x, me.z);
+    if(matchMode==='hub'){
+      TownLife.draw(camera,me,me.id===client.id);
+      FieldUI.draw(camera,me,me.id===client.id,state);
+      WatchUI.draw(scene,state.event,me,state.time,dt,me.id===client.id,state.hunt);
+      HuntUI.draw(scene,state.hunt,me,me.id===client.id,dt,models,makeEntry,removeEntry,combat);
+    }
   }
 
+  let lastHud = -Infinity;
   function updateMatch(dt) {
-    const state = buffer.sample();
+    const state = buffer.sample(lastTs);
     if (!state) return;
     currentMap?.setThreat?.(matchMode !== 'hub' && (state.waveState === 'spawning' || state.waveState === 'fighting'));
     syncPlayers(state, dt);
     syncEnemies(state, dt);
-    syncLabels(state);
-    updateHud(state);
+    if (matchMode !== 'hub' || lastTs - lastHud >= 200) {
+      updateHud(state);
+      lastHud = lastTs;
+    }
     followCamera(state, dt);
     camera.updateMatrixWorld();
+    syncLabels(state);
     Threats.update(camera,state.enemies,!state.won&&matchMode==='coop',state.players.find(p=>client&&p.id===client.id)||state.players[0]);
     combat.update(dt,motion.matches);
     combat.finish(dt);
@@ -1155,12 +1266,14 @@
     matchMode = message.mode === 'hub' ? 'hub' : 'coop';
     creditedGold=0;
     bagGold=GameProgress.read().coins;
-    buffer = Buffer.createBuffer({ delay: 120 });
+    buffer = Buffer.createBuffer({ delay: 155 });
     ui.lobby.classList.add('hidden');
     ui.hud.classList.remove('hidden');
     ui.touch.classList.remove('hidden');
     ui.chat.classList.remove('hidden');
-    ui.chat.classList.toggle('collapsed',matchMode!=='hub');
+    ui.chat.classList.add('collapsed');
+    Hometown.close();
+    if(matchMode==='hub') Hometown.open(null,null,client);
     partyChat=matchMode!=='hub';$('scope').textContent=partyChat?'Party':'Hub';
     ui.hubLeave.classList.toggle('hidden',partyChat);
     $('portalBtn').classList.toggle('hidden', matchMode !== 'hub');
@@ -1177,13 +1290,13 @@
     }).catch(error => showToast('Could not load the arena: ' + error.message));
   }
 
-  function sendInput() {
+  function sendInput(fieldAction) {
     if (!client || !client.started) return;
-    const move = moveVector();
+    const move = Hometown.busy || TownLife.busy || FieldUI.busy || Number.isInteger(fieldAction) ? {x:0,z:0} : moveVector();
     client.sendInput({
-      seq: ++sequence,
+      seq: ++sequence, fieldAction, hunt: matchMode==='hub'?HuntUI.challenge():undefined,
       moveX: move.x, moveZ: move.z,
-      attack: input.attack, potion: input.potion,
+      attack: matchMode==='hub' ? !document.querySelector("dialog[open]") && WatchUI.attacking() : input.attack, potion: input.potion,
     });
     input.potion = false;
   }

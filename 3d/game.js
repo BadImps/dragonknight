@@ -158,14 +158,15 @@ function applyMapPalette(p) {
   sun.color.setHex(p.sun); sun.intensity = p.sunI * 1.15;
   renderer.toneMappingExposure = p.exposure;
 }
-function setMap(id) {
+function setMap(id, town=false) {
   if (!GameMaps.MAPS.some(m => m.id === id)) id = "highland";
   exitInterior(true);
   clearInteriorRooms();
   selectedMap = id;
   try { localStorage.setItem("dk3_map", id); } catch (e) {}
   if (currentMap) GameMaps.dispose(currentMap, scene);
-  currentMap = GameMaps.build(scene, id, ARENA_R, mulberry32(0xc0ffee));
+  currentMap = GameMaps.build(scene, id, ARENA_R, mulberry32(0xc0ffee),town);
+  currentMap.town=town;
   selectedMap = currentMap.id;
   try { localStorage.setItem('dk3_map', selectedMap); } catch (e) {}
   colliders = currentMap.colliders;
@@ -182,6 +183,16 @@ function setMap(id) {
   setPrompt('');
   if (ui.loading) ui.loading.textContent = currentMap.palette.loading;
   return currentMap;
+}
+let worldSaveClock = 0;
+function townKey() {
+  return state.town ? 'dk3_town_300_' + state.hero?.id + '_' + selectedMap : undefined;
+}
+function saveWorldCheckpoint() {
+  if (!window.WorldState || !['play','paused'].includes(state.screen) || interior.active || !currentMap?.navigation) return false;
+  const point = { x: player.x, z: player.z };
+  currentMap.navigation.place(point);
+  return WorldState.save({ map: selectedMap, x: point.x, z: point.z, facing: player.facing, heroId: state.hero?.id || '' }, townKey());
 }
 
 /* ============================================================
@@ -499,7 +510,7 @@ const ENEMY_TYPES = {
   ...Regional.stats,
   goblin:  { model: 'grunt',   tint: '#c8f0a0', weapon: 'sword', height: 1.55, r: 0.8, hp: 26, speed: 4.4, damage: 5, xp: 10, gold: 3, name: 'Bone Scout', role: 'Fast skirmisher', blurb: 'A brittle skeleton minion that rushes in first and folds under pressure.' },
   soldier: { model: 'soldier', tint: null, weapon: 'sword', height: 1.9, r: 0.95, hp: 48, speed: 3.1, damage: 8, xp: 14, gold: 6, name: 'Undead Sentinel', role: 'Frontline soldier', blurb: 'A risen skeleton warrior that holds the line with sword and shield.' },
-  orc:     { model: 'orcNew', tint: '#96ba9a', weaponLabel: 'War cleaver', rig: { idle: 'CharacterArmature|Idle', walk: 'CharacterArmature|Walk', run: 'CharacterArmature|Run', attack: 'CharacterArmature|Weapon', hit: 'CharacterArmature|HitReact', death: 'CharacterArmature|Death' }, height: 2.1, r: 0.95, hp: 80, speed: 3.7, damage: 13, xp: 18, gold: 8, name: 'Blight Warrior', role: 'Heavy infantry', blurb: 'An armed, blight-tinted orc warrior who charges the line.' },
+  orc:     { model: 'orcCook', regional:true, tint: '#96ba9a', weaponLabel: 'War cleaver', rig: { idle: 'Idle', walk: 'Walk', run: 'Run', attack: 'Attack', hit: 'Hit', death: 'Death' }, height: 2.1, r: 0.95, hp: 80, speed: 3.7, damage: 13, xp: 18, gold: 8, name: 'Blight Warrior', role: 'Heavy infantry', blurb: 'An armed, blight-tinted orc warrior who charges the line.' },
   brute:   { model: 'reaverNew', tint: '#bac8dc', rig: { idle: 'Idle1_Action', walk: 'Walk1_Action', run: 'Walk2_Action', attack: 'Punch_Action', hit: 'Damage_Action', death: 'Death_Action' }, height: 2.35, r: 1.2, hp: 130, speed: 2.1, damage: 18, xp: 24, gold: 12, name: 'Mutant Weaver', role: 'Bruiser', blurb: 'A frost-tinted mutant whose punch hits like a falling tree.' },
   greaterBrute: { model: 'reaverNew', tint: '#a5b4d6', rig: { idle: 'Idle1_Action', walk: 'Walk1_Action', run: 'Walk2_Action', attack: 'Punch_Action', hit: 'Damage_Action', death: 'Death_Action' }, height: 2.35 * 1.5, r: 1.55, hp: 310, speed: 2.3, damage: 32, xp: 38, gold: 20, name: 'Greater Mutant Weaver', role: 'Elite bruiser', blurb: 'A larger, tougher mutant with crushing reach.' },
   wolf:    { model: 'wolf', creature: 'wolf', tint: '#aeb2b8', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15, r: 0.7, hp: 36, speed: 5.2, damage: 7, xp: 12, gold: 4, name: 'Grey Wolf', role: 'Swift beast', blurb: 'A grey hunter that bounds in fast and bites before you turn.' },
@@ -519,7 +530,9 @@ const MODEL_FILES = {
   grunt: 'Skeleton_Minion.glb', soldier: 'Skeleton_Warrior.glb',
   brute: 'Barbarian.glb', rogue: 'Rogue.glb', rogueHooded: 'Rogue_Hooded.glb',
   goldenF: 'Rogue_Hooded.glb', mage: 'Mage.glb',
-  orcNew: 'OrcWarrior.glb', reaverNew: 'Monster.glb', wolf: 'Wolf.glb', bear: 'Bear.glb',
+  orcNew: 'OrcWarrior.glb', orcCook: 'OrcCook.glb', reaverNew: 'Monster.glb', wolf: 'Wolf.glb', bear: 'Bear.glb',
+  glacierStag: 'SwampDeer.glb', duskBat: 'MintBat.glb', fireWolf: 'Hellhound.glb', fireGolem: 'LowPolyGolem.glb',
+  sunScorpion: 'DesertScorpion.glb', tideCrab: 'CoconutCrab.glb', thornBoar: 'WarBoar.glb',
 };
 const WEAPON_LABELS = {
   sword: 'Sword & Shield', greatsword: 'Greatsword', axe: 'Axe', greataxe: 'Greataxe',
@@ -623,8 +636,8 @@ window.__dk3forge.createPreview = function (entry) {
     const ch=Regional.create(entry.id);
     let elapsed=0;
     return {object:ch.wrap,dispose:ch.dispose,update(dt){
-      elapsed=(elapsed+dt)%6;
-      ch.update(dt,elapsed,elapsed<2?'Idle':elapsed<4.5?'Walk':elapsed<5.17?'Attack':'Idle');
+      elapsed=(elapsed+dt)%6.5;
+      ch.update(dt,elapsed,elapsed<2?'Idle':elapsed<4.5?'Walk':elapsed<5.22?'Attack':'Death');
     }};
   }
   if (enemy) {
@@ -665,6 +678,10 @@ function waveComposition(w) {
 function startWave(w) {
   state.spawnNumber=0;
   state.wave = w;
+  if(state.mode==='daily'&&state.hero){
+    state.hero.dailyRun={day:state.day,count:Math.min(2,w-1)};
+    Warband.save(state.hero);
+  }
   state.spawnQueue = waveComposition(w);
   state.spawnTimer = 0;
   state.waveState = 'spawning';
@@ -1142,6 +1159,11 @@ function updatePickups(dt) {
 
 /* ---------------- Fireballs ---------------- */
 const fireGeo = new THREE.SphereGeometry(0.42, 12, 12);
+const bossShotGeo = {
+  dragon: new THREE.DodecahedronGeometry(.42, 1),
+  wyrm: new THREE.IcosahedronGeometry(.42, 1),
+  ice: new THREE.OctahedronGeometry(.44, 1),
+};
 function disposeProjectile(p) {
   scene.remove(p.mesh);
   if (p.owner === 'hero') {
@@ -1227,7 +1249,7 @@ function updateHeroProjectiles(p, dt) {
 function fireFireball(e, ang) {
   const isWyrm = e.type === 'wyrm', isIce = e.type === 'ice';
   const mat = new THREE.MeshBasicMaterial({ color: isIce ? 0x9ce8ff : 0xffb03a });
-  const m = new THREE.Mesh(fireGeo, mat);
+  const m = new THREE.Mesh(bossShotGeo[e.type] || fireGeo, mat);
   m.scale.setScalar(isWyrm ? 1.5 : isIce ? 1.3 : 1.1);
   const speed = isWyrm ? 17 : isIce ? 15 : 13;
   m.position.set(e.x + Math.sin(ang) * 2, 3.2, e.z + Math.cos(ang) * 2);
@@ -1300,6 +1322,10 @@ function updateProjectiles(dt) {
     p.x=next.x;p.z=next.z;p.life-=dt;
     p.travelled+=Math.hypot(p.vx,p.vz)*dt;
     p.mesh.position.set(p.x, p.mesh.position.y, p.z);
+    if (p.owner === 'enemy') {
+      p.mesh.rotation.x += dt * (p.kind === 'ice' ? 2.8 : 4.1);
+      p.mesh.rotation.y += dt * (p.kind === 'wyrm' ? 3.6 : 2.2);
+    }
     if (p.owner === 'enemy' && Math.hypot(p.x - player.x, p.z - player.z) < p.r + player.r) {
       damagePlayer(p.damage); p.life = 0;
       combat.impact(p.x,1.4,p.z,CombatFX.element(p.kind));
@@ -1344,6 +1370,7 @@ function cancelCharge() {
   drawCharge();
 }
 function beginCharge(id, p) {
+  if(state.town)return;
   if(state.intro)return;
   if (charge || rush || state.screen !== 'play' || interior.active || state.shop) return;
   AudioSys.unlock();
@@ -1555,6 +1582,7 @@ const followThrough = {
 };
 
 function tryAttack() {
+  if(state.town)return;
   if (state.screen !== 'play' || interior.active || state.shop) return;
   if (player.attackCd > 0) return;
   if (ability && ability.id === 'auricf') breakVanish();
@@ -1595,6 +1623,7 @@ function performPlayerStrike() {
   combat.strike(player.x,player.z,player.facing,range,weapon,player.character?.combo);
 }
 function guard(){
+  if(state.town)return;
   if(state.screen!=='play'||state.intro||interior.active||player.guardCd>0||player.dashTime>0)return;
   player.guard=.38;player.guardCd=2.2*Equipment.factor(state.hero,3);
   combat.flash(player.character.root,0x80ccff,.35);
@@ -1621,7 +1650,19 @@ function tryDash() {
 }
 
 /* ---------------- Reset / end ---------------- */
-function startGame() {
+function startGame(town = false, townMap) {
+  state.town = town === true;
+  document.body.classList.toggle('hometown',state.town);
+  if(state.town) state.mode='campaign';
+  const savedWorld = window.WorldState?.read();
+  let requestedMap = '';
+  try { requestedMap = sessionStorage.getItem('dk3_campaign_map') || ''; } catch {}
+  requestedMap = launch?.map || requestedMap;
+  if (state.town) {
+    setMap(GameProgress.isUnlocked(GameProgress.read(),townMap)?townMap:'highland',true);
+  } else if (requestedMap && GameProgress.isUnlocked(GameProgress.read(), requestedMap)) setMap(requestedMap);
+  else if (savedWorld && GameProgress.isUnlocked(GameProgress.read(), savedWorld.map)) setMap(savedWorld.map);
+  if(!state.town && currentMap.town)setMap(currentMap.id);
   MAX_WAVE=Chronicle.limit(state.mode);
   if (!GameProgress.isUnlocked(GameProgress.read(), selectedMap)) setMap('highland');
   exitInterior(true);
@@ -1648,9 +1689,10 @@ function startGame() {
   state.boons = {}; state.bought = {};
   Expedition.reset();
   FieldFX.reset();
-  player.x = 0; player.z = 0;
+  const restored = window.WorldState?.restore(selectedMap, currentMap?.navigation, townKey());
+  player.x = restored?.x ?? 0; player.z = restored?.z ?? 0;
   player.hp = getLoadout().stats.maxHp; player.maxHp = player.hp; player.level = 1; player.xp = 0; player.xpNext = 40;
-  player.damage = getLoadout().stats.attackDamage; player.facing = Math.PI; player.attackCd = 0; player.attackAnim = 0; player.strikeTime = 0;
+  player.damage = getLoadout().stats.attackDamage; player.facing = restored?.facing ?? Math.PI; player.attackCd = 0; player.attackAnim = 0; player.strikeTime = 0;
   if (state.hero) {
     Object.assign(player, Warband.rank(state.hero.xp));
     player.maxHp += (player.level - 1) * 18;
@@ -1666,7 +1708,22 @@ function startGame() {
   Wilds.reset();Lodge.reset();
   ui.menu.classList.add('hidden');
   ui.endScreen.classList.add('hidden');
-  startWave(1);
+  if (state.town) {
+    state.field.next=Infinity;
+    if(!restored) player.facing=0;
+    Hometown.open(interior.doors, point=>{
+      if(interior.active || state.screen!=='play') return;
+      delete player.job;
+      player.x=point.x; player.z=point.z;
+      currentMap.navigation.place(player);
+      saveWorldCheckpoint();
+    });
+    TownLife.open(currentMap,wallet=>state.wallet=wallet);
+    FieldUI.open(currentMap,player);
+    updateBanner();
+  } else startWave(1);
+  if (restored) addFloater(player.x, 2.5, player.z, 'Checkpoint restored', '#9ef1c6', 16);
+  saveWorldCheckpoint();
 }
 function showEndScreen(win) {
   state.waveBanner=0;
@@ -1684,6 +1741,7 @@ function showEndScreen(win) {
   ui.statGold.textContent = String(state.gold);
   ui.statKills.textContent = String(state.kills);
   ui.statBest.textContent = String(bestScore);
+  QuestBook.results(state,selectedMap,ui.endSub);
   ui.endScreen.classList.remove('hidden');
 }
 
@@ -1733,6 +1791,7 @@ function currentDefence() {
   return currentStats().defence;
 }
 function tryAbility(id) {
+  if(state.town)return;
   if(state.intro)return;
   if (state.screen !== 'play' || interior.active || state.shop) return false;
   id = id || getLoadout().id;
@@ -1989,6 +2048,8 @@ function update(dt) {
   $('btnGuard').disabled=player.guardCd>0;
   $('btnGuard').classList.toggle('ready',player.guard>0);
   state.time += dt;
+  worldSaveClock += dt;
+  if (worldSaveClock >= 8) { worldSaveClock = 0; saveWorldCheckpoint(); }
   if (chargeCooldown > 0) {
     chargeCooldown = Math.max(0, chargeCooldown - dt);
     if (chargeCooldown < 1e-9) chargeCooldown = 0;
@@ -2023,8 +2084,19 @@ function update(dt) {
   }
   if (abilityState.breakDefence > 0) abilityState.breakDefence = Math.max(0, abilityState.breakDefence - dt);
 
-  const mv = state.shop ? { x: 0, z: 0, active: false } : moveInput();
-  player.moving = mv.active;
+  const mv = state.shop || Hometown.busy || TownLife.busy || FieldUI.busy ? { x: 0, z: 0, active: false } : moveInput();
+  if(state.town){
+    FieldUI.tick(dt,player,mv.active,interior.active);
+    const available=!interior.active&&!journal.open&&!state.shop&&!Hometown.busy&&!TownLife.busy&&!FieldUI.busy;
+    const shot=HuntUI.tick(player,dt,available);
+    const aim=HuntUI.solo.phase==='roaming'?WatchUI.tick(player,dt,available):shot;
+    if(aim!==null){
+      player.facing=aim;player.attackAnim=.36;
+      playAction(player.character,player.anim.attack,{loop:false,restart:true,fade:.06});
+      combat.strike(player.x,player.z,aim,3.8,'sword',0);
+    }
+  }
+  player.moving = mv.active||!!player.job;
   const speed = player.dashTime > 0 ? 21 : currentStats().moveSpeed;
   const prevX = player.x, prevZ = player.z;
   if (rush) {
@@ -2078,7 +2150,8 @@ function update(dt) {
     ch.wrap.rotation.set(roll,player.dashTime>0 && player.attackAnim<=0 ? player.dashDir : player.facing,0,'YXZ');
     if(roll)ch.wrap.position.y=1-Math.cos(roll);
     if (player.anim && player.attackAnim <= 0 && player.hurtFlash <= 0 && player.dashTime <= 0) {
-      if (mv.active) {
+      if(state.town&&player.job)playAction(ch,player.job.finish?player.anim.attack:player.anim.run,{fade:.1});
+      else if (mv.active) {
         const magnitude = Math.min(1, Math.hypot(mv.x, mv.z));
         const walking = magnitude < 0.55;
         playAction(ch, walking ? player.anim.walk : player.anim.run, {
@@ -2102,7 +2175,7 @@ function update(dt) {
     updateHUD();
     return;
   }
-  Wilds.tick(dt);
+  if(!state.town) Wilds.tick(dt);
   if(state.screen!=='play')return;
   updateDoorPrompt();
   FieldFX.step(player.x-prevX,player.z-prevZ);
@@ -2204,7 +2277,7 @@ function update(dt) {
       const advancing = e.char.update || (e.attackTime <= 0 && e.hitFlash <= 0);
       const pace = (!e.char.update && e.speed < 3.4 ? 0.85 : 1) * (e.chilled>0 ? .6 : 1)
         *(state.field.night?1.14:1)*(e.chargeUntil>state.time?2.3:1);
-      if(e.elite && !vanishActive && d<16 && d>4 && sight && (e.fireCd-=dt)<=0){
+      if(e.elite && !vanishActive && d<16 && d>4 && sight && e.type!=='fireWolf' && (e.fireCd-=dt)<=0){
         fireFireball(e,ang);e.fireCd=5;
       }
       if(!e.retreated && e.hp<e.maxHp*.25 && d<5){e.retreated=true;e.retreat=.65;}
@@ -2219,7 +2292,7 @@ function update(dt) {
       e.char.wrap.rotation.set(recoil,heading,0,'YXZ');
       if (e.char && e.char.update) {
         const touching=sight && !vanishActive && d<e.r+player.r+.35;
-        e.char.update(dt,state.time,touching?'Attack':vanishActive?'Idle':'Walk');
+        e.char.update(dt,state.time,touching||e.castUntil>state.time?'Attack':vanishActive?'Idle':'Walk');
       }
       else if (e.mixer) e.mixer.update(dt);
       if (e.mixer && advancing) playAction(e.char, e.speed < 3.4 ? e.anim.walk : e.anim.run,
@@ -2242,6 +2315,14 @@ function update(dt) {
 }
 
 function updateCameraFollow(dt) {
+  if(state.town) Hometown.bar.hidden=!!interior.active;
+  if(state.town && !interior.active) {
+    Hometown.follow(camera,player);
+    HuntUI.follow(camera,player,HuntUI.solo);
+    sun.target.position.set(player.x,0,player.z);
+    sun.position.set(player.x+26,40,player.z+16);
+    return;
+  }
   const offset = interior.active ? CAM_INTERIOR : CAM_OFFSET;
   const lookX = player.x + Math.sin(player.facing) * CAM_LOOK_AHEAD * 3;
   const lookZ = player.z + Math.cos(player.facing) * CAM_LOOK_AHEAD * 3;
@@ -2274,7 +2355,7 @@ function updateHUD() {
     if (dot) dot.style.opacity = i < player.potions ? '1' : '0.18';
   }
   Lodge.hud();
-  ui.waveText.textContent = 'WAVE ' + state.wave + ' / ' + (MAX_WAVE===Infinity?'∞':MAX_WAVE);
+  ui.waveText.textContent = state.town ? 'HOMETOWN' : 'WAVE ' + state.wave + ' / ' + (MAX_WAVE===Infinity?'∞':MAX_WAVE);
   ui.scoreText.textContent = 'Score ' + state.score;
   ui.goldText.textContent = 'Gold ' + state.gold;
   const boss=state.bossRef && !state.bossRef.dead ? state.bossRef : null;
@@ -2424,6 +2505,7 @@ function clearInteriorRooms() {
 }
 
 function interact() {
+  if(Hometown.busy||TownLife.busy||FieldUI.busy)return true;
   if(state.intro)return false;
   if (state.screen !== 'play') return false;
   if(state.field.key&&!interior.active){Wilds.vault();return true;}
@@ -2475,7 +2557,7 @@ function renderShop() {
   ui.shopPotions.textContent = 'Potions ' + player.potions + ' / ' + player.maxPotions;
   ui.shopItems.innerHTML = room.shop.items.map(item => {
     const status = GameInteriors.availability(item, player, state);
-    return '<div class="shop-item"><div><strong>' + item.name + '</strong><small>' + item.desc +
+    return '<div class="shop-item">'+RelicArt.shop(item.id)+'<div><strong>' + item.name + '</strong><small>' + item.desc +
       (status.ok ? '' : ' · ' + status.reason) + '</small></div>' +
       '<button type="button" class="shop-buy" data-item="' + item.id + '"' +
       (status.ok ? '' : ' disabled') + '>' + item.price + 'g</button></div>';
@@ -2571,7 +2653,8 @@ function frame(ts) {
   if (currentMap && currentMap.setThreat) {
     currentMap.setThreat(state.waveState === 'spawning' || state.waveState === 'fighting');
   }
-  currentMap?.climate?.update(state.time);
+  if(state.town) Hometown.updateClimate(currentMap.climate,state.time);
+  else currentMap?.climate?.update(state.time);
   if (currentMap && currentMap.update) currentMap.update(state.time, player.x, player.z);
   FieldFX.tick(dt);
   budget.prepare(currentMap,elapsed);
@@ -2579,6 +2662,14 @@ function frame(ts) {
   measureFrame(elapsed);
   updateHeroPlate();
   Expedition.markers();
+  if(state.town){
+    const active=state.screen==='play'&&!interior.active&&!journal.open;
+    TownLife.draw(camera,player,active);
+    FieldUI.draw(camera,player,active);
+    WatchUI.draw(scene,WatchUI.solo,player,state.time,active?dt:0,active,HuntUI.solo);
+    const hunt=HuntUI.solo;
+    if(hunt)HuntUI.draw(scene,WorldHunt.snapshot(hunt),player,active,active?dt:0,MODELS,makeCharacter,m=>m.dispose(),combat);
+  }
   Atlas.tick(ts);
   Threats.update(camera,enemies,state.screen==='play'&&!interior.active&&!state.intro,player);
 }
@@ -2745,6 +2836,8 @@ Promise.all([loadAllModels(),mapAssetsReady]).then(() => {
 });
 
 /* debug/testing handle */
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveWorldCheckpoint(); });
+window.addEventListener('pagehide', saveWorldCheckpoint);
 window.__dk3 = { state, player, get enemies() { return enemies; }, get projectiles() { return projectiles; }, get beams() { return beams; }, fireFocusBeam, startGame, tryAttack, tryDash, usePotion, tryAbility, update, damageEnemy, damagePlayer, abilityState, get ability() { return ability; }, startWave,
   interior, interact, enterInterior, exitInterior, openShop, closeShop };
 window.__dk3maps = { MAPS: GameMaps.MAPS, get current() { return currentMap; }, get id() { return selectedMap; }, set: setMap };
@@ -2778,6 +2871,14 @@ window.__dk3.applySettings = function (cfg) {
   return { difficulty: DIFFICULTY.name, maxWave: MAX_WAVE,
     loadout: getLoadout().label, playerName: state.playerName, sound: !AudioSys.muted, music: state.musicOn };
 };
+window.__dk3.visitTown = function(hero,map) {
+  window.__dk3menu.hide();
+  state.hero=hero;
+  selectedLoadout=hero.loadout;
+  window.__dk3.applySettings({...GamePreferences.read(),playerName:hero.name});
+  applyHudTheme();
+  startGame(true,map);
+};
 window.__dk3.bootMenu = function () {
   ui.menu.classList.add('hidden');
   ui.endScreen.classList.add('hidden');
@@ -2799,6 +2900,8 @@ window.__dk3.showForge = function () {
   ui.menu.classList.remove('hidden');
 };
 window.__dk3.returnToMenu = function () {
+  saveWorldCheckpoint();
+  state.town=false;document.body.classList.remove('hometown');Hometown.close();
   Wilds.clear();$('ultimate').hidden=true;state.mode='campaign';
   state.waveBanner=0;
   updateBanner();
@@ -2868,6 +2971,7 @@ function inventory() {
     },
     sell(){state.gold+=10;},
     onChange(){
+      if(player.character)Equipment.paint(player.character.root,hero);
       Lodge.refresh();
       $('bagBtn').textContent='Inventory & Inspect · '+hero.bag.length;
     }
@@ -2949,7 +3053,7 @@ document.addEventListener('keydown', event => {
   if (journal.open) return;
   if (event.code==='KeyM' && !event.repeat)Atlas.open();
   if (event.code==='KeyB' && !event.repeat)guard();
-  if (event.code==='KeyU' && !event.repeat)Lodge.ultimate();
+  if (!state.town && event.code==='KeyU' && !event.repeat)Lodge.ultimate();
   if (event.key === 'Escape') {
     if (state.shop) closeShop();
     else if (state.screen === 'play') pauseGame();

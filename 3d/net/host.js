@@ -30,6 +30,16 @@
     return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1};
   }
 
+  // Only the sending connection can change its own lobby name.
+  function renameHero(client, value) {
+    const room=client.room;
+    if(!room || room.started || room.clients.get(client.id)!==client || typeof value!=='string')return;
+    const name=value.trim();
+    if(!name || name.length>18 || name===client.name || /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/.test(name))return;
+    client.name=name;
+    room.lobby();
+  }
+
   function changeHero(client, data) {
     const room = client.room;
     if (!room || room.started || room.sync.departing()) return;
@@ -91,9 +101,17 @@
       room.broadcast({ t: 'emote', id: player.id, ...player.emote });
     }
     function join(player, data) {
+      player.portalSync = data.portalSync === true;
       if (data.lobbyVersion === 27) enabled = true;
       player.emote = null;
       rosterChanged();
+    }
+    function launchParty(leader) {
+      // Older clients cannot return to the lobby during a town transfer.
+      if (!enabled || ![...room.clients.values()].every(p=>p.portalSync)) return room.start(leader);
+      for (const member of room.clients.values()) member.ready = true;
+      requestStart(leader);
+      room.lobby();
     }
     function snapshot() {
       return enabled ? { lobbyVersion: 27, serverTime: now(), countdown } : {};
@@ -101,7 +119,7 @@
     function activeEmote(p) {
       return p.emote && now() - p.emote.at < 3800 ? p.emote : undefined;
     }
-    return { join, ready, emote, snapshot, activeEmote, departing, requestStart, cancel, rosterChanged,
+    return { join, ready, emote, launchParty, snapshot, activeEmote, departing, requestStart, cancel, rosterChanged,
       get enabled() { return enabled; } };
   }
 
@@ -179,7 +197,7 @@
         send(client, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId, token: client.token, resumed });
         if (!this.started) return this.lobby();
         send(client, {
-          t: 'started', mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
+          t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, mapId: this.mapId, difficulty: this.difficulty,
           activity: this.world.activity, seed: this.world.seed,
           tickRate: 1000 / TICK_MS, late: true, resumed,
         });
@@ -231,7 +249,7 @@
         prior.open=false;
         transport.close(prior.peer);
         this.party.delete(prior);
-        Object.assign(client, { id: prior.id, room: this, name: prior.name, ...appearance(prior), reconnect: true });
+        Object.assign(client, { id: prior.id, room: this, name: prior.name, portalSync:prior.portalSync, ...appearance(prior), reconnect: true });
         this.clients.set(client.id, client);
         if (this.world.players.get(client.id)) this.world.players.get(client.id).offline = false;
         this.welcome(client, true);
@@ -284,7 +302,7 @@
               this.leave(member.id);
               arena.join(member, { ...member, lobbyVersion: this.sync.enabled ? 27 : undefined });
             }
-            arena.start(leader);
+            arena.sync.launchParty(leader);
             break;
           }
           default: return fail('Unknown portal action');
@@ -336,14 +354,14 @@
         if (client.id !== this.hostId) return send(client, { t: 'error', message: 'Only the host can start' });
         if (this.started) return;
         const seed = Math.floor(random() * 0xffffffff) || 1;
-        this.world = Sim.createWorld({ map: mapFor(this.mapId), difficulty: this.difficulty, seed, activity: this.activity });
+        this.world = Sim.createWorld({ town: this.mode === 'hub', map: mapFor(this.mapId), difficulty: this.difficulty, seed, activity: this.activity });
         for (const member of this.clients.values()) {
           Sim.addPlayer(this.world, { id: member.id, name: member.name, loadout: member.loadout });
         }
         if (this.mode === 'coop') Sim.startRun(this.world);
         this.started = true;
         this.tickCount = 0;
-        this.broadcast({ t: 'started', mode: this.mode, seed, mapId: this.mapId,
+        this.broadcast({ t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, seed, mapId: this.mapId,
           difficulty: this.difficulty, activity: this.world.activity, tickRate: 1000 / TICK_MS });
         this.timer = timers.setInterval(() => this.tick(), TICK_MS);
         if (this.mode === 'hub') this.portalState();
@@ -427,6 +445,7 @@
           }
           return send(client, { t: 'rooms', rooms: list });
         }
+        case 'skies': return Sim.skies.apply(client.room,client,message.settings,Date.now());
         case 'portal': return client.room?.portal(client, message);
         case 'resume':
           if (client.room || !rooms.get(message.room)?.resume(client, message.token)) {
@@ -443,13 +462,14 @@
           if (message.fromList && !room?.listing) return send(client, { t: 'error', message: 'Room unavailable. Refresh the list.' });
           if (!room) {
             room = new Room(code, message.listed === true);
-            room.mode='coop';
+            room.mode=message.hometown===true?'hub':'coop';
             rooms.set(code, room);
           }
           const error = room.join(client, message);
           if (error) send(client, { t: 'error', message: error });
           return;
         }
+        case 'rename': return renameHero(client, message.name);
         case 'hero': return changeHero(client, message);
         case 'configure': if (client.room) client.room.configure(client, message); return;
         case 'emote': return client.room?.sync.emote(client, message.kind);
@@ -501,7 +521,7 @@
     return { receive, stop, rooms, hub, Room };
   }
 
-  const api = { create, appearance, changeHero, createLobbySync };
+  const api = { create, appearance, changeHero, renameHero, createLobbySync };
   root.CoopHost = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

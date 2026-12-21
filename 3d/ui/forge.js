@@ -15,6 +15,7 @@ export function createForgeScreen() {
     <div class="forge-card">
       <p class="eyebrow">Character Forge</p>
       <div class="screen-head">
+        <img src="icon.png?v=dragon" alt="" width="38" height="38">
         <h2>Forge Index</h2>
       </div>
       <p class="subtitle">Detailed records of every hero and enemy in the vale.</p>
@@ -238,6 +239,12 @@ export function createForgeScreen() {
       const swatch = document.createElement('span');
       swatch.className = 'forge-swatch';
       swatch.style.background = entry.swatch || '#8fa8d8';
+      if(category === 'heroes'){
+        const portrait = document.createElement('img');
+        portrait.src = 'portraits/' + entry.id + '.webp';
+        portrait.alt = '';
+        swatch.append(portrait);
+      }
       swatch.setAttribute('aria-hidden', 'true');
 
       const copy = document.createElement('span');

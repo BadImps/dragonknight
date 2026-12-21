@@ -15,8 +15,8 @@ test('the online client exposes a hub mode with chat', () => {
   const js = read('3d/net/online.js');
   assert.match(js, /matchMode = message\.mode === 'hub' \? 'hub' : 'coop'/);
   assert.match(js, /client\.chat\(text,partyChat\)/);
-  assert.match(js, /'HUB · ' \+ state\.players\.length/);
-  assert.match(js, /ui\.chat\.classList\.toggle\('collapsed',matchMode!=='hub'\)/);
+  assert.match(js, /'Hometown · ' \+ state\.players\.length/);
+  assert.match(js, /ui\.chat\.classList\.remove\('hidden'\);\s*ui\.chat\.classList\.add\('collapsed'\)/);
   const net = read('3d/net/coop-client.js');
   assert.match(net, /t: 'chat', text,party/);
   assert.match(net, /client\.configure = \(mapId, difficulty, mode\)/);

@@ -3,7 +3,46 @@
 const Wilds=(()=>{
   const group=new THREE.Group();
   const ring=new THREE.RingGeometry(.88,1,36);
-  const disk=new THREE.CircleGeometry(1,36);
+  const shard=new THREE.ConeGeometry(1,1,5).translate(0,.5,0);
+  const droplet=new THREE.IcosahedronGeometry(1,0);
+  const stamp=new THREE.Object3D();
+  // One draw call per hazard. The outer row marks the actual damage radius.
+  function animateZone(a){
+    const {art,kind,r}=a;
+    const fire=/Lava|Molten|Inferno|Ashfall/.test(kind);
+    const ice=/Frost|Ice/.test(kind),sand=kind==='Quicksand',bolt=kind==='Lightning';
+    const time=state.reduceMotion?0:state.time;
+    const active=a.delay<=0,charge=active?1:1-a.delay/a.windup;
+    const power=active?Math.min(1,a.life*6):.08+.22*charge;
+    art.material.opacity=active?.94:.5+.36*charge;
+    for(let i=0;i<art.count;i++){
+      const edge=i<24,k=i-24;
+      const angle=edge?i*Math.PI/12:k*2.4+(sand||kind==='Soul drain'?time*2:0);
+      const u=(time*(fire?1.8:.85)+i*.618)%1;
+      const radius=edge?r*.97:r*.84*Math.sqrt((k%24)/24);
+      let x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,y=0;
+      let w=edge?r*.032:r*.083,h=edge?.11:power*(.9+.85*Math.sin(i)**2);
+      let lean=edge?.55:0;
+      if(!edge){
+        if(fire){
+          h*=1.5-u;w*=1.65-u;
+          y=power*u*.45;lean=.24*Math.sin(time*8+i);
+          if(k>=24){w=.045;h=.16;y=power*u*2.4;}
+        }else if(bolt && k>=24){
+          x=.25*Math.sin(k*1.7);z=.14*Math.cos(k);y=(k-24)*.34*power;
+          h=.68*power;w=.13;lean=.51*Math.sin(k);
+        }else if(sand){h=.16;w=.14;y=power*.55*radius/r;lean=1.3;}
+        else if(ice||kind==='Briar snare'){lean=(ice?.36:-.68)*radius/r;h*=1.35;}
+        else if(kind==='Tidal crush'){y=power*Math.sin(Math.PI*u);lean=-.7;h*=.8;}
+        else {y=power*u*1.8;w*=1-u*.7;h=w*(kind==='Soul drain'?3:1);}
+      }
+      stamp.position.set(x,y,z);
+      stamp.rotation.set(0,-angle,lean,'YXZ');
+      stamp.scale.set(w,h,edge?r*.095:w);
+      stamp.updateMatrix();art.setMatrixAt(i,stamp.matrix);
+    }
+    art.instanceMatrix.needsUpdate=true;
+  }
   const spike=new THREE.OctahedronGeometry(1);
   const zones=[],props=[],marks=[],trail=[];
   const light=new THREE.PointLight(0xff7733,0,8);
@@ -75,10 +114,12 @@ const Wilds=(()=>{
   }
   function release(m){
     group.remove(m);
+    if(m.isInstancedMesh)m.dispose?.();
     m.material.dispose();
   }
   function clear(){
     group.remove(light);
+    for(const mark of marks)mark.art?.dispose();
     for(const m of [...group.children])release(m);
     group.parent?.remove(group);
     zones.length=props.length=marks.length=trail.length=0;
@@ -112,28 +153,43 @@ const Wilds=(()=>{
     }
   }
   function mark(e){
-    const color=e.warden?0xff4064:0xffbe46;
-    const halo=mesh(ring,color,.86);
-    halo.rotation.x=-Math.PI/2;
-    halo.scale.setScalar(e.r*1.52);
-    const crest=mesh(spike,color);
-    crest.scale.set(.16,.3,.16);
+    const art=window.EliteArt?.create(e);
+    if(art){marks.push({e,art});return;}
+    const auraOnly=new Set(['fireWolf','thornBoar','iceStag','duskBat','orc','blightWarrior']).has(e.type);
+    const colors={fireWolf:0xff713c,thornBoar:0xbaff45,iceStag:0x65eeff,duskBat:0xff48ea,
+      orc:0x83ff39,blightWarrior:0x83ff39,fireGolem:0xffad19,sunScorpion:0xffe161,tideCrab:0x44ffef};
+    const color=e.warden?0xff4064:(colors[e.type]||0xffbe46);
+    const halo=auraOnly?null:mesh(ring,color,.86);
+    if(halo){halo.rotation.x=-Math.PI/2;halo.scale.setScalar(e.r*1.52);}
+    const crest=auraOnly?null:mesh(spike,color);
+    if(crest)crest.scale.set(.16,.3,.16);
     const plates=[];
-    for(const sign of [-1,1]){
-      const plate=mesh(spike,e.warden?0xa01c45:0x95632c);
-      plate.scale.set(.32,.44,.37);
-      plate.rotation.z=-sign*.5;
-      plates.push(plate);
+    if(!auraOnly)for(const sign of [-1,1]){
+      const plate=mesh(spike,e.warden?0xa01c45:(e.type==='fireGolem'?0x713b35:e.type==='sunScorpion'?0x78602b:e.type==='tideCrab'?0x276475:0x95632c));
+      plate.scale.set(.32,.44,.37);plate.rotation.z=-sign*.5;plates.push(plate);
     }
-    marks.push({e,halo,crest,plates});
+    const motes=[];
+    if(auraOnly)for(let i=0;i<14;i++){
+      const mote=mesh(spike,color,.88);mote.scale.setScalar(.035+(i%3)*.012);motes.push(mote);
+    }
+    marks.push({e,halo,crest,plates,motes});
   }
   function zone(x,z,r,delay,kind,amount,color,life=.32){
     if(zones.length>=24)return;
-    const rim=mesh(ring,color,.92),fill=mesh(disk,color,.12);
-    for(const m of [rim,fill]){
-      m.position.set(x,.11,z);m.rotation.x=-Math.PI/2;m.scale.setScalar(r);
+    const bubbles=/Venom|Soul|Quicksand/.test(kind);
+    const art=new THREE.InstancedMesh(bubbles?droplet:shard,
+      new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}),64);
+    art.frustumCulled=false;
+    art.position.set(x,.1,z);
+    const hot=/Lava|Molten|Inferno|Ashfall/.test(kind);
+    for(let i=0;i<art.count;i++){
+      const tint=new THREE.Color(color);
+      if(i%3===0)tint.lerp(new THREE.Color(hot?0xffdc36:0xffffff),.67);
+      if(i%3===1)tint.multiplyScalar(.54);
+      art.setColorAt(i,tint.convertSRGBToLinear());
     }
-    zones.push({x,z,r,delay,kind,amount,color,life,rim,fill});
+    const a={x,z,r,delay,windup:delay,kind,amount,color,life,art};
+    group.add(art);zones.push(a);animateZone(a);
   }
   function apply(zone){
     const f=state.field;
@@ -142,6 +198,7 @@ const Wilds=(()=>{
     if(player.hp>=old || state.screen!=='play')return;
     const kind=zone.kind;
     if(kind==='Venom'){f.poison=3;f.tick=1;}
+    if(kind==='Blight burst'){f.poison=2;f.tick=1;f.slow=.7;}
     if(kind==='Ice fracture'||kind==='Frost'){f.freeze=.65;f.slow=2;}
     if(kind==='Briar snare'||kind==='Quicksand'||kind==='Tidal crush')f.slow=2.4;
     if(kind==='Soul drain')for(const e of enemies){
@@ -169,11 +226,11 @@ const Wilds=(()=>{
     for(let i=zones.length-1;i>=0;i--){
       const a=zones[i];
       if(a.delay>0){
-        a.delay-=dt;a.fill.material.opacity=.12+.16*(1+Math.cos(a.delay*9));
+        a.delay-=dt;animateZone(a);
         if(a.delay<=0)burst(a.x,.3,a.z,a.color,10,5);
         continue;
       }
-      a.fill.material.opacity=.54;
+      animateZone(a);
       if(!state.reduceMotion && !light.intensity){
         light.position.set(a.x,1.5,a.z);light.color.setHex(a.color);light.intensity=1.35;
       }
@@ -181,19 +238,29 @@ const Wilds=(()=>{
         a.hit=true;apply(a);
         if(state.screen!=='play')return;
       }
-      if((a.life-=dt)<=0){release(a.fill);release(a.rim);zones.splice(i,1);}
+      if((a.life-=dt)<=0){release(a.art);zones.splice(i,1);}
     }
     for(let i=marks.length-1;i>=0;i--){
-      const {e,halo,crest,plates}=marks[i];
+      const {e,halo,crest,plates,motes,art}=marks[i];
       if(e.dead){
-        [halo,crest,...plates].forEach(release);marks.splice(i,1);continue;
+        art?.dispose();
+        [halo,crest,...plates,...motes].filter(Boolean).forEach(release);marks.splice(i,1);continue;
       }
-      const h=ENEMY_TYPES[e.type].height*e.char.wrap.scale.y;
-      halo.position.set(e.x,.1,e.z);crest.position.set(e.x,h+.22,e.z);
-      if(!state.reduceMotion)crest.rotation.y=state.time*2;
+      if(art){art.tick(dt,e.castUntil>state.time?'Attack':'Idle');continue;}
+      const h=(ENEMY_TYPES[e.type]?.height||2)*e.char.wrap.scale.y;
+      if(halo)halo.position.set(e.x,.1,e.z);
+      if(crest){crest.position.set(e.x,h+.22,e.z);if(!state.reduceMotion)crest.rotation.y=state.time*2;}
       plates.forEach((p,k)=>{
         const shift=(k?1:-1)*e.r*.83;
         p.position.set(e.x+Math.cos(e.char.wrap.rotation.y)*shift,h*.56,e.z-Math.sin(e.char.wrap.rotation.y)*shift);
+      });
+      motes.forEach((m,k)=>{
+        const phase=state.reduceMotion?0:state.time*(e.type==='fireWolf'?1.65:e.type==='duskBat'?1.2:.68);
+        const angle=phase+k*Math.PI*2/motes.length;
+        const rise=(k/motes.length+(state.reduceMotion?0:state.time*.17))%1;
+        const radius=e.r*(e.type==='duskBat'?.5:.62);
+        m.position.set(e.x+Math.cos(angle)*radius,h*(.2+rise*.62),e.z+Math.sin(angle)*radius);
+        m.rotation.set(angle,phase,-angle*.7);
       });
     }
     // Follow the attack arc with short-lived elemental sparks.
@@ -210,6 +277,10 @@ const Wilds=(()=>{
     }
   }
   function enemy(e,dt,d,sight){
+    if(e.type==='fireWolf')return;
+    // Only elites and bosses use their telegraphed battlefield abilities.
+    // Regular enemies keep the readable close-range attack.
+    if(!e.elite&&!e.boss)return;
     if(e.boss){
       const fraction=e.hp/e.maxHp;
       if(state.mode==='raid' && !e.reinforced && fraction<.75){
@@ -228,17 +299,16 @@ const Wilds=(()=>{
     e.specialAt=state.time+(e.warden?3:e.boss?5:7);
     const amount=Math.max(5,Math.round(e.damage*(e.boss?.38:.8)));
     const cast=(kind,r,delay,color,life,x=player.x,z=player.z)=>zone(x,z,r,delay,kind,amount,color,life);
+    if(Regional.stats[e.type]||e.type==='orc')e.castUntil=state.time+.72;
     switch(e.type){
       case 'thornBoar':
         e.chargeUntil=state.time+.7;cast('Briar snare',2.45,.8,0xc2e358);break;
-      case 'fireWolf':
-        for(let i=0;i<4;i++)cast('Burn',1.35,.4,0xff6523,2.4,e.x+(player.x-e.x)*i/4,e.z+(player.z-e.z)*i/4);
-        break;
       case 'fireGolem':cast('Molten slam',4,1.4,0xff632b,1,e.x,e.z);break;
       case 'sunScorpion':cast('Venom',2.6,1,0xbaff43);break;
       case 'tideCrab':cast('Tidal crush',3,1.2,0x40cdea);break;
       case 'iceStag':case 'ice':cast('Frost',3,1.2,0x8feaff);break;
       case 'duskBat':cast('Soul drain',2.5,1,0xdf6dff);break;
+      case 'orc':cast('Blight burst',2.8,.95,0x83ff39);break;
       case 'dragon':cast('Ashfall',3.6,1.35,0xffbd51,2);break;
       case 'wyrm':
         for(let i=-1;i<=1;i++)cast('Inferno',2.4,1.25,0xff5a21,1,player.x+i*4,player.z);

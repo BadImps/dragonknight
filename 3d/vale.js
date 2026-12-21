@@ -86,7 +86,7 @@ window.Vale = (() => {
   }
 
   function floor(radius, random, paintSideRoads) {
-    const size = 2048, span = 172;
+    const size = window.DKCompactPreview ? 1024 : 2048, span = 172;
     const c = document.createElement('canvas'); c.width = c.height = size;
     const g = c.getContext('2d');
     g.scale(size / span, size / span); g.translate(span / 2, span / 2);

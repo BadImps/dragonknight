@@ -53,7 +53,7 @@ const Atlas = (() => {
     }
     for(const e of enemies)if(!e.dead)mark(e,'#ff646f','',e.boss?10:5);
     for(const d of interior.doors)mark(d,visited(d)?'#ffb670':'#f6e6dc',symbol[d.kind],full?17:13,true);
-    for(const npc of Expedition.locals)if(npc.job==='Guard'&&npc.person.anchor.visible&&!Expedition.quest?.done)mark(npc,'#ffdd53','!',14,true);
+    for(const npc of Expedition.locals)if(npc.job==='Guard'&&npc.person.anchor.visible&&Expedition.quest&&!Expedition.quest.done)mark(npc,'#ffdd53','!',14,true);
     for(const c of Expedition.caches)if(c.chest.visible&&Math.hypot(player.x-c.x,player.z-c.z)<12)mark(c,'#ffd25b','◆',11);
     ctx.save();ctx.rotate(angle);ctx.translate((player.x-center.x)*scale,(player.z-center.z)*scale);ctx.rotate(-player.facing);
     ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(-10,-10);ctx.lineTo(0,-5);ctx.lineTo(10,-10);ctx.closePath();
@@ -93,7 +93,7 @@ const Atlas = (() => {
       try{localStorage.setItem('dk3_minimap',headingUp?'heading':'north');}catch{}
     });
     const quest=Expedition.quest;
-    journalText(section,quest?quest.done?'Road watch complete':`Road watch · ${Math.min(8,state.kills-quest.start)}/8 · Report to the guard or guild`:'Find the guard or guild (!) for a quest.');
+    journalText(section,quest?quest.done?'Road watch complete':`Road watch · ${Math.min(8,state.kills-quest.start)}/8 · Report to the guard or guild`:'Accept Roadwatch from Home → Quests.');
     journalText(section,'Visit a doorway to unlock travel. Red dots mark enemies.');
     for(const d of interior.doors){
       const b=journalButton(section,symbol[d.kind]+' '+d.name,()=>{

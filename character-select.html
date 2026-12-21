@@ -5,7 +5,7 @@
 <link rel="icon" href="3d/icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a0b18">
-<link rel="stylesheet" href="3d/ui/menu.css?v=12">
+<link rel="stylesheet" href="3d/ui/menu.css?v=13">
 <title>Dragonknight — Character Selection</title>
 <style>
 :root{
@@ -106,6 +106,7 @@ svg{display:block}
 .character-name{display:block;font-family:var(--display);font-weight:800;font-size:clamp(12px,1.8vh,16px);line-height:1.2;letter-spacing:.03em;color:var(--portrait-color);overflow-wrap:anywhere}
 .character-meta{grid-row:2;margin-top:2px;font-size:11px;color:var(--muted)}
 .character-zone{grid-column:2;grid-row:1/3;font-size:11px;color:var(--muted)}
+.character-zone{max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .name-entry{display:flex;align-items:center;gap:10px;flex:none;margin:0 0 10px;color:var(--gold);font:700 12px/1.2 var(--ui);letter-spacing:.08em;text-transform:uppercase}
 .name-entry[hidden],.name-manage[hidden]{display:none}
@@ -179,7 +180,7 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 
 @media(max-width:420px){
   .main-menu-root{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-  .menu-card{padding:24px 20px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+  .menu-card{width:100%;max-width:calc(100vw - 24px);padding:24px 20px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
 }
 /* Short phones: drop non-essential chrome so the 3D stage keeps its space. */
 @media(max-height:700px){
@@ -244,9 +245,12 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 <div class="main-menu-root" id="app">
   <div class="menu-root-inner">
     <section class="menu-card" id="selectionPanel" aria-label="Character selection">
-      <p class="eyebrow">A dragon sits on every throne</p>
-      <h1 class="title">DRAGON<br><span>KNIGHT</span></h1>
-      <p class="subtitle">Choose your champion. Enter the world.</p>
+      <header class="hero-header">
+        <img src="3d/icon.png" alt="">
+        <div><p class="eyebrow">Dragonknight</p>
+        <h1 class="title">Choose your hero</h1></div>
+        <p class="subtitle">Drag to rotate</p>
+      </header>
 
       <div class="hero-identity">
         <h2 id="heroName">Aeloria</h2>
@@ -308,7 +312,7 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 </div>
 <dialog id="atelier" aria-label="Customize hero">
   <div id="fitting"><strong>Customize hero</strong> · Drag to rotate</div>
-  <div><div id="palettes"></div><button class="btn primary wide" data-close>Done</button></div>
+  <div><div id="palettes"></div><button class="btn ghost wide" id="customizeEquipment">Equipment &amp; inspect</button><button class="btn primary wide" data-close>Done</button></div>
 </dialog>
 <dialog id="confirmDialog" aria-labelledby="confirmHeading">
   <div class="modal-head"><h2 id="confirmHeading">Leave the warband?</h2><button class="close" data-close aria-label="Close confirmation"></button></div>
@@ -322,14 +326,15 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 <script src="3d/lib/GLTFLoader.js"></script>
 <script src="3d/lib/SkeletonUtils.js"></script>
 <script src="3d/regalia.js"></script>
-<script src="3d/toon.js?v=7"></script>
+<script src="3d/toon.js?v=8"></script>
 <script src="3d/lib/BufferGeometryUtils.js"></script>
 <script src="3d/warband.js?v=2"></script>
 <script src="3d/appearance.js"></script>
 <link rel="stylesheet" href="3d/armory.css">
-<script src="3d/equipment.js?v=3"></script>
+<link rel="stylesheet" href="3d/ui/hero-select.css">
+<script src="3d/equipment.js?v=4"></script>
 <script src="3d/chronicle.js"></script>
-<script src="3d/character-preview.js?v=9"></script>
+<script src="3d/character-preview.js?v=10"></script>
 <script src="3d/relic-art.js"></script>
 <script src="3d/armory.js"></script>
 <script src="3d/progression.js?v=5"></script>
@@ -436,7 +441,8 @@ function render() {
     card.type='button';card.className='character';card.style.setProperty('--portrait-color',c.color);
     card.setAttribute('aria-pressed',String(slot?record.id===slot.id:h.id===selectedId));
     card.setAttribute('aria-label',record.name+', level '+level+' '+h.className+', '+h.zone);
-    const portrait=document.createElement('span');portrait.className='portrait';portrait.innerHTML=icon(c.icon);
+    const portrait=document.createElement('span');portrait.className='portrait';
+    const face=new Image();face.alt='';face.src='3d/portraits/'+h.loadout+'.webp';portrait.append(face);
     const copy=document.createElement('span');copy.className='character-copy';
     for(const [className,text] of [['character-name',record.name],['character-meta','Level '+level+' '+h.className],['character-zone',h.zone]]){
       const span=document.createElement('span');span.className=className;span.textContent=text;copy.append(span);
@@ -535,6 +541,15 @@ function palettes(){
   }
 }
 $('customize').onclick=()=>{palettes();$('fitting').append($('modelStage'));$('atelier').showModal();};
+$('customizeEquipment').onclick=()=>{
+  if(!slot){notify('Save this hero first to manage equipment.');return;}
+  $('atelier').close();
+  const hero=Warband.list().find(h=>h.id===slot.id)||slot;
+  const spec=heroes.find(s=>s.loadout===hero.loadout);
+  showInfo('Equipment · '+hero.name,body=>{
+    Armory.mount(body,hero,spec,{restore:()=>CharacterPreview.select({...currentHero(),look,bag:slot?.bag}),onChange(){if(slot?.id===hero.id)slot.bag=hero.bag;}});
+  });
+};
 $('atelier').onclose=()=>{$('selectionPanel').querySelector('.roster-label').before($('modelStage'));$('customize').focus({preventScroll:true});};
 function chooseSlot(hero){
   slot=hero;look=Warband.appearance(hero?.look);nameInput.value='';
@@ -611,7 +626,8 @@ function savedHeroes(){
     }));
     remove.className='remove-save';
   }
-  metalButton(body,'+ New hero',()=>chooseSlot(null)).className='new-save';
+  const create=metalButton(body,'+ Create new hero',()=>chooseSlot(null));
+  create.className='new-save';body.prepend(create);
 }
 $('infoDialog').addEventListener('close',()=>{
   $('infoDialog').classList.remove('saved-heroes');
@@ -707,7 +723,7 @@ $('returnWorld').onclick=closeWorld;
 $('quit').onclick=()=>askConfirmation('Leave the warband?','End this local session? Your selection will be here when you return.','End session',()=>{save();showWorld();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('worldOverlay').hidden)closeWorld();});
 applySettings();render();
-if(location.hash==='#continue')$('saves').click();
+if(Warband.list().length && !slot && location.hash!=='#create')savedHeroes();
 window.addEventListener('pageshow',e=>{if(e.persisted){CharacterPreview.setPaused(false);if(slot)chooseSlot(Warband.list().find(h=>h.id===slot.id)||null);}});
 </script>
 </body>

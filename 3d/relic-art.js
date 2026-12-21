@@ -76,3 +76,30 @@ window.RelicArt = (() => {
     return icon;
   };
 })();
+RelicArt.describe=(row,hero,item,action='')=>{
+  row.classList.add('gear-offer');
+  const text=document.createElement('span'),title=document.createElement('strong'),stats=document.createElement('small');
+  title.textContent=Equipment.name(hero,item);
+  title.style.color=Equipment.hues[item.tier];
+  stats.textContent=Equipment.describe(item)+(action?' · '+action:'');
+  text.append(title,stats);
+  row.replaceChildren(RelicArt(hero,item),text);
+};
+RelicArt.shop=id=>{
+  const shapes={
+    timber:'<path fill="#b77749" d="M6 27 30 6l13 14-24 22Z"/><circle cx="13" cy="34" r="9" fill="#795039"/><path d="m15 26 18-15M10 34h6"/>',
+    ore:'<path fill="#76b9df" d="m5 30 8-17 13-8 16 12 1 16-19 10Z"/><path d="m13 13 12 9 17-5M25 22l-1 21"/>',
+    herbs:'<path fill="#579b71" d="M24 35Q4 34 5 12q19 1 19 23Zm0-8Q20 6 42 4q0 19-18 23Z"/><path d="m21 43 4-18"/>',
+    hatchet:'<path stroke-width="6" d="M8 41 35 7"/><path fill="#91aacb" d="M14 6q12 8 24 8l-9 13Q18 21 5 20Z"/>',
+    pick:'<path stroke-width="6" d="M8 41 35 7"/><path fill="#9caac3" d="M7 6Q39 5 43 39L27 20Z"/>',
+    shield:'<path fill="#547cb2" d="M6 10 24 5l18 5q1 24-18 33Q5 34 6 10Z"/><path d="M24 7v33M8 18h32"/>',
+    potion:'<path fill="#ec586a" d="M17 5h14v13a14 14 0 1 1-14 0Z"/><path d="M15 9h18M24 24v12m-6-6h12"/>',
+    flask:'<path fill="#5caac9" d="M17 6h14v11l9 16q3 8-5 8H13q-8 0-5-8l9-16Z"/><path d="M15 11h18M13 29h22M24 21v6m-3-3h6"/>',
+    meal:'<path fill="#bc6742" d="M5 24h38q-4 17-19 17T5 24Z"/><path d="M15 18q-5-5 0-10m10 10q-5-5 0-10m10 10q-5-5 0-10"/>',
+    rest:'<path fill="#b291ee" d="M37 33A19 19 0 0 1 20 5a19 19 0 1 0 17 28Z"/><path d="M34 7v12m-6-6h12"/>',
+    whetstone:'<path fill="#889bbe" d="m5 31 26-21 12 7v9L17 44 5 38Z"/><path d="m5 31 12 5 26-19M12 6v10m-5-5h10"/>',
+    bracer:'<path fill="#818dac" d="m6 13 29-7 7 30-26 6Z"/><path d="m9 20 27-7M14 35l26-6M21 17l4 15"/>',
+    charm:'<path d="M6 6q18 27 36 0"/><path fill="#5bcda7" d="m24 16 11 12-11 15-11-15Z"/>'
+  };
+  return '<svg class="shop-art" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="#ffe1a3" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+shapes[id]+'</svg>';
+};

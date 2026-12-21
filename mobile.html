@@ -47,6 +47,7 @@
 <body>
   <iframe id="phone" src="about:blank" title="Dragonknight mobile game" allowfullscreen></iframe>
   <button id="fs" type="button">Fullscreen</button>
+  <script src="3d/warband.js?v=307"></script>
   <script>
     if (window.DragonknightNative) {
       let orientation = 'portrait';
@@ -69,7 +70,11 @@
         if (launchParams.has(key)) gameUrl.searchParams.set(key, launchParams.get(key));
       }
     }
-    document.getElementById('phone').src = gameUrl.href;
+    if (!validLaunch && !Warband.list().length) {
+      location.replace(new URL('character-select.html#create', location.href).href);
+    } else {
+      document.getElementById('phone').src = gameUrl.href;
+    }
     // Selector launches are single-use; reload/back should not restart play.
     if (launchParams.get('launch') === '1') {
       const clean = new URL(location.href);

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { WebSocketServer, WebSocket } = require('ws');
 const Sim = require('../3d/sim/coop.js');
-const { appearance, changeHero, createLobbySync } = require('../3d/net/host.js');
+const { appearance, changeHero, renameHero, createLobbySync } = require('../3d/net/host.js');
 const createNavigation = require('../3d/sim/navigation.js');
 const solids = require('./battlefield-solids.json');
 const navigation = new Map();
@@ -101,7 +101,7 @@ class Room {
     send(client.ws, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId, token: client.token, resumed });
     if (!this.started) return this.lobby();
     send(client.ws, {
-      t: 'started', mode: this.mode, mapId: this.mapId, difficulty: this.difficulty,
+      t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, mapId: this.mapId, difficulty: this.difficulty,
       activity: this.world.activity,
       seed: this.world.seed, tickRate: 1000 / TICK_MS, late: true, resumed,
     });
@@ -155,7 +155,7 @@ class Room {
     prior.room = null;
     prior.ws.terminate();
     this.party.delete(prior);
-    Object.assign(client, { id: prior.id, room: this, name: prior.name, ...appearance(prior), reconnect: true });
+    Object.assign(client, { id: prior.id, room: this, name: prior.name, portalSync:prior.portalSync, ...appearance(prior), reconnect: true });
     this.clients.set(client.id, client);
     this.world.players.get(client.id).offline = false;
     this.welcome(client, true);
@@ -208,7 +208,7 @@ class Room {
           this.leave(member.id);
           arena.join(member, { ...member, lobbyVersion: this.sync.enabled ? 27 : undefined });
         }
-        arena.start(leader);
+        arena.sync.launchParty(leader);
         break;
       }
       default: return fail('Unknown portal action');
@@ -262,7 +262,7 @@ class Room {
     if (client.id !== this.hostId) return send(client.ws, { t: 'error', message: 'Only the host can start' });
     if (this.started) return;
     const seed = crypto.randomBytes(4).readUInt32LE(0) || 1;
-    this.world = Sim.createWorld({ map: mapFor(this.mapId), difficulty: this.difficulty, seed, activity:this.activity });
+    this.world = Sim.createWorld({ town: this.mode === 'hub', map: mapFor(this.mapId), difficulty: this.difficulty, seed, activity:this.activity });
     // Terrain is fixed to the exported layout; encounters retain the room seed.
     if(this.world.activity!=='dungeon' && solids[this.mapId]){
       if(!navigation.has(this.mapId))navigation.set(this.mapId,createNavigation(solids[this.mapId]));
@@ -276,7 +276,7 @@ class Room {
     this.started = true;
     this.tickCount = 0;
     this.broadcast({
-      t: 'started', mode: this.mode, seed, mapId: this.mapId, difficulty: this.difficulty,
+      t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, seed, mapId: this.mapId, difficulty: this.difficulty,
       activity: this.world.activity,
       tickRate: 1000 / TICK_MS,
     });
@@ -459,6 +459,7 @@ function createGameServer(options = {}) {
         }
         return send(client.ws, { t: 'rooms', rooms });
       }
+      case 'skies': return Sim.skies.apply(client.room,client,message.settings,Date.now());
       case 'portal': return client.room?.portal(client, message);
       case 'resume':
         if (client.room || !hub.rooms.get(message.room)?.resume(client, message.token)) {
@@ -476,6 +477,7 @@ function createGameServer(options = {}) {
         if (error) send(client.ws, { t: 'error', message: error });
         return;
       }
+      case 'rename': return renameHero(client, message.name);
       case 'hero': return changeHero(client, message);
       case 'configure': if (client.room) client.room.configure(client, message); return;
       case 'emote': return client.room?.sync.emote(client, message.kind);

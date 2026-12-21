@@ -18,13 +18,23 @@ export function createMenuScreen() {
     location.assign(target);
   }
   el.querySelector('#btn-new').addEventListener('click', () => openSelection(Warband.list().length > 0));
-  el.querySelector('#btn-continue').addEventListener('click', () => {
+  el.querySelector('#btn-continue').addEventListener('click', () => enter(false));
+  function enter(town) {
     const hero = Warband.selected();
     if (!hero) { openSelection(false); return; }
     const storedMap = (() => { try { return sessionStorage.getItem('dk3_campaign_map'); } catch { return null; } })();
     const map = storedMap && GameProgress.isUnlocked(GameProgress.read(), storedMap) ? storedMap : (hero.map || 'highland');
     if (!GameProgress.isUnlocked(GameProgress.read(), map)) {
       el.querySelector('#menu-hint').textContent = 'Choose an unlocked battlefield before entering.';
+      return;
+    }
+    const launch=()=>launchHero(hero,map,town);
+    if(lobby)lobby.enterPortal(town,launch);
+    else launch();
+  }
+  function launchHero(hero,map,town) {
+    if (town) {
+      window.__dk3.visitTown(hero,map);
       return;
     }
     try {
@@ -36,13 +46,17 @@ export function createMenuScreen() {
     const url = new URL('index.html', location.href);
     url.search = new URLSearchParams({ launch: '1', loadout: hero.loadout, map }).toString();
     location.assign(url.href);
-  });
+  }
 
   let lobby;
   function refreshSaves() {
     if (Router.current !== el || !window.__dk3menu?.visible) return;
+    if (!Warband.list().length) {
+      openSelection(false);
+      return;
+    }
     if (!lobby) lobby = LobbyHome.mount(el, window.__dk3.lobbyContext, {
-      refresh:refreshSaves,
+      refresh:refreshSaves, town:()=>enter(true),
       party() { Audio.play('click'); location.assign('online.html'); },
       map() { location.assign('battlefield.html'); },
       index() { Audio.play('click'); window.__dk3.showForge(); },

@@ -79,3 +79,51 @@ test('victory displays final highlights immediately even when simulation time st
   assert.equal(buffer.sample().won, true);
   assert.equal(buffer.sample().players[0].revives, 2);
 });
+
+test('four heroes advance between 10 Hz packets at different render rates', () => {
+  for (const fps of [30,60,120]) {
+    const b=Net.createBuffer({delay:120});
+    const packet=i=>snap(i/10,[1,2,3,4].map(speed=>player(String(speed),speed*i/10,0)));
+    for(let i=0;i<3;i++) b.push(packet(i),1000+i*100);
+    for(let frame=0;frame<fps;frame++){
+      const ms=frame*1000/fps;
+      if(frame && frame%(fps/10)===0)b.push(packet(2+frame/(fps/10)),1200+ms);
+      const state=b.sample(1200+ms);
+      state.players.forEach((p,i)=>assert.ok(Math.abs(p.x-(i+1)*(.08+ms/1000))<1e-6));
+    }
+  }
+});
+
+test('late packets do not rewind motion and clearing resets the frame clock',()=>{
+  const b=Net.createBuffer({delay:120});
+  b.push(snap(1,[player('a',1,0)]),1000);
+  b.push(snap(1.1,[player('a',2,0)]),1100);
+  assert.equal(b.sample(1500).players[0].x,2);
+  b.push(snap(1.2,[player('a',3,0)]),1501);
+  assert.ok(b.sample(1502).players[0].x>=2);
+  b.clear();
+  b.push(snap(.1,[player('a',0,0)]),2000);
+  b.push(snap(.2,[player('a',1,0)]),2100);
+  assert.ok(Math.abs(b.sample(2170).players[0].x-.5)<1e-6);
+});
+
+test('walking stays continuous across measured Windows server timer drift',()=>{
+  const intervals=[114,120,125,107,125,110,113,104,123,122,126,107,116,116,115,117,105,127,109,110,102,101,107,122,122,113,126,124,115,117,105];
+  for(const fps of [30,60,120,240]){
+    const b=Net.createBuffer({delay:155});
+    let next=0,i=0,prev;
+    for(let frame=0;frame<fps*20;frame++){
+      const now=frame*1000/fps;
+      while(next<=now){
+        b.push(snap(i/10,[player('hero',i*.7,0)]),next);
+        next+=intervals[i++%intervals.length];
+      }
+      const x=b.sample(now).players[0].x;
+      if(now>500){
+        const speed=(x-prev)*fps;
+        assert.ok(speed>4 && speed<8,'unexpected speed '+speed+' at '+now+'ms');
+      }
+      prev=x;
+    }
+  }
+});

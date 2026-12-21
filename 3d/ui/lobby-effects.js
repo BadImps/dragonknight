@@ -191,7 +191,7 @@ window.LobbyEffects = (() => {
     fx.save();fx.fillStyle='#251933ed';fx.shadowBlur=16;fx.shadowColor='#070713';
     fx.beginPath();fx.arc(cx,yy,rr+4,0,tau);fx.fill();fx.shadowBlur=0;
     lineRing(fx,cx,yy,rr,rr,'#5a4851',4);
-    lineRing(fx,cx,yy,rr,rr,'#ffdb83',4,-Math.PI/2,-Math.PI/2+tau*clamp(1-t/5));
+    lineRing(fx,cx,yy,rr,rr,'#ffdb83',4,-Math.PI/2,-Math.PI/2+tau*clamp(1-t/(solo?3:5)));
     fx.restore();
    }
    if(travel>2.45){
@@ -225,20 +225,22 @@ window.LobbyEffects = (() => {
    }
    chime({wave:[659,880],dance:[330,494,659,494,740],salute:[392,523,784],cheer:[523,659,784,1046]}[a.emote]);
   }
+  let solo=false;
   function update(players,room){
+   solo=room.mode==="solo";
    own=players.find(p=>p.self)?.id;
    const next=room.countdown?.endsAt ?? null;
    if(next!==deadline){
     deadline=next;lastTick=0;
     layout.dataset.deadline=deadline||'';
     for(const a of actors.values()){
-     stopArrival(a);finishEmote(a);
+     stopArrival(a);finishEmote(a);a.turn=0;
      a.walk.stop();a.idle.reset().play();a.group.visible=true;a.disc.visible=true;
     }
     phase=deadline?'countdown':'lobby';layout.dataset.phase=phase;
     if(!deadline){counter.hidden=true;plane.visible=false;chime([392,294]);}
    }
-   counter.querySelector('small').textContent=room.mode==='hub'?'Hub opens in':'Raid begins in';
+   counter.querySelector('small').textContent=solo?(room.town?'Hometown opens in':'Entering world in'):room.mode==='hub'?'Hub opens in':'Expedition begins in';
    let ping=false;
    for(const p of players){
     const a=actors.get(p.id);
@@ -270,16 +272,19 @@ window.LobbyEffects = (() => {
    }
    travel=Math.max(0,-remaining);
    gate.clearRect(0,0,W,H);
-   point=portal(Math.max(0,5-remaining),travel);
+   point=portal(Math.max(0,(solo?3:5)-remaining),travel);
    plane.visible=true;texture.needsUpdate=true;
   }
   function place(a,i,x,y,h,angle){
    if(phase!=='depart')return {x,y,h,angle};
-   const delay=actors.size>4?i*.76/(actors.size-1):((i+2)%4)*.29;
-   const u=clamp((travel-delay)/2.24),move=smooth((u-.09)/.91);
+   // Each client samples the same instant, including after a dropped frame.
+   const u=clamp(travel/2.24),move=smooth((u-.09)/.91);
+   a.walk.time=travel%a.walk.getClip().duration;
    a.disc.visible=false;a.group.visible=u<.974;
    angle+=(Math.PI-angle+Math.atan2(x-W/2,315)*(1-move))*smooth(u/.23);
-   x+=(point.x+(i%2?1:-1)*14-x)*move;
+   // Keep separate lanes while the party converges on the portal.
+   const lane=solo?0:tall()?(i%2?1:-1)*23:(i-(actors.size-1)/2)*Math.min(26,110/actors.size);
+   x+=(point.x+lane-x)*move;
    y+=(point.y+5-y)*move;
    return {x,y,h:h*(1-.99*move),angle};
   }
@@ -301,7 +306,7 @@ window.LobbyEffects = (() => {
    fx.clearRect(0,0,W,H);
    for(const b of controls)b.classList.remove('active');
   }
-  return {resize,prepare,update,emote,begin,place,animate,end,dispose};
+  return {resize,prepare,update,emote,begin,place,animate,end,dispose,get departing(){return phase==="depart"}};
  }
  return {create,unlock};
 })();

@@ -1332,7 +1332,7 @@ window.GameMaps = (() => {
     };
   }
 
-  function build(scene, id, arenaR, rng) {
+  function build(scene, id, arenaR, rng, town = false) {
     const m = MAPS.find(x => x.id === id) || MAPS[0];
     const root = new THREE.Group();
     root.userData.palette = m;
@@ -1371,7 +1371,7 @@ window.GameMaps = (() => {
     colliders.splice(firstPlot,plotCount,...root.userData.solids);
     addGroundCover(root, dressing, styleRng, m);
     // Phase 3: living settlements — villagers, livestock and wildlife.
-    const villagers = window.GameVillagers?.install(root, m, { colliders, pond, arenaR, plots: root.userData.plots, solids: root.userData.solids });
+    const villagers = window.GameVillagers?.install(root, m, { town, colliders, pond, arenaR, plots: root.userData.plots, solids: root.userData.solids });
     if (m.wallHeight) addBoundaryWall(root, m, arenaR);
     if (window.Toon) window.Toon.applyToObject(root);
     const updateArt = window.WorldArt?.install(root, m, mulberry32Like(styleRng), ground, root.getObjectByName('lake'));

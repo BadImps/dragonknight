@@ -144,9 +144,9 @@ window.GameClimate = (() => {
     if(!scene.fog) scene.fog=new THREE.Fog(m.fog,m.fogNear,m.fogFar);
     const direction=new THREE.Vector3();
     let shadowHour=-100;
-    function update(seconds,hour=(15.5+seconds/20)%24,weather='Auto',animation=seconds) {
-      const auto=weather==='Auto', kind=auto?local:weather;
-      const strength=auto?forecast(m.kind,seconds):kind==='Clear'?0:1;
+    function update(seconds,hour=(15.5+seconds/20)%24,weather='Auto',animation=seconds,amount) {
+      const auto=weather==='Auto', kind=auto?local:weather==='Storm'?'Rain':weather;
+      const strength=amount??(auto?forecast(m.kind,seconds):kind==='Clear'?0:1);
       const storm=strength*(kind==='Wind'?0:kind==='Embers'?.45:kind==='Rain'?.85:.72);
       const a=(hour-6)*Math.PI/12, height=Math.sin(a);
       const day=smooth((height+.15)/.49), dusk=1-smooth(Math.abs(height)/.45);
@@ -160,6 +160,10 @@ window.GameClimate = (() => {
       scene.fog.color.copy(u.horizon.value.multiplyScalar(dim));
       scene.fog.near=m.fogNear*(1-storm*.57);
       scene.fog.far=m.fogFar*(1-storm*.45);
+      if(kind==='Mist' && amount!==undefined){
+        scene.fog.near=m.fogNear*(1-strength*.96);
+        scene.fog.far=m.fogFar*(1-strength*.88);
+      }
       // Rotate the key light through twilight without flipping the shadow map.
       const arc=2*smooth((height+.24)/.24)-1;
       direction.set(-Math.cos(a)*arc,.26+.74*Math.abs(height),.44*arc).normalize();
@@ -170,8 +174,13 @@ window.GameClimate = (() => {
       hemi.color.setHex(0x7595ef).lerp(skyFill,day);
       hemi.groundColor.setHex(0x433867).lerp(bounce,day).convertSRGBToLinear();
       hemi.intensity=m.hemiI*(.58+.31*day)+.12+.09*storm;
+      if(weather==='Storm'){
+        const pulse=Math.pow(Math.max(0,Math.cos(seconds*.9)),120)*strength;
+        hemi.intensity+=pulse*.85;
+        sun.intensity+=pulse*1.6;
+      }
       map.root.userData.setLight?.(day,storm,direction);
-      map.root.userData.gust=strength;
+      map.root.userData.gust=kind==='Mist'?0:strength;
       map.root.userData.skyLight=day*(1-.65*storm);
       map.root.userData.wetness=kind==='Rain'?strength:0;
       rain.userData.setWeather(kind,strength,map.root.userData.renderTier);

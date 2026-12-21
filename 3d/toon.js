@@ -223,6 +223,7 @@ window.Toon = (() => {
       shell.castShadow = false;
       shell.receiveShadow = false;
       shell.userData.isInk = true;
+      o.userData.dkOutline = shell;
       (o.parent || root).add(shell);
       outlines.push(shell);
     }

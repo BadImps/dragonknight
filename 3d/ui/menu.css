@@ -55,11 +55,12 @@
   color: var(--dk-ivory);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  min-width: 0;
 }
 .main-menu-root.hidden { display: none !important; }
 .main-menu-root:has(#screen-menu:not(.hidden)) { padding: 0; overflow: hidden; }
 .main-menu-root > #screen-menu { width: 100%; height: 100%; max-width: none; margin: 0; }
-.menu-root-inner { width: 100%; max-width: 540px; }
+.menu-root-inner { width: 100%; max-width: 540px; min-width: 0; }
 /* auto margins centre the card when it fits, scroll when it doesn't */
 .main-menu-root > .screen { width: 100%; max-width: 540px; margin: auto; }
 .screen { animation: menu-fade .32s cubic-bezier(.16, 1, .3, 1); }
@@ -81,6 +82,7 @@
   text-align: center;
   font-family: var(--dk-sans);
   color: var(--dk-ivory);
+  min-width: 0;
 }
 .menu-card::before, .settings-card::before, .game-card::before, .forge-card::before {
   content: ""; position: absolute; inset: 7px; border: 1px solid var(--dk-line-soft);
@@ -92,7 +94,7 @@
   box-shadow: 0 0 16px rgba(255, 186, 100, .85);
 }
 .eyebrow { color: var(--dk-gold); letter-spacing: .3em; text-transform: uppercase; font: 700 11px/1.3 var(--dk-sans); margin: 0 0 14px; }
-.title { font-family: var(--dk-serif); font-weight: 800; font-size: clamp(40px, 11.5vw, 62px); line-height: .98; margin: 0; letter-spacing: .04em; color: #ffe9be; text-shadow: 0 3px 0 #491e1e, 0 6px 16px rgba(35, 12, 19, .9); }
+.title { font-family: var(--dk-serif); font-weight: 800; font-size: clamp(40px, 11.5vw, 62px); line-height: .98; margin: 0; letter-spacing: .04em; color: #ffe9be; text-shadow: 0 3px 0 #491e1e, 0 6px 16px rgba(35, 12, 19, .9); max-width: 100%; overflow-wrap:anywhere; }
 .title span { color: var(--dk-gold); }
 .subtitle {
   display: flex; align-items: center; justify-content: center; gap: 12px;
@@ -207,7 +209,7 @@ input[type="text"]:focus { border-color: var(--dk-gold); box-shadow: 0 0 0 3px r
      indefinite: the detail refused to shrink and painted over Back.) */
   box-sizing: border-box;
   display: flex; flex-direction: column;
-  height: calc(100dvh - 40px); height: calc(100dvh - 40px);
+  height: calc(100vh - 40px); height: calc(100dvh - 40px);
   overflow-y: auto;
   text-align: left;
 }
@@ -295,6 +297,24 @@ input[type="text"]:focus { border-color: var(--dk-gold); box-shadow: 0 0 0 3px r
   .forge-card .screen-head { margin-bottom: 8px; }
 }
 
+.forge-card > .eyebrow,.forge-card > .subtitle{display:none}
+#screen-forge .forge-card{background:linear-gradient(150deg,#422d40fa,#1c1626fa 74%);border:1px solid #d4aa648c;border-radius:20px;padding:clamp(12px,2vh,20px);font-family:LobbyUI,sans-serif}
+.forge-card .screen-head{display:flex;align-items:center;justify-content:flex-start;gap:12px}
+.forge-card .screen-head img{border-radius:11px}
+.forge-card .screen-head h2,.forge-detail-head h3{font:800 21px LobbyDisplay,serif;color:#ffe5b5;margin:0;letter-spacing:0}
+#screen-forge .forge-stage{background:radial-gradient(ellipse at 50% 72%,#d99966,#79455a 46%,#291e34 90%);border-color:#bb915e80;border-radius:16px}
+#screen-forge .forge-tab,#screen-forge #forge-back{font:700 15px LobbyUI,sans-serif;letter-spacing:0;text-transform:none;border-radius:12px;min-height:42px}
+#screen-forge .forge-tab[aria-selected=true]{background:linear-gradient(#ffe6a6,#efab51);color:#321c22}
+.forge-card .forge-item.active{background:linear-gradient(135deg,#825334,#432536);box-shadow:inset 0 0 0 1px #ffc36a}
+.forge-swatch img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.forge-card .forge-detail{background:#1b13226b;border-radius:12px;padding:10px;scrollbar-width:thin}
+.forge-card .forge-list{scrollbar-width:thin}
+@media(orientation:portrait){
+ #screen-forge .forge-stage{flex:0 1 28dvh;min-height:110px}
+ #screen-forge .forge-list{flex:0 0 clamp(70px,14dvh,155px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+ .forge-card .forge-item{padding:6px;gap:6px;overflow-wrap:anywhere}
+ .forge-card .forge-item-name{font-size:14px}
+}
 .settings-body,.settings-group{display:contents}
 @media (orientation:landscape) {
   .main-menu-root{

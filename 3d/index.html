@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
-<link rel="stylesheet" href="ui/menu.css?v=12">
-<link rel="stylesheet" href="ui/lobby.css?v=27">
+<link rel="stylesheet" href="ui/menu.css?v=14">
+<link rel="stylesheet" href="ui/lobby.css?v=304">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -694,35 +694,39 @@
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
 <script src="ui/lobby-assets/icons.js?v=27"></script>
-<script src="ui/lobby-stage.js?v=27"></script>
-<script src="ui/lobby-home.js?v=27"></script>
+<script src="ui/lobby-effects.js?v=306"></script>
+<script src="ui/lobby-stage.js?v=306"></script>
+<link rel="stylesheet" href="ui/panels.css?v=308">
+<script src="ui/quests.js?v=306"></script>
+<script src="ui/lobby-home.js?v=309"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
-<script src="toon.js?v=7"></script>
+<script src="toon.js?v=8"></script>
 <script src="dragon.js?v=19"></script>
 <script src="vale.js?v=10"></script>
 <script src="map-assets.js?v=10"></script>
 <script src="world-art.js?v=8"></script>
-<script src="climate.js?v=1"></script>
+<script src="climate.js?v=303"></script>
 <script src="districts.js?v=5"></script>
-<script src="villagers.js?v=3"></script>
-<script src="maps.js?v=37"></script>
-<script src="regional.js?v=3"></script>
+<script src="villagers.js?v=4"></script>
+<script src="maps.js?v=38"></script>
+<script src="regional.js?v=306"></script>
 <script src="interiors.js?v=3"></script>
 <script src="render-budget.js?v=1"></script>
 <script src="creatures.js?v=2"></script>
-<script src="progression.js?v=5"></script>
-<script src="combat-fx.js?v=3"></script>
+<script src="progression.js?v=6"></script>
+<script src="combat-fx.js?v=4"></script>
 <script src="preferences.js?v=1"></script>
 <script src="controls.js"></script>
 <dialog id="journal" aria-labelledby="journalTitle"><h2 id="journalTitle"></h2><div id="journalBody"></div><button id="journalClose" class="btn ghost wide">Close</button></dialog>
 <script src="warband.js?v=2"></script>
-<script src="equipment.js?v=3"></script>
+<script src="equipment.js?v=4"></script>
 <script src="chronicle.js"></script>
-<script src="wilds.js"></script>
-<script src="lodge.js"></script>
-<script src="expeditions.js?v=3"></script>
+<script src="elite-art.js?v=1"></script>
+<script src="wilds.js?v=2"></script>
+<script src="lodge.js?v=307"></script>
+<script src="expeditions.js?v=306"></script>
 <script src="appearance.js"></script>
 <div hidden id="stageDock"><div id="modelStage">
   <canvas id="heroCanvas" aria-label="Rotate your hero"></canvas>
@@ -730,15 +734,25 @@
 </div></div>
 <link rel="stylesheet" href="armory.css">
 <script src="character-preview.js?v=9"></script>
-<script src="relic-art.js"></script>
+<script src="relic-art.js?v=307"></script>
 <script src="armory.js"></script>
-<script src="atlas.js?v=2"></script>
+<script src="atlas.js?v=306"></script>
 <link rel="stylesheet" href="threats.css">
 <script src="threats.js"></script>
 <script src="field-fx.js"></script>
 <script src="sim/navigation.js"></script>
-<script src="game.js?v=65"></script>
-<script type="module" src="ui/main.js?v=15"></script>
+<script src="world-state.js?v=300"></script>
+<script src="sim/skies.js?v=1"></script>
+<script src="sim/fieldcraft.js?v=1"></script>
+<script src="sim/village-events.js?v=1"></script>
+<script src="sim/world-hunt.js?v=1"></script>
+<script src="town-life.js?v=306"></script>
+<script src="fieldcraft.js?v=307"></script>
+<script src="village-events.js?v=2"></script>
+<script src="world-hunt.js?v=1"></script>
+<script src="hometown.js?v=308"></script>
+<script src="game.js?v=307"></script>
+<script type="module" src="ui/main.js?v=307"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
   document.getElementById('startBtn').addEventListener('click', () => window.__dk3 && window.__dk3.startGame());

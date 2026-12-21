@@ -231,3 +231,93 @@ test('the game client browses rooms and resumes after a dropped connection', asy
   await request(b, { t: 'ping' }, 'pong');
   assert.equal(server.rooms.size, 0);
 });
+test('online weather uses one clock through host overrides and late joins',async t=>{
+  const server=createGameServer(),port=await server.listen(0);
+  const clients=Array.from({length:5},()=>createClient({WebSocket}));
+  t.after(async()=>{clients.forEach(c=>c.close());await server.close();});
+  const [owner,guest,,,late]=clients;
+  for(const c of clients.slice(0,4)){
+    await c.connect('ws://127.0.0.1:'+port+'/ws');
+    const joined=next(c,'joined');
+    c.join({name:'Knight',room:owner.room,hometown:true});
+    await joined;
+  }
+  const launch=clients.slice(0,4).map(c=>next(c,'started'));
+  owner.start();
+  const starts=await Promise.all(launch);
+  for(const s of starts)assert.deepEqual(s.skies,starts[0].skies);
+  const changes=clients.slice(0,4).map(c=>next(c,'skies'));
+  guest.setSkies({hour:2,weather:'Rain',intensity:80,length:60,playing:true});
+  owner.setSkies({hour:22,weather:'Snow',intensity:85,length:180,playing:false});
+  const plans=await Promise.all(changes);
+  for(const p of plans)assert.deepEqual(p,plans[0]);
+  const plan=plans[0].skies;
+  assert.equal(plan.weather,'Snow');
+  await late.connect('ws://127.0.0.1:'+port+'/ws');
+  const arrival=next(late,'started');
+  late.join({name:'Late',room:owner.room,hometown:true});
+  assert.deepEqual((await arrival).skies,plan);
+  const skies=require('../../3d/sim/skies');
+  assert.equal(skies.sample(plan,plan.at-1).kind,'Clear');
+  for(const c of clients){
+    assert.ok(Math.abs(c.hostTime()-Date.now())<1000);
+    assert.equal(skies.sample(plan,plan.at+200000).hour,22);
+  }
+});
+
+test('four sockets defeat the same invasion and a late guest sees the result',async t=>{
+  const server=createGameServer(),port=await server.listen(0);
+  const clients=Array.from({length:5},()=>createClient({WebSocket}));
+  t.after(async()=>{clients.forEach(c=>c.close());await server.close()});
+  const enter=async c=>{
+    await c.connect('ws://127.0.0.1:'+port+'/ws');
+    const joined=next(c,'joined');
+    c.join({name:'Knight',room:clients[0].room,hometown:true});await joined;
+  };
+  const party=clients.slice(0,4);
+  for(const c of party)await enter(c);
+  const start=party.map(c=>next(c,'started'));
+  clients[0].start();await Promise.all(start);
+  const saved=party.map(c=>next(c,'snap',s=>s.event?.phase==='saved',22000));
+  for(const c of party)c.sendInput({attack:true,seq:1});
+  const results=await Promise.all(saved);
+  for(const r of results){
+    assert.deepEqual(r.event,results[0].event);
+    assert.equal(r.event.score,9);
+    assert.ok(r.players.every(p=>p.swing>0));
+  }
+  await enter(clients[4]);
+  const late=await next(clients[4],'snap');
+  assert.equal(late.event.phase,'saved');
+  assert.equal(late.event.score,9);
+});
+
+test('live world hunt accepts a mid-fight arrival and replicates shared damage',async t=>{
+ const server=createGameServer(),port=await server.listen(0);
+ const clients=Array.from({length:4},()=>createClient({WebSocket}));
+ t.after(async()=>{clients.forEach(c=>c.close());await server.close()});
+ const enter=async c=>{
+   await c.connect('ws://127.0.0.1:'+port+'/ws');
+   const joined=next(c,'joined');
+   c.join({name:'Hunt',room:clients[0].room,hometown:true});await joined;
+ };
+ const party=clients.slice(0,3);
+ for(const c of party)await enter(c);
+ const launch=party.map(c=>next(c,'started'));
+ clients[0].start();await Promise.all(launch);
+ clients[1].sendInput({hunt:0,attack:true});
+ const hurt=await next(clients[0],'snap',s=>s.hunt.hp<1000);
+ assert.equal(hurt.hunt.phase,'hunting');
+ await enter(clients[3]);
+ const arrival=await next(clients[3],'snap');
+ assert.equal(arrival.hunt.id,hurt.hunt.id);
+ assert.ok(arrival.hunt.hp<=hurt.hunt.hp);
+ const wins=clients.map(c=>next(c,'snap',s=>s.hunt.phase==='victory',16000));
+ for(const c of clients)c.sendInput({attack:true});
+ const results=await Promise.all(wins);
+ for(const s of results){
+   assert.deepEqual(s.hunt,results[0].hunt);
+   assert.equal(s.hunt.hp,0);
+   assert.ok(s.players.every(p=>p.swing>0));
+ }
+});

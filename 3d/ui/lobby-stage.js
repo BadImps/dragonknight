@@ -11,8 +11,9 @@ window.LobbyStage = (() => {
   function selectedMap(hero) {
     let chosen;
     try { chosen = sessionStorage.getItem('dk3_campaign_map'); } catch {}
+    const checkpoint = window.WorldState?.read()?.map;
     const progress = GameProgress.read();
-    return [chosen,hero?.map,'highland'].find(id => id && GameProgress.isUnlocked(progress,id));
+    return [chosen,checkpoint,hero?.map,'highland'].find(id => id && GameProgress.isUnlocked(progress,id));
   }
 
   function lightMap(renderer,ready=false){
@@ -221,7 +222,7 @@ window.LobbyStage = (() => {
       a.root.rotation.y=angle;
       const gap=effects&&state.team.length<=4?(tall()?15:20):Math.max(9,h*.073);
       a.label.style.left=x+'px';a.label.style.top=(y+gap)+'px';
-      a.mixer.update(dt);
+      a.mixer.update(effects?.departing ? 0 : dt);
       effects?.animate(a,x,y,h);
      }
      try { renderer.render(stage,stageCam); } finally { effects?.end(); }

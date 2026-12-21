@@ -42,6 +42,20 @@ first victory of the day. Challenge runs keep XP, gear and wallet earnings.
   ready up and **Start alone**. Up to four players share a 2.7 arena. Use 2.7
   clients and host together; a legacy room keeps the old explicit Start until a
   2.7 client joins.
+- **Equipment and customization (2.8):** Customize a saved hero's hairstyle,
+  hair colour, skin tone and armour colour from character selection. Open
+  **Equipment & inspect** to equip or review gear. Worn helmets and capes show
+  on supported hero rigs, and elemental finishes reflect equipped weapon,
+  armour and cloak in character previews, the hub and the game.
+- **Combat and bosses (2.9):** Regular enemies use their simple
+  close-range attack. Elites and dragons use telegraphed signature abilities.
+  Elite art follows the approved variants: plated golem, scorpion and crab;
+  orbiting elemental motes around the larger wolf, boar, stag, bat and orc.
+  Each dragon boss has a distinct projectile silhouette, and the focused beam
+  previews its danger lane on the ground.
+- **Persistent world (3.0 work in progress):** Safe map checkpoints remember
+  the hero's last position and facing and track visited regions across sessions.
+  The homepage returns to the saved region when the hero enters the world.
 - **Phone hosting (2.6+):** connect up to four phones to the same Wi-Fi
   or hotspot. In Co-op, tap **Host on this phone**. The lobby displays a
   four-character code and the host IP. Guests enter the code and select
