@@ -308,8 +308,10 @@ window.LobbyHome = (() => {
       choice('Time of day',Object.keys(LobbyStage.hours),stage.state.time,v=>stage.atmosphere(v,stage.state.weather));
       choice('Weather',LobbyStage.weather,stage.state.weather,v=>stage.atmosphere(stage.state.time,v));
       if(actions.options)button('Game options',()=>{dialog.close();actions.options()});
-      if(!online&&window.DragonknightNative?.checkForUpdates)
-        button('Check for updates',()=>document.getElementById('checkUpdatesBtn').click());
+      if(!online)button('Check for updates',()=>{
+        if(window.DragonknightNative?.checkForUpdates)document.getElementById('checkUpdatesBtn').click();
+        else window.open('https://github.com/BadImps/dragonknight/releases/latest','_blank','noopener');
+      });
       if(actions.quit)button('Quit game',()=>{dialog.close();actions.quit()});
       if(online)button('Room settings',()=>{dialog.close();actions.party()});
       button('Done',()=>dialog.close()).className='done';
@@ -392,6 +394,7 @@ window.LobbyHome = (() => {
     }
     function enterPortal(town,launch){
       if(pending||online)return;
+      LobbyEffects.unlock();
       const layout=home.querySelector('.lobby-layout');
       const cancel=document.createElement('button');
       cancel.className='portal-cancel';

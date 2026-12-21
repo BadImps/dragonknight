@@ -31,7 +31,7 @@ test('the five heroes each have one ability with key, duration and cooldown', ()
     ['classic', 'Aeloria', 'Divine Shield', '1', 10, 30],
     ['auric', 'Tharok', 'Stone Berserker', '2', 15, 45],
     ['auricf', 'Sylvara', 'Vanish', '3', 12, 40],
-    ['scout', 'Vexmourn', 'Hunter & Prey', '4', 8, 45],
+    ['scout', 'Vexmourn', 'Hunter & Prey', '4', 8.4, 45],
     ['sentinel', 'Zephyrax', 'Life Barrier', '5', 10, 45],
   ];
   expected.forEach(([id, , name, key, duration, cooldown], i) => {

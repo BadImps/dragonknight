@@ -135,7 +135,7 @@
     const previous = stageIndex > 0 ? Progress.STAGES[stageIndex - 1] : null;
     const choose = $('chooseBtn');
     choose.disabled = !unlocked;
-    choose.textContent = unlocked ? 'Choose ' + map.name : map.name + ' is locked';
+    choose.textContent = unlocked ? 'Next ›' : map.name + ' is locked';
 
     const notice = $('lockNotice');
     notice.classList.toggle('hidden', unlocked);
@@ -197,10 +197,27 @@
   }
 
   /* ---------------- actions ---------------- */
+  let mode=Warband.selected()?.mode||'campaign';
+  if(!Object.hasOwn(Chronicle.modes,mode))mode='campaign';
+  $('backMap').onclick=()=>$('modePicker').close();
   $('chooseBtn').onclick = () => {
+    if(!Progress.isUnlocked(progressNow(),selectedId))return;
+    const list=$('modeList');list.replaceChildren();
+    $('modeTitle').textContent=$('mapName').textContent+' · Choose mode';
+    for(const [id,[name,description]] of Object.entries(Chronicle.modes)){
+      const b=document.createElement('button'),hint=document.createElement('small');
+      b.textContent=name;hint.textContent=description;b.append(hint);
+      b.setAttribute('aria-pressed',id===mode);
+      b.onclick=()=>{mode=id;for(const item of list.children)item.setAttribute('aria-pressed',item===b)};
+      list.append(b);
+    }
+    $('modePicker').showModal();
+  };
+  $('saveMode').onclick = () => {
     if (!Progress.isUnlocked(progressNow(), selectedId)) return;
     const hero = Warband.selected();
-    if (hero && !Warband.save({ ...hero, map: selectedId })) {
+    if (hero && !Warband.save({ ...hero, mode, map: selectedId })) {
+      $('modePicker').close();
       $('lockNotice').classList.remove('hidden');
       $('lockNotice').textContent = 'Could not save the battlefield. Check device storage and try again.';
       return;

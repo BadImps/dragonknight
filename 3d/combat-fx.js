@@ -254,12 +254,12 @@ window.CombatFX = (() => {
           if(near<0 && far>0)tip=Math.min(tip, range*near/(near-far));
         }
       }
-      for(let layer=0;layer<2;layer++){
-        const ink=layer?color:0x2a1226, pad=layer?0:.13, w=.14+pad;
-        quad(point(a,1.25,-w),point(b,1.25,w),point(c,tip-.35,w),point(d,tip-.35,-w),ink,.95);
+      {
+        const ink=color, pad=0, w=.14;
+        quad(point(a,1.25,-w),point(b,1.25,w),point(c,tip-.35,w),point(d,tip-.35,-w),ink,.2);
         for(const sign of [-1,1]){
           quad(point(a,tip-1.3-pad,sign*(.96+pad)),point(b,tip-.86+pad,sign*(.96+pad)),
-            point(c,tip+pad,0),point(d,tip-.5-pad,0),ink,1);
+            point(c,tip+pad,0),point(d,tip-.5-pad,0),ink,.2);
         }
       }
       ring(player.x,.2,player.z,1.28,.1,color,.5+.5*progress);

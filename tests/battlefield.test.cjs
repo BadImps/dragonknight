@@ -33,12 +33,12 @@ test('character selection opens the battlefield page from a tile', () => {
 
 test('choosing an unlocked battlefield saves it on the selected hero and returns home', () => {
   const js = read('3d/battlefield.js');
-  const handler = js.match(/\$\('chooseBtn'\)\.onclick = (\(\) => \{[\s\S]*?\n  \});/)?.[1];
+  const handler = js.match(/\$\('saveMode'\)\.onclick = (\(\) => \{[\s\S]*?\n  \});/)?.[1];
   assert.ok(handler);
   let saved, destination;
   const storage = new Map();
   const context = {
-    URL, selectedId: 'forge', location: { href: 'https://game.test/3d/battlefield.html', assign: value => { destination = value; } },
+    URL, mode: 'rush', selectedId: 'forge', location: { href: 'https://game.test/3d/battlefield.html', assign: value => { destination = value; } },
     window: {}, sessionStorage: { setItem: (key, value) => storage.set(key, value) },
     Progress: { isUnlocked: () => true }, progressNow: () => ({}),
     Warband: { selected: () => ({ id: 'hero', map: 'highland' }), save: hero => { saved = hero; return true; } },

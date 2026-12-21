@@ -373,8 +373,8 @@ const ABILITIES = [
     desc: 'For 15s you grow 8% bigger and turn stone grey: incoming damage × 0.5, attack interval × 1.15 and attack hit × 1.15.' },
   { id: 'auricf',   key: '3', name: 'Vanish', duration: 12, cooldown: 40,
     desc: 'Fades to 3% for 12s: enemies stand still and cannot attack, and you heal 2/s. Attacking breaks stealth with a doubled hit; defence drops to 3% for 4s.' },
-  { id: 'scout',    key: '4', name: 'Hunter & Prey', duration: 8, cooldown: 45,
-    desc: 'Summons two grey wolves 5% faster than before; they attack nearby enemies (30 damage each) and each kill restores 2 health.' },
+  { id: 'scout',    key: '4', name: 'Hunter & Prey', duration: 8.4, cooldown: 45,
+    desc: 'Summons two grey wolves for 8.4 seconds; they attack nearby enemies (30 damage each) and each kill restores 2 health.' },
   { id: 'sentinel', key: '5', name: 'Life Barrier', duration: 10, cooldown: 45,
     desc: 'A bubble around you for 10s: enemies touching it take 5 damage/s and restore 5 health to you per second; enemy damage heals you instead.' },
 ];
@@ -907,7 +907,7 @@ function updateCombat(dt) {
   combat.update(dt,state.reduceMotion);
   if(state.screen==='play'){
     if (charge && !interior.active) combat.aim(player, charge.angle ?? player.facing,
-      charge.normalOnly ? currentStats().attackRange : charge.skill.range, charge.normalOnly ? 0 : chargeProgress());
+      charge.normalOnly ? currentStats().attackRange : Math.min(charge.skill.range,2*ARENA_R+8), charge.normalOnly ? 0 : chargeProgress());
     if(ability?.id!=='auricf'){
       for(const e of enemies) {
         if(e.dead)continue;
@@ -1342,7 +1342,7 @@ const CHARGED = {
   classic:  { name: 'Shield Bash', range: 4, damage: 40, duration: .22 },
   auric:    { name: 'Cleave Storm', range: 4, damage: 40, duration: .46 },
   auricf:   { name: 'Rupture', range: 5, damage: 10, weapon: 'knife' },
-  scout:    { name: 'Focused Shot', range: 4, damage: 30, weapon: 'crossbow' },
+  scout:    { name: 'Focused Shot', range: Infinity, damage: 45, weapon: 'crossbow' },
   sentinel: { name: 'Pyroblast', range: CLASS_STATS.sentinel.attackRange, damage: 30, weapon: 'staff' },
 };
 const HOLD_MS = 3000, RECOVERY = 10;

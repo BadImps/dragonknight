@@ -140,7 +140,17 @@ summary{cursor:pointer;color:#ffd795;padding:11px 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #backBtn{flex:none;min-height:38px;padding:6px 12px;letter-spacing:0;font-size:14px}
 .menu-card header img{display:none}
-.menu-actions{grid-template-columns:1fr}
+.menu-actions{grid-template-columns:1fr;position:sticky;bottom:0;z-index:2;padding:5px 0;background:#25192b;border-radius:12px}
+
+#modePicker{width:min(94vw,800px);max-height:94dvh;box-sizing:border-box;border:1px solid #c9985f;border-radius:18px;background:linear-gradient(#302039e8,#191425fa),url(ui/lobby-background.jpg) center/cover;color:#ffe5af;padding:15px}
+#modePicker[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+#modePicker::backdrop{background:#100b19bb}
+#modeTitle{margin:0;font:800 19px var(--display)}
+#modeList{overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#modeList button{padding:11px;border-radius:12px;border:1px solid #936943;color:#ffe6b5;background:#30233a;text-align:left;font:700 16px var(--ui)}
+#modeList button[aria-pressed=true]{background:#62402f;border-color:#ffcf72}
+#modeList small{display:block;margin-top:4px;color:#ffe8da;font:600 13px var(--ui)}
+@media(orientation:portrait){#modeList{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -168,11 +178,11 @@ summary{cursor:pointer;color:#ffd795;padding:11px 0}
         <dl id="mapDetails" class="details"></dl>
       </details>
 
+      <p class="hint">Spending gold never reduces your unlock progress.</p>
       <div class="menu-actions">
-        <button class="btn primary wide" id="chooseBtn">Choose battlefield</button>
+        <button class="btn primary wide" id="chooseBtn">Next ›</button>
 
       </div>
-      <p class="hint">Spending gold never reduces your unlock progress.</p>
       </div>
     </section>
   </div>
@@ -184,7 +194,7 @@ summary{cursor:pointer;color:#ffd795;padding:11px 0}
     location.replace(target.href);
   }
   document.getElementById('backBtn').onclick=backToHome;
-  addEventListener('keydown',event=>{if(event.key==='Escape')backToHome()});
+  addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.getElementById('modePicker')?.open)backToHome()});
 </script>
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
@@ -210,6 +220,12 @@ summary{cursor:pointer;color:#ffd795;padding:11px 0}
 <script src="sim/village-events.js?v=1"></script>
 <script src="sim/world-hunt.js?v=1"></script>
 <script src="sim/coop.js?v=305"></script>
-<script src="battlefield.js?v=307"></script>
+<dialog id="modePicker" aria-labelledby="modeTitle">
+  <header><button class="btn ghost" id="backMap">‹ Map</button><h2 id="modeTitle">Choose mode</h2></header>
+  <div id="modeList"></div>
+  <button id="saveMode" class="btn primary wide">Return home</button>
+</dialog>
+<script src="chronicle.js"></script>
+<script src="battlefield.js?v=308"></script>
 </body>
 </html>
