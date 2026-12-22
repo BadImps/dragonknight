@@ -74,10 +74,53 @@ first victory of the day. Challenge runs keep XP, gear and wallet earnings.
 Build from `android/` with `gradle assembleRelease` (Android SDK API 36,
 JDK 17 and Gradle 8.14.3). Output:
 `android/build/outputs/apk/release/dragonknight-android-release.apk`. The bundled game
-and models work without a server or internet connection. The release variant
-uses the Android **debug signing key** for direct installation; it is **not**
-signed or configured for Play Store distribution. Campaign progress is stored
+and models work without a server or internet connection. Campaign progress is stored
 only on the device and is lost if its app data is cleared or the app is removed.
+
+### Release signing
+
+Every published APK must be signed with the **same** certificate, otherwise
+Android rejects in-place updates (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) and a
+fresh install is required. Create one release keystore and keep it out of git:
+
+```bash
+keytool -genkeypair -v -keystore android/release.jks -alias dragonknight \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Create `android/keystore.properties` (ignored by git):
+
+```properties
+storeFile=release.jks
+storePassword=...
+keyAlias=dragonknight
+keyPassword=...
+```
+
+Alternatively set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. When no signing material is
+configured, local release builds fall back to the debug keystore with a warning
+and **must not be published**. `-PrequireReleaseSigning` makes that a hard error.
+
+GitHub Actions reads these repository secrets:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 android/release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key password |
+| `ANDROID_CERT_SHA256` | `apksigner verify --print-certs` SHA-256 of the release certificate |
+
+The workflow fails if signing is missing or the built APK's signer does not
+match `ANDROID_CERT_SHA256`. The `-Ppreview` build intentionally keeps using
+the local debug key and is not affected by the release keystore.
+
+**One-time migration:** releases up to v3.1.2 were signed with a different
+ephemeral debug key on each CI run, so the first release using the stable key
+cannot update over them. Uninstall once, then install the new APK; updates from
+that release onward install in place. The in-app updater detects a signer
+mismatch and explains this instead of handing Android an APK it will reject.
 
 Quit / Exit closes the Android app; a browser tab cannot close itself. Select
 Portrait or Landscape in Options; the APK remembers the choice. The menu

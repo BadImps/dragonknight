@@ -3,6 +3,21 @@ plugins {
 }
 
 def preview = project.hasProperty('preview')
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+// Prefer keystore.properties locally; allow CI to provide the same values as env vars.
+def releaseSigning = [
+    storeFile: keystoreProperties['storeFile'] ?: System.getenv('ANDROID_KEYSTORE_PATH'),
+    storePassword: keystoreProperties['storePassword'] ?: System.getenv('ANDROID_KEYSTORE_PASSWORD'),
+    keyAlias: keystoreProperties['keyAlias'] ?: System.getenv('ANDROID_KEY_ALIAS'),
+    keyPassword: keystoreProperties['keyPassword'] ?: System.getenv('ANDROID_KEY_PASSWORD'),
+]
+def releaseSigningReady = releaseSigning.values().every { it }
+// Preview builds stay on the local debug key so their signer remains stable.
+def useReleaseSigning = releaseSigningReady && !preview
 dependencies {
     implementation 'org.java-websocket:Java-WebSocket:1.6.0'
 }
@@ -52,12 +67,37 @@ android {
         }
     }
 
-    buildTypes {
+    signingConfigs {
         release {
-            // This APK is for direct installation, not Play Store publication.
-            signingConfig signingConfigs.debug
+            if (useReleaseSigning) {
+                storeFile rootProject.file(releaseSigning.storeFile)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            }
         }
     }
+
+    buildTypes {
+        release {
+            // Direct installation, not Play Store publication. Every published
+            // APK must use the same key or Android refuses in-place updates.
+            if (useReleaseSigning) {
+                signingConfig signingConfigs.release
+            } else {
+                if (!preview) {
+                    logger.warn('Release signing is not configured; falling back to the debug keystore. Do not publish this APK.')
+                }
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+}
+
+if (project.hasProperty('requireReleaseSigning') && !useReleaseSigning) {
+    throw new GradleException(
+        'Release signing is not configured. Add android/keystore.properties or set ' +
+        'ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.')
 }
 
 tasks.named('preBuild') {

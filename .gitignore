@@ -8,6 +8,11 @@ android/.gradle/
 # Local Android SDK configuration
 android/local.properties
 
+# Release signing material — never commit
+android/keystore.properties
+android/*.jks
+android/*.keystore
+
 # Server dependencies
 server/node_modules/
 

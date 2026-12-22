@@ -7,6 +7,9 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -46,6 +49,7 @@ final class Updater {
 
     private static final String REPO = "BadImps/dragonknight";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/";
+    private static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases/latest";
 
     static void check(Activity activity, String manifestUrl) {
         if (activity.getPackageName().endsWith(".preview")) {
@@ -288,7 +292,16 @@ final class Updater {
             toast(activity, "Update file is missing");
             return;
         }
-        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+        // The checksum proves the bytes match the release; the signer check proves
+        // Android will accept those bytes as an in-place update of this install.
+        PackageManager packages = activity.getPackageManager();
+        String installedSigner = signerDigest(packages, activity.getPackageName(), false);
+        String updateSigner = signerDigest(packages, apk.getAbsolutePath(), true);
+        if (installedSigner != null && updateSigner != null && !installedSigner.equals(updateSigner)) {
+            showSignerMismatch(activity);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !packages.canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity)
                 .setTitle("Allow installs")
                 .setMessage("Android needs permission to install this update. Enable \"Install unknown apps\" for Dragonknight, then try again.")
@@ -313,6 +326,57 @@ final class Updater {
         } catch (Exception error) {
             toast(activity, "Install failed: " + error.getMessage());
         }
+    }
+
+    /** SHA-256 of the APK's signing certificate(s), or null when unavailable. */
+    @SuppressWarnings("deprecation")
+    private static String signerDigest(PackageManager packages, String target, boolean archive) {
+        try {
+            int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES
+                : PackageManager.GET_SIGNATURES;
+            PackageInfo info = archive
+                ? packages.getPackageArchiveInfo(target, flags)
+                : packages.getPackageInfo(target, flags);
+            if (info == null) return null;
+            Signature[] signatures;
+            if (Build.VERSION.SDK_INT >= 28) {
+                SigningInfo signing = info.signingInfo;
+                if (signing == null) return null;
+                signatures = signing.getApkContentsSigners();
+            } else {
+                signatures = info.signatures;
+            }
+            if (signatures == null || signatures.length == 0) return null;
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            java.util.TreeSet<String> digests = new java.util.TreeSet<>();
+            for (Signature signature : signatures) {
+                sha.reset();
+                byte[] hash = sha.digest(signature.toByteArray());
+                StringBuilder hex = new StringBuilder();
+                for (byte value : hash) hex.append(String.format("%02x", value));
+                digests.add(hex.toString());
+            }
+            return String.join(",", digests);
+        } catch (Exception unavailable) {
+            return null;
+        }
+    }
+
+    private static void showSignerMismatch(Activity activity) {
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+            .setTitle("Fresh install required")
+            .setMessage("This update was signed with a different key than the installed Dragonknight app, so Android cannot install it in place.\n\n"
+                + "Uninstall Dragonknight once, then install the latest APK from the release page. Future updates will install normally. Uninstalling clears local progress.")
+            .setPositiveButton("Release page", (d, w) -> activity.startActivity(
+                new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_PAGE))))
+            .setNeutralButton("App settings", (d, w) -> activity.startActivity(
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + activity.getPackageName()))))
+            .setNegativeButton("Cancel", null)
+            .create();
+        dialog.show();
+        styleDialog(dialog);
     }
 
     private static String readText(String address, int limit) throws IOException {

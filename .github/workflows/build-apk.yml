@@ -19,6 +19,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Prepare release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. Add the release keystore secrets before building APKs."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/keystore.properties
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -48,7 +67,25 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon assembleRelease -PrequireReleaseSigning
+
+      - name: Verify release signer
+        env:
+          EXPECTED: ${{ secrets.ANDROID_CERT_SHA256 }}
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          APK=android/build/outputs/apk/release/dragonknight-android-release.apk
+          "$APKSIGNER" verify --print-certs "$APK" | tee signer.txt
+          ACTUAL=$(grep -i 'Signer #1 certificate SHA-256 digest' signer.txt | awk '{print $NF}' | tr '[:upper:]' '[:lower:]' | tr -d ':')
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::ANDROID_CERT_SHA256 is not set. Add the expected release certificate fingerprint to enable signer pinning."
+            exit 1
+          fi
+          EXPECTED_NORM=$(echo "$EXPECTED" | tr '[:upper:]' '[:lower:]' | tr -d ':')
+          if [ "$ACTUAL" != "$EXPECTED_NORM" ]; then
+            echo "::error::APK signer $ACTUAL does not match pinned ANDROID_CERT_SHA256 ($EXPECTED_NORM). Refusing to publish an APK signed by a different key."
+            exit 1
+          fi
 
       - name: Stage APK
         run: cp android/build/outputs/apk/release/dragonknight-android-release.apk "Dragonknight-${GITHUB_REF_NAME}.apk"
