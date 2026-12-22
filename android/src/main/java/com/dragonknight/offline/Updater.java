@@ -95,10 +95,6 @@ final class Updater {
                 JSONObject release;
                 try {
                     int code = c.getResponseCode();
-                    if ((code == 404 || code == 401 || code == 403) && token.isEmpty()) {
-                        activity.runOnUiThread(() -> requestAccess(activity));
-                        return;
-                    }
                     if (code != 200) throw new IOException("GitHub returned HTTP " + code);
                     release = new JSONObject(readResponse(c, 1024 * 1024));
                 } finally { c.disconnect(); }
@@ -120,7 +116,7 @@ final class Updater {
                         .setTitle("Dragonknight v" + version)
                         .setMessage("Download this release from GitHub?")
                         .setNegativeButton("Later", null)
-                        .setPositiveButton("Download", (d,w) -> download(activity,address,digest.substring(7),version,token))
+                        .setPositiveButton("Download", (d,w) -> download(activity,address,digest.substring(7),version,token.isEmpty()?null:token))
                         .show());
                     return;
                 }

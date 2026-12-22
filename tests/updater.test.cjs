@@ -20,6 +20,8 @@ test('options offers an in-app update check wired to the native bridge', () => {
 test('the updater downloads, verifies and hands the APK to Android', () => {
   const updater = read('android/src/main/java/com/dragonknight/offline/Updater.java');
   assert.match(updater, /versionCode/);
+  assert.match(updater, /token\.isEmpty\(\)\?null:token/,'public release assets download without a private token');
+  assert.doesNotMatch(updater,/requestAccess\(activity\)/,'a public release does not request private repository access');
   assert.match(updater, /checksum/);
   assert.match(updater, /canRequestPackageInstalls/);
   assert.match(updater, /Intent\.ACTION_VIEW/);
