@@ -2,14 +2,15 @@
 import { Router } from './router.js';
 import { GameState, SCREENS } from './state.js';
 import { createMenuScreen } from './menu.js?v=307';
-import { createSettingsScreen } from './settings.js?v=7';
+import { createSettingsScreen } from './settings.js?v=8';
 import { createGameScreen } from './game.js?v=2';
 import { createForgeScreen } from './forge.js?v=7';
 
 const root = document.getElementById('main-menu-app');
 Object.assign(GameState.config, GamePreferences.read());
 try {
-  if (localStorage.getItem('dk3_orientation') === 'Landscape') GameState.config.orientation = 'Landscape';
+  const savedOrientation = localStorage.getItem('dk3_orientation');
+  if (savedOrientation === 'Portrait' || savedOrientation === 'Landscape') GameState.config.orientation = savedOrientation;
 } catch (e) {}
 Router.register(SCREENS.MENU, createMenuScreen());
 Router.register(SCREENS.SETTINGS, createSettingsScreen());

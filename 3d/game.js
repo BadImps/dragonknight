@@ -2997,8 +2997,8 @@ function pauseGame() {
   $('btnPause').setAttribute('aria-expanded', 'true');
   $('optionSound').checked = !AudioSys.muted;
   $('optionShake').checked = !state.reduceMotion;
-  $('optionOrientation').value=window.GameState?.config.orientation||'Portrait';
-  try{$('optionOrientation').value=localStorage.getItem('dk3_orientation')==='Landscape'?'Landscape':'Portrait';}catch{}
+  $('optionOrientation').value=window.GameState?.config.orientation||'Landscape';
+  try{const savedOrientation=localStorage.getItem('dk3_orientation');if(savedOrientation==='Portrait'||savedOrientation==='Landscape')$('optionOrientation').value=savedOrientation;}catch{}
   $('optionOwnPlate').checked = preferences.ownNameplate;
   $('optionOtherPlates').checked = preferences.otherNameplates;
   for(const key of feedbackKeys)$(key).checked=preferences[key];

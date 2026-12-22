@@ -4,7 +4,7 @@ import { Audio } from './audio.js';
 
 const CHOICES = {
   difficulty: ['Easy', 'Normal', 'Hard'],
-  orientation: ['Portrait', 'Landscape'],
+  orientation: ['Landscape', 'Portrait'],
 };
 
 function choiceGroup(name, label, options) {

@@ -50,8 +50,8 @@
   <script src="3d/warband.js?v=311"></script>
   <script>
     if (window.DragonknightNative) {
-      let orientation = 'portrait';
-      try { if (localStorage.getItem('dk3_orientation') === 'Landscape') orientation = 'landscape'; } catch (e) {}
+      let orientation = 'landscape';
+      try { if (localStorage.getItem('dk3_orientation') === 'Portrait') orientation = 'portrait'; } catch (e) {}
       window.DragonknightNative.setOrientation(orientation);
     }
     // Forward only the character selector's launch contract into the game.

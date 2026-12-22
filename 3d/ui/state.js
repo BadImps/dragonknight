@@ -3,7 +3,7 @@ export const SCREENS = Object.freeze({ MENU: 'menu', SETTINGS: 'settings', GAME:
 
 const DEFAULT_CONFIG = Object.freeze({
   difficulty: 'Normal',
-  orientation: 'Portrait',
+  orientation: 'Landscape',
   playerName: 'Knight',
   characterClass: 'Warrior',
   mapSize: 'Medium',
