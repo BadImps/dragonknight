@@ -130,6 +130,28 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .home-dialog[open]:has(.hero-bio) .hero-rename{grid-area:4/1}
  .hero-bio img{width:22vw;max-width:96px}
 }
+@media(orientation:landscape) and (max-height:520px){
+ .home-dialog[open]:has(.hero-bio){padding:6px 12px 8px}
+ .home-dialog[open]:has(.hero-bio) .home-heading{padding-bottom:4px}
+ .home-dialog[open]:has(.hero-bio) h2{font-size:20px}
+ .home-dialog[open]:has(.hero-bio) .home-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:6px;padding:8px}
+ .home-dialog[open]:has(.hero-bio) .hero-bio{grid-area:1/1;display:flex;min-height:0;padding:6px 8px;gap:10px;justify-content:flex-start}
+ .home-dialog[open]:has(.hero-bio) .hero-bio img{flex:none;width:56px;height:56px;border-radius:14px}
+ .home-dialog[open]:has(.hero-bio) .hero-bio strong{font-size:16px}
+ .home-dialog[open]:has(.hero-bio) .hero-bio p{margin:0;font-size:12px}
+ .home-dialog[open]:has(.hero-bio) .hero-bio progress{height:6px;margin-bottom:3px}
+ .home-dialog[open]:has(.hero-bio) .hero-bio small{font-size:11px}
+ .home-dialog[open]:has(.hero-bio) .avatar-choices{grid-area:2/1;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0;padding:2px 0 4px;overflow-x:auto;overflow-y:hidden;align-content:normal}
+ .home-dialog[open]:has(.hero-bio) .avatar-choices button{flex:none;min-height:0;padding:2px;border-radius:10px}
+ .home-dialog[open]:has(.hero-bio) .avatar-choices img,.home-dialog[open]:has(.hero-bio) .avatar-choices canvas{width:40px;height:40px;border-radius:8px}
+ .home-dialog[open]:has(.hero-bio) .avatar-upload{flex:none;min-height:44px;display:flex;align-items:center;padding:6px 10px;white-space:nowrap;font-size:12px}
+ .home-dialog[open]:has(.hero-bio) .bio-fields{grid-area:1/2/4/3;min-width:0;padding:0 10px}
+ .home-dialog[open]:has(.hero-bio) .bio-fields>div{min-height:38px;padding:4px 0}
+ .home-dialog[open]:has(.hero-bio) .hero-rename{grid-area:3/1;align-self:start;padding:6px 8px;gap:5px}
+ .home-dialog[open] .hero-rename button.done,.home-dialog[open] .hero-rename button.bio-gear{min-height:36px;padding:5px 10px}
+ .hero-rename input{height:36px;padding:6px 8px}
+ .hero-rename small{font-size:11px;line-height:1.25}
+}
 @media(orientation:landscape) and (max-height:380px){
  .home-dialog[open]:has(.hero-bio){padding:6px 12px}
  .home-dialog[open]:has(.hero-bio) .home-body{gap:5px}

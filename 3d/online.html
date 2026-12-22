@@ -262,6 +262,8 @@
   #partyList, #highlights { padding:0; margin:12px 0; list-style:none; }
   #partyList li, #highlights li { display:flex; justify-content:space-between; align-items:center; gap:10px;
     text-align:left; padding:10px 0; font-size:14px; border-bottom:1px solid var(--line-soft); overflow-wrap:anywhere; }
+  #partyList li>span { display:flex; align-items:center; gap:9px; min-width:0; }
+  #partyList .party-face { flex:none; width:34px; height:34px; object-fit:cover; border-radius:50%; border:1px solid #efbd78; background:#2a1f33; }
   #partyList strong, #highlights strong { color:#ffe3a9; font-size:12px; text-align:right; }
   #connection, #aidHint { position:fixed; top:25%; left:50%; transform:translateX(-50%);
     background: linear-gradient(155deg, rgba(57, 44, 64, .96), rgba(25, 22, 32, .97));
@@ -306,7 +308,7 @@
   </defs>
 </svg>
 
-<link rel="stylesheet" href="ui/lobby.css?v=306">
+<link rel="stylesheet" href="ui/lobby.css?v=307">
 <div id="lobby" class="screen">
   <div class="card">
     <header class="party-title"><button id="backBtn">‹ Home</button><h1>Party</h1><span data-emblem="users-round"></span></header>
@@ -451,12 +453,12 @@
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
 <script src="ui/lobby-assets/icons.js?v=28"></script>
-<script src="ui/lobby-effects.js?v=306"></script>
+<script src="ui/lobby-effects.js?v=307"></script>
 <script src="ui/lobby-stage.js?v=306"></script>
-<link rel="stylesheet" href="ui/panels.css?v=309">
+<link rel="stylesheet" href="ui/panels.css?v=310">
 <link rel="stylesheet" href="ui/party.css?v=1">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=315"></script>
+<script src="ui/lobby-home.js?v=316"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -486,7 +488,7 @@
 <script src="sim/world-hunt.js?v=1"></script>
 <script src="sim/coop.js?v=305"></script>
 <script src="net/snapshot-buffer.js?v=8"></script>
-<script src="net/coop-client.js?v=309"></script>
+<script src="net/coop-client.js?v=310"></script>
 <script src="combat-fx.js?v=2"></script>
 <link rel="stylesheet" href="controls.css">
 <script src="preferences.js?v=1"></script>
@@ -495,12 +497,12 @@
 <script src="threats.js"></script>
 <script src="net/dungeon.js"></script>
 <script src="sim/navigation.js"></script>
-<script src="net/host.js?v=313"></script>
+<script src="net/host.js?v=314"></script>
 <script src="town-life.js?v=306"></script>
 <script src="fieldcraft.js?v=307"></script>
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=308"></script>
-<script src="net/online.js?v=313"></script>
+<script src="net/online.js?v=314"></script>
 </body>
 </html>

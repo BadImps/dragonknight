@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { WebSocketServer, WebSocket } = require('ws');
 const Sim = require('../3d/sim/coop.js');
-const { appearance, changeHero, renameHero, createLobbySync } = require('../3d/net/host.js');
+const { appearance, receiveAvatar, changeHero, renameHero, createLobbySync } = require('../3d/net/host.js');
 const createNavigation = require('../3d/sim/navigation.js');
 const solids = require('./battlefield-solids.json');
 const navigation = new Map();
@@ -119,6 +119,7 @@ class Room {
     this.sync.join(client, data);
     client.name = cleanName(data.name);
     Object.assign(client, appearance(data));
+    client.avatarParts = null;
     client.ready = false;
     client.reconnect = data.reconnect === true;
     client.token = null;
@@ -155,7 +156,8 @@ class Room {
     prior.room = null;
     prior.ws.terminate();
     this.party.delete(prior);
-    Object.assign(client, { id: prior.id, room: this, name: prior.name, portalSync:prior.portalSync, ...appearance(prior), reconnect: true });
+    prior.avatarParts = null;
+    Object.assign(client, { id: prior.id, room: this, name: prior.name, portalSync:prior.portalSync, ...appearance(prior), avatarParts: null, reconnect: true });
     this.clients.set(client.id, client);
     this.world.players.get(client.id).offline = false;
     this.welcome(client, true);
@@ -165,7 +167,7 @@ class Room {
   portalState() {
     if (!this.party.size) this.destination = null;
     this.broadcast({ t: 'portal', capacity: this.arenaCapacity, ...(this.destination || { mapId: this.mapId, difficulty: this.difficulty }),
-      players: [...this.party].map(({ id, name, ready }) => ({ id, name, ready })) });
+      players: [...this.party].map(p => ({ id: p.id, name: p.name, ready: p.ready, loadout: p.loadout, avatar: appearance(p).avatar })) });
   }
 
   portal(client, message) {
@@ -479,6 +481,7 @@ function createGameServer(options = {}) {
       }
       case 'rename': return renameHero(client, message.name);
       case 'hero': return changeHero(client, message);
+      case 'avatar': if (client.room) receiveAvatar(client.room, client, message); return;
       case 'configure': if (client.room) client.room.configure(client, message); return;
       case 'emote': return client.room?.sync.emote(client, message.kind);
       case 'ready': if (client.room) client.room.ready(client, message.value); return;

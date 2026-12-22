@@ -5,21 +5,70 @@ window.LobbyEffects = (() => {
  const T=THREE,V=T.Vector3;
  const movements={wave:['Wave',2.5],dance:['Dance',3.8],salute:['Salute',2.5],cheer:['Cheer',2.6]};
  const tau=2*Math.PI, clamp=n=>Math.min(1,Math.max(0,n)),smooth=n=>clamp(n)**2*(3-2*clamp(n));
- let sound;
- function unlock(){
-  if(!window.AudioContext || !GamePreferences.read().sound)return;
-  try {sound ||= new AudioContext();if(sound.state==='suspended')sound.resume().catch(()=>{})} catch {}
+ let sound, resuming=null, pending=[];
+ const AudioCtor=()=>window.AudioContext||window.webkitAudioContext;
+ const soundOn=()=>typeof GamePreferences==='undefined'||GamePreferences.read().sound;
+ const gestures=['pointerdown','keydown','touchstart'];
+ let gestureBound=false;
+ function bindGestures(){
+  if(gestureBound||typeof document==='undefined')return;
+  gestureBound=true;
+  for(const type of gestures)document.addEventListener(type,gesture,{capture:true,passive:true});
  }
- function chime(notes,duration=.27){
-  if(!sound || sound.state!=='running'||!GamePreferences.read().sound)return;
+ // Keep the gesture listener for the lifetime of the page so a context that
+ // Android backgrounds or interrupts can be resumed by the next tap.
+ function gesture(){if(!sound||sound.state!=='running'||pending.length)unlock()}
+ function play(notes,duration=.27,start=sound.currentTime){
   notes.forEach((frequency,i)=>{
-   const t=sound.currentTime+i*.085, osc=sound.createOscillator(), gain=sound.createGain();
+   const t=start+i*.085, osc=sound.createOscillator(), gain=sound.createGain();
    osc.frequency.value=frequency;
    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.05,t+.017);
    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
    osc.connect(gain).connect(sound.destination);osc.start(t);osc.stop(t+duration+.03);
   });
  }
+ function flush(){
+  if(!pending.length)return;
+  if(!soundOn()){pending=[];return}
+  if(!sound||sound.state!=='running')return;
+  const queued=pending;pending=[];
+  let at=sound.currentTime;
+  for(const item of queued){
+   play(item.notes,item.duration,at);
+   at+=Math.min(item.duration,.35)+.05;
+  }
+ }
+ function unlock(){
+  const AC=AudioCtor();
+  if(!AC||!soundOn())return;
+  try {
+   if(!sound){
+    sound=new AC();
+    if(sound.addEventListener)sound.addEventListener('statechange',flush);
+   }
+   if(sound.state==='running'){flush();return}
+   if(sound.state==='closed')return;
+   if(!resuming){
+    let result;
+    try{result=sound.resume()}catch{return}
+    resuming=Promise.resolve(result).catch(()=>{}).then(()=>{
+     resuming=null;
+     flush();
+    });
+   }
+  } catch {}
+ }
+ function chime(notes,duration=.27){
+  if(!soundOn()||!AudioCtor())return;
+  if(!sound||sound.state!=='running'){
+   unlock();
+   if(pending.length>=4)pending.shift();
+   pending.push({notes,duration});
+   return;
+  }
+  play(notes,duration);
+ }
+ bindGestures();
 
  function create(layout,stage,camera,actors,hostTime,reduced) {
   const fx=layout.querySelector('.lobby-fx').getContext('2d');

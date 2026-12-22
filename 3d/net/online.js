@@ -82,6 +82,48 @@
     look:hero?.look, finish:hero?.finish, bag:hero?.bag, level:Warband.rank(hero?.xp).level,
     avatar:hero?.avatar
   });
+  const AVATAR_THUMBNAIL_MAX=6000;
+  let avatarTicket=0, avatarCache=null;
+  function portraitFor(player){
+    const role=['classic','auric','auricf','scout','sentinel'].includes(player?.loadout)?player.loadout:'classic';
+    return player?.avatar?.startsWith('data:image/')?player.avatar:player?.avatar?.startsWith('portraits/')?player.avatar:'portraits/'+role+'.webp';
+  }
+  // Full-resolution saved portraits stay on the device. A square JPEG
+  // thumbnail is shrunk until its data URL fits the shared roster budget.
+  function avatarThumbnail(value){
+    if(typeof value!=='string'||!value.startsWith('data:image/'))return Promise.resolve(null);
+    if(avatarCache?.source===value)return avatarCache.promise;
+    const promise=new Promise(resolve=>{
+      const image=new Image();
+      image.onload=()=>{
+        const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+        if(!width||!height)return resolve(null);
+        const edge=Math.min(width,height),sx=(width-edge)/2,sy=(height-edge)/2;
+        for(const [size,quality] of [[112,.78],[104,.72],[96,.68],[88,.62],[80,.56],[72,.5],[64,.45],[56,.4],[48,.35],[40,.3]]){
+          try{
+            const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+            const context=canvas.getContext('2d');
+            if(!context)return resolve(null);
+            context.drawImage(image,sx,sy,edge,edge,0,0,size,size);
+            const url=canvas.toDataURL('image/jpeg',quality);
+            if(url.length<=AVATAR_THUMBNAIL_MAX)return resolve(url);
+          }catch{return resolve(null)}
+        }
+        resolve(null);
+      };
+      image.onerror=()=>resolve(null);
+      image.src=value;
+    });
+    avatarCache={source:value,promise};
+    return promise;
+  }
+  function sendPortrait(c,hero){
+    const ticket=++avatarTicket;
+    avatarThumbnail(hero?.avatar).then(url=>{
+      if(!url||c!==client||ticket!==avatarTicket)return;
+      c.avatar(url);
+    });
+  }
   function hideLobby() {
     tools.close();
     roomStage?.dispose();
@@ -522,7 +564,8 @@
           ui.playerName.value=name;
           return client.rename(name);
         },
-        emote:kind=>client.emote(kind),changeHero:hero=>client.hero(heroData(hero))
+        emote:kind=>client.emote(kind),
+        changeHero:hero=>{client.hero(heroData(hero));sendPortrait(client,hero);}
       });
     }
     const roster=message.players.map(player=>{
@@ -535,8 +578,7 @@
     ui.lobbyPlayers.replaceChildren(...message.players.map(player => {
       const item = document.createElement('li');
       const face=document.createElement('img'),label=document.createElement('span');
-      const role=['classic','auric','auricf','scout','sentinel'].includes(player.loadout)?player.loadout:'classic';
-      face.src=player.avatar?.startsWith('data:image/')?player.avatar:player.avatar?.startsWith('portraits/')?player.avatar:'portraits/'+role+'.webp';face.alt='';
+      face.src=portraitFor(player);face.alt='';
       label.textContent=player.name+(player.id===message.hostId?' · Host':'');
       const status=document.createElement('small');
       item.classList.toggle('is-ready',!!player.ready);
@@ -596,6 +638,7 @@
         ...heroData(selected),
         mapId:LobbyStage.selectedMap(selected),
       });
+      sendPortrait(c,selected);
     }).catch(error => {
       if(client!==c)return;
       clearTimeout(joinTimer);
@@ -686,8 +729,14 @@
     $('portalMap').value = mapId;
     $('portalDifficulty').value = difficulty;
     $('activity').disabled = $('portalMap').disabled = $('portalDifficulty').disabled = !leader;
-    $('partyList').replaceChildren(...players.map(p =>
-      statRow(p.name + (p === me && p.name !== 'You' ? ' · you' : ''), p.ready ? 'Ready' : 'Waiting')));
+    $('partyList').replaceChildren(...players.map(p => {
+      const row=document.createElement('li'),who=document.createElement('span');
+      const face=document.createElement('img');face.src=portraitFor(p);face.alt='';face.className='party-face';
+      const name=document.createElement('span');name.textContent=p.name + (p === me && p.name !== 'You' ? ' · you' : '');
+      who.append(face,name);
+      const status=document.createElement('strong');status.textContent=p.ready?'Ready':'Waiting';
+      row.append(who,status);return row;
+    }));
     $('partyJoin').classList.toggle('hidden', !!me);
     $('partyJoin').disabled = players.length >= capacity;
     $('partyJoin').textContent = players.length >= capacity ? 'Party full' : players.length ? 'Join party' : 'Form party';

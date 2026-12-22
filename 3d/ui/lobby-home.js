@@ -134,31 +134,123 @@ window.LobbyHome = (() => {
       upload.append(file);faces.append(upload);body.append(faces);
       function openPortraitCrop(source){
         const image=new Image();image.onload=()=>{
-          const overlay=document.createElement('section');overlay.className='portrait-crop-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','Crop hero portrait');
+          const overlay=document.createElement('section');overlay.className='portrait-crop-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Crop hero portrait');
           const card=document.createElement('div');card.className='portrait-crop-card';overlay.append(card);
           const title=document.createElement('strong');title.textContent='Crop portrait';card.append(title);
-          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;canvas.className='portrait-crop-canvas';canvas.setAttribute('aria-label','Drag to position the crop');card.append(canvas);
+          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;canvas.className='portrait-crop-canvas';canvas.tabIndex=0;
+          canvas.setAttribute('aria-label','Portrait crop. Drag, pinch or scroll to zoom and pan. Use arrow keys to pan and plus or minus to zoom.');card.append(canvas);
           const zoomLabel=document.createElement('label');zoomLabel.className='portrait-crop-zoom';zoomLabel.textContent='Zoom';
-          const zoom=document.createElement('input');zoom.type='range';zoom.min='1';zoom.max='3';zoom.step='.01';zoom.value='1';zoomLabel.append(zoom);card.append(zoomLabel);
+          const zoom=document.createElement('input');zoom.type='range';zoom.min='1';zoom.max='3';zoom.step='.01';zoom.value='1';zoom.setAttribute('aria-label','Zoom');zoomLabel.append(zoom);card.append(zoomLabel);
           const actions=document.createElement('div');actions.className='portrait-crop-actions';card.append(actions);
           const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';
           const use=document.createElement('button');use.type='button';use.textContent='Use portrait';use.className='crop-confirm';actions.append(cancel,use);
-          let dx=0,dy=0,drag=null;
           const context=canvas.getContext('2d');
-          const draw=()=>{const base=Math.max(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight)*Number(zoom.value);
-            const w=image.naturalWidth*base,h=image.naturalHeight*base;context.clearRect(0,0,canvas.width,canvas.height);
-            context.drawImage(image,(canvas.width-w)/2+dx,(canvas.height-h)/2+dy,w,h)};
-          canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,dx,dy};canvas.setPointerCapture(e.pointerId)};
-          canvas.onpointermove=e=>{
-            if(!drag)return;
+          const pointers=new Map();
+          let dx=0,dy=0,drag=null,pinch=null,zoomValue=1;
+          const clampZoom=value=>Math.max(1,Math.min(3,Number.isFinite(value)?value:1));
+          const geometry=z=>{
+            const scale=Math.max(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight)*z;
+            return {w:image.naturalWidth*scale,h:image.naturalHeight*scale};
+          };
+          const clampPan=()=>{
+            const {w,h}=geometry(zoomValue);
+            const lx=Math.max(0,(w-canvas.width)/2),ly=Math.max(0,(h-canvas.height)/2);
+            dx=Math.max(-lx,Math.min(lx,dx));dy=Math.max(-ly,Math.min(ly,dy));
+          };
+          const draw=()=>{
+            clampPan();
+            const {w,h}=geometry(zoomValue);
+            context.clearRect(0,0,canvas.width,canvas.height);
+            context.drawImage(image,(canvas.width-w)/2+dx,(canvas.height-h)/2+dy,w,h);
+            zoom.value=String(zoomValue);
+          };
+          const canvasPoint=(clientX,clientY)=>{
             const rect=canvas.getBoundingClientRect();
-            const base=Math.max(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight)*Number(zoom.value);
-            const w=image.naturalWidth*base,h=image.naturalHeight*base;
-            dx=Math.max(-(w-canvas.width)/2,Math.min((w-canvas.width)/2,drag.dx+(e.clientX-drag.x)*canvas.width/rect.width));
-            dy=Math.max(-(h-canvas.height)/2,Math.min((h-canvas.height)/2,drag.dy+(e.clientY-drag.y)*canvas.height/rect.height));
+            if(!rect.width||!rect.height)return {x:canvas.width/2,y:canvas.height/2};
+            return {x:(clientX-rect.left)*canvas.width/rect.width,y:(clientY-rect.top)*canvas.height/rect.height};
+          };
+          const zoomAt=(next,anchor)=>{
+            const value=clampZoom(next);
+            if(value===zoomValue)return;
+            const point=anchor||{x:canvas.width/2,y:canvas.height/2};
+            const before=geometry(zoomValue),after=geometry(value);
+            const left=(canvas.width-before.w)/2+dx,top=(canvas.height-before.h)/2+dy;
+            const u=before.w?Math.max(0,Math.min(1,(point.x-left)/before.w)):.5;
+            const v=before.h?Math.max(0,Math.min(1,(point.y-top)/before.h)):.5;
+            zoomValue=value;
+            dx=point.x-u*after.w-(canvas.width-after.w)/2;
+            dy=point.y-v*after.h-(canvas.height-after.h)/2;
             draw();
           };
-          canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};zoom.oninput=draw;draw();dialog.append(overlay);
+          canvas.addEventListener('wheel',event=>{
+            event.preventDefault();
+            const factor=Math.exp(-event.deltaY*(event.deltaMode===1?.045:.0016));
+            zoomAt(zoomValue*factor,canvasPoint(event.clientX,event.clientY));
+          },{passive:false});
+          canvas.addEventListener('pointerdown',event=>{
+            if(event.pointerType==='mouse'&&event.button!==0)return;
+            event.preventDefault();
+            pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+            try{canvas.setPointerCapture(event.pointerId)}catch{}
+            if(pointers.size===1){
+              drag={id:event.pointerId,x:event.clientX,y:event.clientY,dx,dy};
+              pinch=null;
+            }else if(pointers.size===2){
+              const [a,b]=[...pointers.values()];
+              drag=null;
+              pinch={ids:new Set(pointers.keys()),distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};
+            }
+          });
+          canvas.addEventListener('pointermove',event=>{
+            if(!pointers.has(event.pointerId))return;
+            event.preventDefault();
+            pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+            const rect=canvas.getBoundingClientRect();
+            if(pointers.size>=2&&pinch){
+              const active=[...pointers.entries()].filter(([id])=>pinch.ids.has(id)).map(([,point])=>point);
+              if(active.length>=2){
+                const [a,b]=active;
+                const distance=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+                const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+                if(rect.width&&rect.height){
+                  dx+=(cx-pinch.cx)*canvas.width/rect.width;
+                  dy+=(cy-pinch.cy)*canvas.height/rect.height;
+                }
+                zoomAt(zoomValue*distance/pinch.distance,canvasPoint(cx,cy));
+                draw();
+                pinch.distance=distance;pinch.cx=cx;pinch.cy=cy;
+              }
+              return;
+            }
+            if(!drag||drag.id!==event.pointerId)return;
+            dx=drag.dx+(event.clientX-drag.x)*(rect.width?canvas.width/rect.width:1);
+            dy=drag.dy+(event.clientY-drag.y)*(rect.height?canvas.height/rect.height:1);
+            draw();
+          });
+          const endPointer=event=>{
+            pointers.delete(event.pointerId);
+            if(pinch){
+              if(pointers.size<2){
+                pinch=null;
+                const left=[...pointers.entries()][0];
+                drag=left?{id:left[0],x:left[1].x,y:left[1].y,dx,dy}:null;
+              }
+            }else if(drag?.id===event.pointerId)drag=null;
+          };
+          canvas.addEventListener('pointerup',endPointer);
+          canvas.addEventListener('pointercancel',endPointer);
+          canvas.addEventListener('lostpointercapture',endPointer);
+          canvas.addEventListener('keydown',event=>{
+            const step=event.shiftKey?48:18;
+            if(event.key==='+'||event.key==='='){event.preventDefault();zoomAt(zoomValue+(event.shiftKey?.5:.15))}
+            else if(event.key==='-'||event.key==='_'){event.preventDefault();zoomAt(zoomValue-.15)}
+            else if(event.key==='ArrowLeft'){event.preventDefault();dx-=step;draw()}
+            else if(event.key==='ArrowRight'){event.preventDefault();dx+=step;draw()}
+            else if(event.key==='ArrowUp'){event.preventDefault();dy-=step;draw()}
+            else if(event.key==='ArrowDown'){event.preventDefault();dy+=step;draw()}
+          });
+          zoom.oninput=()=>zoomAt(Number(zoom.value));
+          draw();dialog.append(overlay);
           cancel.onclick=()=>overlay.remove();use.onclick=()=>{const avatar=canvas.toDataURL('image/jpeg',.82);hero.avatar=avatar;overlay.remove();if(Warband.save(hero))changed(hero);else line('Could not save portrait.');};
           cancel.focus();
         };image.onerror=()=>line('Could not open that image. Choose a JPG, PNG or WebP portrait.');image.src=source;

@@ -13,7 +13,11 @@
   const MAX_HUB_PLAYERS = 4;
   const MAX_MESSAGES_PER_SECOND = 60;
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
+  const AVATAR_CHUNK_LENGTH = 3000;
+  const AVATAR_MAX_LENGTH = 7200;
+  const AVATAR_MAX_CHUNKS = 3;
+  const AVATAR_DATA = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+  const AVATAR_PRESET = /^portraits\/(?:classic|auric|auricf|scout|sentinel)\.webp$/;
 
   // Only public, bounded visual fields cross the wire. Inventory, saves and
   // combat statistics stay on the owner's device.
@@ -27,8 +31,35 @@
       const item = Array.isArray(data.bag) && data.bag.find(i => i?.slot === slot && i.worn === true);
       if (item) bag.push({slot, worn:true, tier:number(item.tier,4), element:number(item.element,2), upgrade:number(item.upgrade,15)});
     }
-    const avatar=typeof data.avatar==='string'&&data.avatar.length<=480000&&/^(data:image\/(?:png|jpeg|webp);base64,|portraits\/(?:classic|auric|auricf|scout|sentinel)\.webp$)/.test(data.avatar)?data.avatar:'portraits/classic.webp';
-    return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1,avatar:!data.avatar||data.avatar==='classic'?'portraits/'+loadout+'.webp':avatar};
+    const raw = typeof data.avatar === 'string' ? data.avatar : '';
+    const avatar = raw.length <= AVATAR_MAX_LENGTH && AVATAR_DATA.test(raw) ? raw : AVATAR_PRESET.test(raw) ? raw : '';
+    return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1, avatar:avatar || 'portraits/'+loadout+'.webp'};
+  }
+
+  // Custom portraits are downscaled on the client and sent in ordered chunks
+  // so no single frame exceeds the relay limits. Only a complete, bounded image
+  // replaces the current portrait.
+  function receiveAvatar(room, client, message) {
+    if (!room || !client || room.clients.get(client.id) !== client) return;
+    if (room.started && room.mode !== 'hub') return;
+    if (room.sync.departing()) return;
+    const { index, total, data } = message;
+    if (!Number.isInteger(index) || !Number.isInteger(total) || total < 1 || total > AVATAR_MAX_CHUNKS || index < 0 || index >= total) return;
+    if (typeof data !== 'string' || !data.length || data.length > AVATAR_CHUNK_LENGTH) return;
+    if (index === 0) client.avatarParts = { total, parts: [] };
+    const parts = client.avatarParts;
+    if (!parts || parts.total !== total || index !== parts.parts.length) return;
+    parts.parts.push(data);
+    const length = parts.parts.reduce((sum, part) => sum + part.length, 0);
+    if (length > AVATAR_MAX_LENGTH) { client.avatarParts = null; return; }
+    if (parts.parts.length < total) return;
+    const avatar = parts.parts.join('');
+    client.avatarParts = null;
+    if (avatar.length > AVATAR_MAX_LENGTH || !AVATAR_DATA.test(avatar)) return;
+    client.avatar = avatar;
+    if (!room.started) room.lobby();
+    else room.broadcast({ t: 'appearance', players: [...room.clients.values()].map(p => ({ id: p.id, ...appearance(p) })) });
+    if (room.mode === 'hub' && typeof room.portalState === 'function') room.portalState();
   }
 
   // Only the sending connection can change its own lobby name.
@@ -46,6 +77,7 @@
     if (!room || room.started || room.sync.departing()) return;
     room.sync.cancel();
     Object.assign(client, appearance(data), {ready:false, emote:null});
+    client.avatarParts = null;
     room.lobby();
   }
 
@@ -216,6 +248,7 @@
         this.sync.join(client, data);
         client.name = cleanName(data.name);
         Object.assign(client, appearance(data));
+        client.avatarParts = null;
         client.ready = false;
         client.reconnect = data.reconnect === true;
         client.token = null;
@@ -250,7 +283,8 @@
         prior.open=false;
         transport.close(prior.peer);
         this.party.delete(prior);
-        Object.assign(client, { id: prior.id, room: this, name: prior.name, portalSync:prior.portalSync, ...appearance(prior), reconnect: true });
+        prior.avatarParts = null;
+        Object.assign(client, { id: prior.id, room: this, name: prior.name, portalSync:prior.portalSync, ...appearance(prior), avatarParts: null, reconnect: true });
         this.clients.set(client.id, client);
         if (this.world.players.get(client.id)) this.world.players.get(client.id).offline = false;
         this.welcome(client, true);
@@ -260,7 +294,7 @@
       portalState() {
         if (!this.party.size) this.destination = null;
         this.broadcast({ t: 'portal', capacity:MAX_PLAYERS, ...(this.destination || { mapId: this.mapId, difficulty: this.difficulty }),
-          players: [...this.party].map(({ id, name, ready }) => ({ id, name, ready })) });
+          players: [...this.party].map(p => ({ id: p.id, name: p.name, ready: p.ready, loadout: p.loadout, avatar: appearance(p).avatar })) });
       }
 
       portal(client, message) {
@@ -472,6 +506,7 @@
         }
         case 'rename': return renameHero(client, message.name);
         case 'hero': return changeHero(client, message);
+        case 'avatar': if (client.room) receiveAvatar(client.room, client, message); return;
         case 'configure': if (client.room) client.room.configure(client, message); return;
         case 'emote': return client.room?.sync.emote(client, message.kind);
         case 'ready': if (client.room) client.room.ready(client, message.value); return;
@@ -522,7 +557,7 @@
     return { receive, stop, rooms, hub, Room };
   }
 
-  const api = { create, appearance, changeHero, renameHero, createLobbySync };
+  const api = { create, appearance, receiveAvatar, changeHero, renameHero, createLobbySync };
   root.CoopHost = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

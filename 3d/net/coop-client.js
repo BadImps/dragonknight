@@ -160,15 +160,31 @@
       return false;
     };
 
-    const costume = ({loadout, look, finish, level, bag}) => ({
+    const presetPortrait = value => typeof value === 'string' && /^portraits\/(?:classic|auric|auricf|scout|sentinel)\.webp$/.test(value);
+    const costume = ({loadout, look, finish, level, bag, avatar}) => ({
       loadout, look, finish, level,
       bag: bag?.filter(i => i.worn && (i.slot === 0 || i.slot === 1))
         .map(({slot, tier, element, upgrade}) => ({slot, worn:true, tier, element, upgrade})),
+      ...(presetPortrait(avatar) ? {avatar} : {}),
     });
+    const AVATAR_CHUNK = 3000, AVATAR_LIMIT = 7200, AVATAR_CHUNKS = 3;
     client.rename = name => send({ t: 'rename', name });
     client.hero = data => send({ t: 'hero', ...costume(data) });
     client.join = (data = {}) => send({ t: 'join', portalSync: data.portalSync, hometown: data.hometown, lobbyVersion: data.lobbyVersion, room: data.room, name: data.name, mapId:data.mapId, ...costume(data),
       listed: data.listed, fromList: data.fromList, reconnect: data.reconnect });
+    // Custom portrait data URLs travel in small ordered chunks; each frame
+    // stays far below the 4096-byte relay limit.
+    client.avatar = value => {
+      if (typeof value !== 'string' || !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return false;
+      if (!value.length || value.length > AVATAR_LIMIT) return false;
+      const total = Math.ceil(value.length / AVATAR_CHUNK);
+      if (total > AVATAR_CHUNKS) return false;
+      let sent = true;
+      for (let index = 0; index < total; index++) {
+        sent = send({ t: 'avatar', index, total, data: value.slice(index * AVATAR_CHUNK, (index + 1) * AVATAR_CHUNK) }) && sent;
+      }
+      return sent;
+    };
     client.rooms = () => send({ t: 'rooms' });
     client.portal = (action, mapId, difficulty, activity) => send({ t: 'portal', action, mapId, difficulty, activity });
     client.social = (action,target,offer) => send({ t:'social',action,target,offer });
