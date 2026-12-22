@@ -20,8 +20,8 @@ window.LobbyHome = (() => {
           <button class="profile surface" id="home-profile"><img id="home-portrait" alt=""><span><b id="home-name"></b><small id="home-level"></small>${online?'<span class="lobby-track"><em id="party-xp"></em></span>':''}</span></button>
           <div class="logo">Dragonknight</div>
           <div class="wallet">
-            <button class="surface" id="home-rewards" aria-label="Gold and daily bounty">${icon('coins')}<b id="home-coins"></b></button>
-            <button class="surface" id="home-gems" aria-label="Forge shards">${icon('gem')}<b id="home-shards"></b></button>
+          <button class="surface" id="home-rewards" aria-label="Convert gold">${icon('coins')}<b id="home-coins"></b></button>
+          <button class="surface" id="home-gems" aria-label="Convert shards">${icon('gem')}<b id="home-shards"></b></button>
           </div>
         </div>
         <button id="home-status"></button>
@@ -100,12 +100,34 @@ window.LobbyHome = (() => {
       const bio=document.createElement('section');
       bio.className='hero-bio';
       bio.innerHTML='<img alt=""><div><strong></strong><p></p><progress aria-label="Level progress"></progress><small></small></div>';
-      bio.querySelector('img').src='portraits/'+hero.loadout+'.webp';
+      const avatar=hero.avatar?.startsWith('data:image/')?hero.avatar:'portraits/'+(hero.avatar?.startsWith('portraits/')?hero.avatar.slice(9,-5):hero.loadout)+'.webp';
+      bio.querySelector('img').src=avatar;
       bio.querySelector('strong').textContent=hero.name;
       bio.querySelector('p').textContent=LobbyStage.classes[hero.loadout]+' · Level '+rank.level;
       const bar=bio.querySelector('progress');bar.max=rank.xpNext;bar.value=rank.xp;
       bio.querySelector('small').textContent=rank.xp+' / '+rank.xpNext+' XP';
       body.append(bio);
+      const backdrop=document.createElement('style');backdrop.textContent='.hero-bio img{object-fit:cover;border-radius:16px;width:92px;height:92px}.avatar-choices{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.avatar-choices button{padding:3px;border:1px solid #936c61;border-radius:11px;background:#2b2034}.avatar-choices button[aria-pressed=true]{border:2px solid #ffd88e}.avatar-choices img{width:48px;height:48px;object-fit:cover;border-radius:8px}.avatar-upload{padding:7px 10px;border:1px solid #936c61;border-radius:10px;cursor:pointer}.avatar-upload input{position:absolute;width:1px;height:1px;opacity:0}';body.append(backdrop);
+      const faces=document.createElement('div');faces.className='avatar-choices';
+      faces.setAttribute('aria-label','Choose or upload hero portrait');
+      for(const [name,src] of [['Knight','classic'],['Reaver','auric'],['Rogue','auricf'],['Archer','scout'],['Mage','sentinel']]){
+        const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name+' portrait');
+        b.innerHTML='<img alt="" src="portraits/'+src+'.webp">';
+        const url='portraits/'+src+'.webp';b.setAttribute('aria-pressed',String(avatar===url));
+        b.onclick=()=>{hero.avatar='portraits/'+src+'.webp';if(!Warband.save(hero))return line('Could not save portrait.');changed(hero)};faces.append(b);
+      }
+      const sigil=document.createElement('button');sigil.type='button';sigil.title='Warden';sigil.setAttribute('aria-label','Warden portrait');
+      const art=document.createElement('canvas');art.width=128;art.height=128;const ctx=art.getContext('2d');
+      const glow=ctx.createRadialGradient(42,34,3,64,64,86);glow.addColorStop(0,'#ffe0a0');glow.addColorStop(.55,'#bd8050');glow.addColorStop(1,'#352238');ctx.fillStyle=glow;ctx.fillRect(0,0,128,128);
+      ctx.strokeStyle='#ffe6ae';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(64,20);ctx.lineTo(104,34);ctx.lineTo(100,80);ctx.lineTo(64,108);ctx.lineTo(28,80);ctx.lineTo(24,34);ctx.closePath();ctx.stroke();
+      ctx.fillStyle='#fff2d5';ctx.font='bold 48px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('W',64,62);
+      const wardenImage=art.toDataURL('image/png');sigil.append(art);sigil.setAttribute('aria-pressed',String(hero.avatar===wardenImage));
+      sigil.onclick=()=>{hero.avatar=wardenImage;if(!Warband.save(hero))return line('Could not save portrait.');changed(hero)};faces.append(sigil);
+      const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Upload custom portrait';
+      const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
+      file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(f.size>350*1024)return line('Choose an image under 350 KB so it shares smoothly in co-op.');
+        const reader=new FileReader();reader.onload=()=>{hero.avatar=String(reader.result);if(Warband.save(hero))changed(hero);};reader.readAsDataURL(f)};
+      upload.append(file);faces.append(upload);body.append(faces);
       const fields=document.createElement('section');
       fields.className='bio-fields';fields.tabIndex=0;
       fields.setAttribute('aria-label','Hero details and equipment');
@@ -158,6 +180,27 @@ window.LobbyHome = (() => {
       dialog.close();
       if(online)actions.changeHero(hero);
       else actions.refresh();
+    }
+    function currency(kind){
+      const hero=Warband.selected(),wallet=GameProgress.read();
+      panel(kind==='gold'?'Convert gold':'Convert shards');
+      const rate=document.createElement('p');
+      rate.textContent=kind==='gold'?'200 gold converts to 1 shard.':'1 shard converts to 100 gold.';body.append(rate);
+      const balance=document.createElement('p');body.append(balance);
+      const form=document.createElement('form');form.className='currency-convert';
+      const input=document.createElement('input');input.type='number';input.min=kind==='gold'?'200':'1';input.step=kind==='gold'?'200':'1';input.value=input.min;input.setAttribute('aria-label','Amount to convert');
+      const result=document.createElement('output');
+      const submit=document.createElement('button');submit.className='done';submit.textContent='Convert';form.append(input,result,submit);body.append(form);
+      const styles=document.createElement('style');styles.textContent='.currency-convert{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.currency-convert input{min-width:0;padding:10px;background:#24192b;color:#fff1d8;border:1px solid #a77d58;border-radius:9px}.currency-convert output{grid-column:1/-1;color:#f3cc8d}.currency-convert button{grid-column:1/-1}';body.append(styles);
+      const refresh=()=>{balance.textContent=kind==='gold'?wallet.coins.toLocaleString()+' gold · '+(hero?.shards||0)+' shards':(hero?.shards||0)+' shards · '+wallet.coins.toLocaleString()+' gold';result.textContent=' Receive '+(kind==='gold'?Math.floor((Number(input.value)||0)/200)+' shards':(Number(input.value)||0)*100+' gold');};
+      input.oninput=refresh;refresh();
+      form.onsubmit=e=>{e.preventDefault();const n=Number(input.value);if(!Number.isSafeInteger(n)||n<=0)return;
+        if(kind==='gold'){if(n%200||n>wallet.coins)return line('Choose a multiple of 200 gold within your balance.');wallet.coins-=n;hero.shards=(hero.shards||0)+n/200;}
+        else{if(n>(hero.shards||0)||n*100>Number.MAX_SAFE_INTEGER-wallet.coins)return line('Not enough shards or the gold balance would be too large.');hero.shards-=n;wallet.coins+=n*100;}
+        if(!GameProgress.save(wallet))return line('Could not save this conversion.');
+        if(!Warband.save(hero)){if(kind==='gold'){wallet.coins+=n;hero.shards-=n/200;}else{wallet.coins-=n*100;hero.shards+=n;}GameProgress.save(wallet);return line('Could not save this conversion.');}
+        changed(hero);
+      };
     }
     function legacyArmory(hero){
       if(!hero?.bag?.length)line('Defeat enemies or complete a road watch contract to collect equipment.');
@@ -270,30 +313,70 @@ window.LobbyHome = (() => {
           d.append(b);
         }
       }
-      function mode(id){
+      function mode(id,target=null){
         const [name,desc]=Chronicle.modes[id],selected=(h?.mode||'campaign')===id;
         card(name,online?'Solo adventure':selected?'Selected':'Available',desc,
           !online&&h&&!selected?'Select adventure':'',()=>{if(!Warband.save({...h,mode:id}))return 'Could not save adventure.';changed(Warband.selected())});
+        if(target)target.append(list.lastChild);
       }
       if(!h){card('Choose a hero','Hero required','Select a saved hero from home to track quests.');return}
+      let pendingTarget=null,availableTarget=null;
       if(tab===0){
+        list.classList.add('quest-group-list');
+        const groups=document.createElement('div');groups.className='quest-groups';
+        groups.innerHTML='<section class="pending-request-group"><h3>Pending requests</h3><small>Accepted requests and progress</small><div></div></section><section class="available-request-group"><h3>Available requests</h3><small>Roadwatch · Daily Dungeon · Local quests</small><div></div></section>';
+        list.append(groups);pendingTarget=groups.children[0].lastElementChild;availableTarget=groups.children[1].lastElementChild;
+        const pending=QuestBook.catalog(h,mapId,w).filter(item=>item.state==='accepted'||item.state==='turn-in');
+        for(const item of pending){
+          card(item.title,item.state==='turn-in'?'Ready to turn in':item.progress,
+            item.category+' · '+item.progress+' · Reward '+item.reward,item.state==='turn-in'?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,item.id),[item.value,item.max]);
+          pendingTarget.append(list.lastChild);
+        }
         const done=q?.done,claim=ready.includes('road');
         card('Keep the road clear · '+$('home-map').textContent,done?'Collected':claim?'Ready to turn in':q?q.count+' / 8 defeated':'Available',
           'Defeat eight enemies on this battlefield in solo play. Earn 60 gold and rare gear. Turn in here, after battle, at Vale or at the guild hall.',
           claim?'Turn in':!q?'Accept quest':'',()=>{if(claim)return QuestBook.claim(h,mapId,'road');
             (h.contracts ||= {})[mapId]={count:0,done:false};if(!Warband.save(h))return 'Could not save contract.'},[q?.count||0,8]);
+        if(!pending.some(item=>item.id==='road')&&!done){
+          availableTarget.append(list.lastChild);
+        }
       }else if(tab===1){
+        list.classList.add('quest-group-list');
+        const groups=document.createElement('div');groups.className='quest-groups';
+        groups.innerHTML='<section class="pending-request-group"><h3>Pending requests</h3><small>Accepted requests and progress</small><div></div></section><section class="available-request-group"><h3>Available requests</h3><small>Today’s dungeon offer</small><div></div></section>';
+        list.append(groups);pendingTarget=groups.children[0].lastElementChild;availableTarget=groups.children[1].lastElementChild;
         const pending=ready.includes('daily'),today=Chronicle.day();
-        card('Daily Dungeon',pending?'Ready to turn in':h.daily===today?'Collected today':(h.dailyRun?.day===today?h.dailyRun.count:0)+' / 3 chambers',
+        const dungeonState=pending?'Ready to turn in':h.daily===today?'Collected today':(h.dailyRun?.day===today?h.dailyRun.count:0)+' / 3 chambers';
+        card('Daily Dungeon',dungeonState,
           'Clear three chambers in one solo run for 500 gold. The roster changes daily. Select the dungeon and enter from home.',
           pending?'Turn in':!online&&h.mode!=='daily'?'Select dungeon':'',()=>{
             if(pending)return QuestBook.claim(h,mapId,'daily');
             h.mode='daily';if(!Warband.save(h))return 'Could not save dungeon.';changed(Warband.selected())},[pending||h.daily===today?3:h.dailyRun?.day===today?h.dailyRun.count:0,3]);
+        if(pending)pendingTarget.append(list.lastChild);
+        else if(h.daily!==today&&h.dailyRun?.day!==today)availableTarget.append(list.lastChild);
       }else{
+        list.classList.add('quest-group-list');
+        const groups=document.createElement('div');groups.className='quest-groups';
+        groups.innerHTML='<section class="pending-request-group"><h3>Pending requests</h3><small>Accepted requests and progress</small><div></div></section><section class="available-request-group"><h3>Available requests</h3><small>All game modes and quests</small><div></div></section>';
+        list.append(groups);pendingTarget=groups.children[0].lastElementChild;availableTarget=groups.children[1].lastElementChild;
         card('A shield for the watch',['Available','0 / 2 · Find the merchant','1 / 2 · Find Vale','Ready to turn in','Collected'][stage],
           'Collect a leather strap from the plaza merchant and a buckle from Vale. Turn in here, after battle or at the plaza smith for 25 gold.',
           stage===0?'Accept quest':stage===3?'Turn in':'',()=>stage===3?QuestBook.claim(h,mapId,'shield'):GameProgress.save({...w,shieldStage:1})?'':'Could not save errand.',[Math.max(0,Math.min(2,stage-1)),2]);
-        for(const id of Object.keys(Chronicle.modes))if(id!=='daily')mode(id);
+        if(stage===0)availableTarget.append(list.lastChild);else if(stage===3)pendingTarget.append(list.lastChild);
+        for(const id of Object.keys(Chronicle.modes))if(id!=='daily')mode(id,availableTarget);
+        if(h.dailyPending?.length||h.dailyRun?.day===Chronicle.day()){
+          const beforeDaily=list.childElementCount,dailyReady=!!h.dailyPending?.length;
+          card('Daily Dungeon',dailyReady?'Ready to turn in':`${Math.min(3,h.dailyRun.count)} / 3 chambers`,
+            'Clear three chambers for 500 gold.',dailyReady?'Turn in':'',()=>dailyReady?QuestBook.claim(h,mapId,'daily'):'',
+            [dailyReady?3:Math.min(3,h.dailyRun.count),3]);
+          (dailyReady?pendingTarget:availableTarget).append(list.children[beforeDaily]);
+        }
+        list.classList.add('quest-group-list');
+        if(!h.dailyPending?.length&&h.daily!==Chronicle.day()){
+          card('Daily Dungeon','Available today','Complete three dungeon chambers for 500 gold.','',()=>{},[0,3]);
+          availableTarget.append(list.lastChild);
+        }
       }
     }
     function settings(){
@@ -309,7 +392,7 @@ window.LobbyHome = (() => {
       choice('Weather',LobbyStage.weather,stage.state.weather,v=>stage.atmosphere(stage.state.time,v));
       if(actions.options)button('Game options',()=>{dialog.close();actions.options()});
       if(!online)button('Check for updates',()=>{
-        if(window.DragonknightNative?.checkForUpdates)document.getElementById('checkUpdatesBtn').click();
+        if(window.DragonknightNative?.checkForUpdates){document.getElementById('updateStatus').textContent='Checking your current version and the latest GitHub release…';document.getElementById('checkUpdatesBtn').click();}
         else window.open('https://github.com/BadImps/dragonknight/releases/latest','_blank','noopener');
       });
       if(actions.quit)button('Quit game',()=>{dialog.close();actions.quit()});
@@ -331,8 +414,10 @@ window.LobbyHome = (() => {
     $('btn-coop').onclick=actions.party;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
-    $('btn-quests').onclick=$('home-rewards').onclick=()=>quests();
-    $('btn-forge').onclick=$('home-gems').onclick=forge;
+    $('btn-quests').onclick=()=>quests();
+    $('home-rewards').onclick=()=>currency('gold');
+    $('home-gems').onclick=()=>currency('shards');
+    $('btn-forge').onclick=forge;
     $('btn-options').onclick=settings;
     $('home-status').onclick=online?actions.party:actions.town;
     $('home-profile').onclick=$('home-inspect').onclick=biography;
@@ -342,7 +427,7 @@ window.LobbyHome = (() => {
       const hero=Warband.selected(),rank=Warband.rank(hero?.xp);
       const role=LobbyStage.classes[me.loadout]||'Knight';
       const map=GameMaps.MAPS.find(m=>m.id===id);
-      $('home-portrait').src='portraits/'+me.loadout+'.webp';
+      $('home-portrait').src=me.avatar?.startsWith('data:image/')?me.avatar:'portraits/'+(me.avatar?.startsWith('portraits/')?me.avatar.slice(9,-5):me.loadout)+'.webp';
       $('home-name').textContent=me.name;
       $('home-level').textContent='Level '+rank.level+' · '+role;
       $('home-rank').textContent=role+' · Level '+rank.level;

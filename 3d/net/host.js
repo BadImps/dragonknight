@@ -27,7 +27,8 @@
       const item = Array.isArray(data.bag) && data.bag.find(i => i?.slot === slot && i.worn === true);
       if (item) bag.push({slot, worn:true, tier:number(item.tier,4), element:number(item.element,2), upgrade:number(item.upgrade,15)});
     }
-    return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1};
+    const avatar=typeof data.avatar==='string'&&data.avatar.length<=480000&&/^(data:image\/(?:png|jpeg|webp);base64,|portraits\/(?:classic|auric|auricf|scout|sentinel)\.webp$)/.test(data.avatar)?data.avatar:'portraits/classic.webp';
+    return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1,avatar:!data.avatar||data.avatar==='classic'?'portraits/'+loadout+'.webp':avatar};
   }
 
   // Only the sending connection can change its own lobby name.

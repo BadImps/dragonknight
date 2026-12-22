@@ -121,6 +121,14 @@
 .home-dialog .quest-card p {margin:0 14px 14px;font-size:14px;line-height:1.5}
 .home-dialog .quest-card button {display:block;width:calc(100% - 24px);margin:0 12px 10px}
 .home-dialog .quest-card button:disabled {opacity:1;color:#ffd28b;border-color:currentColor}
+.quest-group-list .quest-groups{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.quest-groups>section{display:grid;gap:8px;align-content:start;min-width:0;padding:10px;border:1px solid #dab07155;border-radius:14px;background:#20182755}
+.quest-groups h3{margin:0;color:#ffe4af;font:800 16px LobbyDisplay,serif}
+.quest-groups>section>small{color:#bda8b8;font-size:12px}
+.quest-groups .quest-card{margin:0;min-width:0}
+.quest-groups .quest-card summary{padding:10px}
+.quest-groups .quest-card summary strong{font-size:14px}
+@media(max-width:620px){.quest-group-list .quest-groups{grid-template-columns:1fr}}
 .home-dialog:has(.forge-workshop){box-sizing:border-box}
 .forge-wallet,.forge-wallet span,.home-dialog .forge-link{display:flex;align-items:center;justify-content:center;gap:9px}
 .forge-wallet{justify-content:space-evenly;color:#ffdc97;margin-bottom:14px}

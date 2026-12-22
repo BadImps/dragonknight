@@ -79,7 +79,8 @@
   let roomStage = null, lastLobby = null;
   const heroData = hero => ({
     loadout:hero?.loadout || read('dk3_loadout') || 'classic',
-    look:hero?.look, finish:hero?.finish, bag:hero?.bag, level:Warband.rank(hero?.xp).level
+    look:hero?.look, finish:hero?.finish, bag:hero?.bag, level:Warband.rank(hero?.xp).level,
+    avatar:hero?.avatar
   });
   function hideLobby() {
     tools.close();

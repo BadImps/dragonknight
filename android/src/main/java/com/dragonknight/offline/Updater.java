@@ -108,13 +108,14 @@ final class Updater {
                 org.json.JSONArray assets = release.getJSONArray("assets");
                 for (int i=0; i<assets.length(); i++) {
                     JSONObject asset = assets.getJSONObject(i);
-                    if (!asset.getString("name").equals("Dragonknight-" + tag + ".apk")) continue;
+                    String assetName=asset.getString("name");
+                    if (!assetName.equals("Dragonknight-" + tag + ".apk") && !assetName.equals("dragonknight-android-release.apk")) continue;
                     String digest = asset.optString("digest", "");
                     if (!digest.matches("sha256:[0-9a-fA-F]{64}")) throw new IOException("Missing APK checksum");
-                    String address = API + "assets/" + asset.getLong("id");
+                    String address = asset.getString("browser_download_url");
                     activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
-                        .setTitle("Dragonknight v" + version)
-                        .setMessage("Download this release from GitHub?")
+                        .setTitle("Update available · v" + version)
+                        .setMessage("Current version v" + installed + "\nAvailable version v" + version + "\n\nDownload and install this update?")
                         .setNegativeButton("Later", null)
                         .setPositiveButton("Download", (d,w) -> download(activity,address,digest.substring(7),version,token.isEmpty()?null:token))
                         .show());

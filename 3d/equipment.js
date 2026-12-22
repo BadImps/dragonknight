@@ -1,6 +1,13 @@
 'use strict';
 window.Equipment = (() => {
   const tiers = ['Common','Uncommon','Rare','Epic','Legendary'];
+  const salvageQuote=item=>{
+    const type=['helm','armor','gloves','weapon'].includes(slots[item?.slot])?slots[item.slot]:'other';
+    if(item?.tier===4)return {shards:15,cost:2000};
+    if(item?.tier===3)return {shards:['helm','armor','gloves','weapon'].includes(type)?3:2,cost:0};
+    if(item?.tier===2)return {shards:['armor','weapon'].includes(type)?3:2,cost:0};
+    return {shards:1,cost:0};
+  };
   const hues = ['#d3d3d3','#7de6ab','#72caff','#ce9cff','#ffbd58'];
   const elements = ['Ember','Frost','Storm'];
   const sparks = ['#ff6228','#52dcff','#c078ff'];
@@ -83,5 +90,5 @@ window.Equipment = (() => {
       }
     });
   }
-  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,collect,equip,paint,resonance,procPercent };
+  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,collect,equip,paint,resonance,procPercent,salvageQuote };
 })();

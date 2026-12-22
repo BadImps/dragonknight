@@ -64,15 +64,29 @@ window.Armory = (() => {
       const previous=gear.equipped(hero,item.slot);
       const index=bag.indexOf(item);
       const remove=action!=='equip';
+      const quote=action==='salvage'?Equipment.salvageQuote(item):null;
+      const wallet=quote?GameProgress.read():null,shards=hero.shards||0;
+      if(quote){
+        if(wallet.coins<quote.cost){status.textContent='Not enough gold to salvage this item.';return;}
+        hero.shards=shards+quote.shards;
+        if(quote.cost&&!GameProgress.save({...wallet,coins:wallet.coins-quote.cost})){
+          hero.shards=shards;status.textContent='Could not save gold. Salvage cancelled.';return;
+        }
+      }
       if(remove)bag.splice(index,1);
       else gear.equip(hero,item);
       if(!Warband.save(hero)){
         if(remove)bag.splice(index,0,item);
+        if(quote){hero.shards=shards;GameProgress.save(wallet);}
         else {item.worn=false;if(previous)previous.worn=true;}
         status.textContent='Could not save. Free up device storage and try again.';
         return;
       }
       if(remove){
+        if(action==='salvage'){
+          status.textContent=`Salvaged for ${quote.shards} shards${quote.cost?' · '+quote.cost.toLocaleString()+' gold paid':''}.`;
+          options.onChange();draw();showDetail();return;
+        }
         if(action==='sell' && options.sell()===false){
           bag.splice(index,0,item);
           status.textContent=Warband.save(hero)?'Could not bank gold. Sale cancelled.':'Storage error. Could not restore the item.';
@@ -118,6 +132,11 @@ window.Armory = (() => {
       else {
         const actions=node(detail,'div','arm-actions');
         button(actions,'pick-main','Equip',()=>change(item,'equip'));
+        const quote=Equipment.salvageQuote(item);
+        button(actions,'salvage-item',`Salvage · ${quote.shards} shards${quote.cost?' · '+quote.cost.toLocaleString()+' gold':''}`,()=>{
+          actions.replaceChildren();node(actions,'p','arm-compare',`Salvage ${gear.name(hero,item)} for ${quote.shards} shards${quote.cost?' and pay '+quote.cost.toLocaleString()+' gold':''}?`);
+          button(actions,'','Cancel',showDetail);button(actions,'remove-save','Confirm salvage',()=>change(item,'salvage'));
+        },GameProgress.read().coins<quote.cost);
         const confirm=(copy,label,action)=>{
           actions.replaceChildren();
           node(actions,'div','arm-compare',copy);
