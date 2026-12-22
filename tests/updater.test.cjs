@@ -51,6 +51,7 @@ test('release builds use one configured signing key instead of ephemeral debug k
   assert.match(workflow, /-PrequireReleaseSigning/);
   assert.match(workflow, /apksigner/);
   assert.match(workflow, /verify --print-certs/);
+  assert.match(workflow, /grep -i 'certificate SHA-256 digest'/, 'parses both apksigner certificate output formats');
   const ignore = read('.gitignore');
   assert.match(ignore, /android\/keystore\.properties/);
   assert.match(ignore, /android\/\*\.jks/);
