@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dragonknight · Next battlefield demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:radial-gradient(ellipse at top,#453144,#140f1c);color:#ffe4b2;font:14px system-ui;display:flex;flex-direction:column}
+header{display:flex;justify-content:center;align-items:center;gap:8px;padding:12px;flex-wrap:wrap}
+h1{font:18px Georgia;margin:0 15px}
+button{font:inherit;border:1px solid #a98460;background:#38283b;color:inherit;padding:8px 14px;border-radius:9px;cursor:pointer}
+button[aria-pressed=true]{background:#f4d297;color:#2e1e2d}
+main{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+#device{position:relative;border:1px solid #bc956a;border-radius:16px;overflow:hidden;box-shadow:0 12px 50px #0007}
+iframe{border:0;position:absolute;inset:0;transform-origin:0 0;background:#211729}
+footer{text-align:center;padding:9px;font-size:12px;color:#ccb4bd}
+</style>
+<header><h1>Dragonknight · ten-wave victory</h1><button id="p">Portrait</button><button id="l">Landscape</button><button id="again">Replay demo</button></header>
+<main><div id="device"><iframe id="game" title="Dragonknight victory screen demo"></iframe></div></main>
+<footer id="status">Loading the game…</footer>
+<script>
+const game=document.getElementById('game'),device=document.getElementById('device'),main=document.querySelector('main'),status=document.getElementById('status');
+let portrait=(location.hash.slice(1)||location.search.slice(1))!=='landscape';
+function fit(){
+ const w=portrait?390:844,h=portrait?844:390,s=Math.min((main.clientWidth-20)/w,(main.clientHeight-12)/h);
+ device.style.width=w*s+'px';device.style.height=h*s+'px';
+ Object.assign(game.style,{width:w+'px',height:h+'px',transform:'scale('+s+')'});
+ document.getElementById('p').setAttribute('aria-pressed',portrait);document.getElementById('l').setAttribute('aria-pressed',!portrait);
+}
+document.getElementById('p').onclick=()=>{portrait=true;location.hash='portrait';fit()};
+document.getElementById('l').onclick=()=>{portrait=false;location.hash='landscape';fit()};
+document.getElementById('again').onclick=()=>load();
+new ResizeObserver(fit).observe(main);
+
+// Keep the demo out of the real save: the iframe gets an in-memory localStorage
+// with a hero who has already cleared Highland and banked enough gold for Forged.
+function isolated(){
+ for(const key of ['localStorage','sessionStorage']){
+  const values=new Map();
+  Object.defineProperty(window,key,{value:{getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k),clear:()=>values.clear(),key:i=>[...values.keys()][i],get length(){return values.size}}});
+ }
+ const h={id:'demo',name:'Ari',loadout:'classic',xp:1760,map:'highland',bag:[]};
+ localStorage.setItem('dk3_warband_v1',JSON.stringify([h]));
+ localStorage.setItem('dk3_selected_hero',h.id);
+ localStorage.setItem('dk3_player_name',h.name);
+ localStorage.setItem('dk3_loadout',h.loadout);
+ localStorage.setItem('dk3_map','highland');
+ localStorage.setItem('dk3_campaign_v1',JSON.stringify({coins:65000,earned:65000,cleared:['highland']}));
+}
+async function demo(){
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ for(let i=0;i<200&&!(game.contentWindow?.__dk3&&game.contentDocument?.getElementById('btn-armory'));i++) await wait(100);
+ const win=game.contentWindow;
+ if(!win?.__dk3){status.textContent='The game did not load.';return}
+ await wait(1600);
+ win.__dk3.state.mode='campaign';
+ win.__dk3.startGame(false,undefined,'highland');
+ await wait(350);
+ const state=win.__dk3.state;
+ state.wave=10;state.score=4820;state.kills=97;state.gold=65000;
+ state.screen='win';                 // freeze the run so the demo stays on the victory card
+ win.showEndScreen(true);
+ const doc=game.contentDocument;
+ const present=()=>{
+  doc.getElementById('main-menu-app')?.classList.add('hidden');
+  doc.getElementById('menu')?.classList.add('hidden');
+  if(doc.getElementById('endScreen').classList.contains('hidden'))win.showEndScreen(true);
+ };
+ present();
+ // A late boot callback may reveal the menu again; put the victory back on top.
+ await wait(700);
+ present();
+ const btn=doc.getElementById('nextBtn');
+ btn?.addEventListener('click',()=>{status.textContent='Forged unlocked · pressing NEXT starts the next battlefield at wave 1.'});
+ status.textContent=btn?.hidden===false
+  ? 'Ten waves cleared · Forged unlocked · the NEXT button is on the end screen.'
+  : 'Victory shown, but the next stage is still locked.';
+}
+async function load(){
+ status.textContent='Loading the game…';
+ game.onload=()=>{fit();demo()};
+ const source=await (await fetch('../3d/index.html',{cache:'no-store'})).text(),base=new URL('../3d/',location.href);
+ game.srcdoc=source.replace(/<head[^>]*>/i,t=>t+'<base href="'+base+'"><script>('+isolated+')()<\/script>');
+}
+fit();load();
+</script></html>

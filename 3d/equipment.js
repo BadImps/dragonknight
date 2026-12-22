@@ -1,5 +1,6 @@
 'use strict';
 window.Equipment = (() => {
+  const CAPACITY = 100;
   const tiers = ['Common','Uncommon','Rare','Epic','Legendary'];
   const salvageQuote=item=>{
     const slot=String(slots[item?.slot]||'').toLowerCase();
@@ -59,7 +60,7 @@ window.Equipment = (() => {
   }
   function collect(hero,item) {
     const bag = hero.bag ||= [];
-    if (bag.length >= 24) return false;
+    if (bag.length >= CAPACITY) return false;
     bag.push({...item,worn:!equipped(hero,item.slot)});
     return true;
   }
@@ -68,6 +69,11 @@ window.Equipment = (() => {
     const old=equipped(hero,item.slot);
     if(old)old.worn=false;
     item.worn=true;
+  }
+  function unequip(hero,item) {
+    if (!hero?.bag?.includes(item) || !item.worn) return false;
+    item.worn=false;
+    return true;
   }
   function paint(root,hero) {
     const weapon=equipped(hero,0), armor=equipped(hero,1), helm=equipped(hero,3), cloak=equipped(hero,7);
@@ -90,5 +96,5 @@ window.Equipment = (() => {
       }
     });
   }
-  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,collect,equip,paint,resonance,procPercent,salvageQuote };
+  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,CAPACITY };
 })();

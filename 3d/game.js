@@ -23,7 +23,7 @@ const ui = {
   focusTrack: $('focusTrack'), focusFill: $('focusFill'),
   banner: $('banner'), hurtVin: $('hurtVin'),
   menu: $('menu'), endScreen: $('endScreen'), endTitle: $('endTitle'), endSub: $('endSub'),
-  statWave: $('statWave'), statScore: $('statScore'), statGold: $('statGold'), statKills: $('statKills'), statBest: $('statBest'),
+  statWave: $('statWave'), statScore: $('statScore'), statGold: $('statGold'), statKills: $('statKills'), statBest: $('statBest'), nextBtn: $('nextBtn'),
   floaters: $('floaters'), loading: $('loading'),
   interactPrompt: $('interactPrompt'), interactText: $('interactText'), btnInteract: $('btnInteract'),
   shopPanel: $('shopPanel'), shopTitle: $('shopTitle'), shopSub: $('shopSub'), shopGold: $('shopGold'),
@@ -181,7 +181,8 @@ function setMap(id, town=false) {
   Atlas.build(currentMap);
   FieldFX.build(currentMap);
   setPrompt('');
-  if (ui.loading) ui.loading.textContent = currentMap.palette.loading;
+  const loadingText = $('loadingText');
+  if (loadingText) loadingText.textContent = currentMap.palette.loading;
   return currentMap;
 }
 let worldSaveClock = 0;
@@ -1650,14 +1651,14 @@ function tryDash() {
 }
 
 /* ---------------- Reset / end ---------------- */
-function startGame(town = false, townMap) {
+function startGame(town = false, townMap, nextMap) {
   state.town = town === true;
   document.body.classList.toggle('hometown',state.town);
   if(state.town) state.mode='campaign';
   const savedWorld = window.WorldState?.read();
   let requestedMap = '';
   try { requestedMap = sessionStorage.getItem('dk3_campaign_map') || ''; } catch {}
-  requestedMap = launch?.map || requestedMap;
+  requestedMap = nextMap || launch?.map || requestedMap;
   if (state.town) {
     setMap(GameProgress.isUnlocked(GameProgress.read(),townMap)?townMap:'highland',true);
   } else if (requestedMap && GameProgress.isUnlocked(GameProgress.read(), requestedMap)) setMap(requestedMap);
@@ -1742,6 +1743,12 @@ function showEndScreen(win) {
   ui.statKills.textContent = String(state.kills);
   ui.statBest.textContent = String(bestScore);
   QuestBook.results(state,selectedMap,ui.endSub);
+  const next = win && state.mode === 'campaign' ? GameProgress.nextStage(GameProgress.read(), selectedMap) : null;
+  ui.nextBtn.hidden = !next;
+  if (next) {
+    ui.nextBtn.dataset.map = next.id;
+    ui.nextBtn.textContent = 'NEXT · ' + next.name.toUpperCase();
+  } else delete ui.nextBtn.dataset.map;
   ui.endScreen.classList.remove('hidden');
 }
 
@@ -2831,7 +2838,8 @@ Promise.all([loadAllModels(),mapAssetsReady]).then(() => {
   }
   requestAnimationFrame(frame);
 }).catch(err => {
-  ui.loading.textContent = 'Failed to load models: ' + err;
+  const loadingText = $('loadingText');
+  if (loadingText) loadingText.textContent = 'Failed to load models: ' + err;
   console.error(err);
 });
 

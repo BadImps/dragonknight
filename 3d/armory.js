@@ -15,6 +15,7 @@ window.Armory = (() => {
     el.type='button';el.onclick=click;
     return el;
   }
+  const shortName=(hero,item)=>item?`${gear.elements[item.element]} ${gear.kind(hero,item)}${item.upgrade?' +'+item.upgrade:''}`:'';
   function mount(body,hero,spec,options){
     const dialog=body.closest('dialog');
     dialog.classList.add('inspecting');
@@ -33,37 +34,169 @@ window.Armory = (() => {
     const last=node(frame,'div','arm-slots');
     const summary=node(left,'div','arm-summary');
     const right=node(sheet,'div','arm-pack');
-    const detail=node(right,'div','arm-detail');
-    detail.setAttribute('aria-live','polite');
     const heading=node(right,'div','arm-head');
     const grid=node(right,'div','arm-grid');
+    const status=node(right,'div','arm-status');
+    status.setAttribute('role','status');
     const guide=node(right,'details','arm-salvage-guide');
     node(guide,'summary','','Salvage returns');
     const table=node(guide,'table','');
     table.innerHTML='<thead><tr><th>Item</th><th>Common · Uncommon · Rare</th><th>Epic</th><th>Legendary</th></tr></thead><tbody><tr><th>Helm · Armor · Weapon</th><td>2 shards</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr><tr><th>Gloves</th><td>1 shard</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr><tr><th>Other gear</th><td>1 shard</td><td>2 shards</td><td>15 shards · 2,000 gold</td></tr></tbody>';
     guide.append(table);
-    const status=node(right,'div','arm-status');
-    status.setAttribute('role','status');
+    // WoW-style item card: it floats beside the pressed tile instead of
+    // holding a permanent row above the inventory.
+    const detail=node(dialog,'div','arm-detail arm-tooltip');
+    detail.hidden=true;detail.setAttribute('aria-live','polite');
+    const menu=node(dialog,'div','arm-menu');
+    menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','Item actions');
     const sorted=()=>bag.filter(i=>!i.worn).sort((a,b)=>b.tier-a.tier);
     let selected=sorted()[0]||gear.equipped(hero,0)||bag[0];
-    let empty=0;
-    function choose(item,slot){
-      selected=item;empty=slot;
-      showDetail();
+    let empty=0, anchor=null, menuAnchor=null;
+    function syncPressed(){
       for(const el of sheet.querySelectorAll('[data-slot]')){
-        el.setAttribute('aria-pressed',selected?el.item===selected:Number(el.dataset.slot)===empty && !el.item);
+        el.setAttribute('aria-pressed',selected?el.item===selected:String(Number(el.dataset.slot)===empty&&!el.item));
+        el.setAttribute('aria-expanded',String(!menu.hidden&&el===menuAnchor));
       }
     }
+    function choose(item,slot,anchorEl){
+      selected=item;empty=slot;
+      syncPressed();
+      if(anchorEl)showDetail(anchorEl);
+    }
+    function place(el){
+      if(!el||!el.isConnected)return;
+      const r=el.getBoundingClientRect(), size=detail.getBoundingClientRect();
+      const left=Math.max(8,Math.min(innerWidth-size.width-8,r.left+r.width/2-size.width/2));
+      let top=r.top-size.height-10;
+      if(top<8)top=Math.min(innerHeight-size.height-8,r.bottom+10);
+      top=Math.max(8,top);
+      detail.style.left=left+'px';detail.style.top=top+'px';
+    }
+    function showDetail(el){
+      anchor=el;
+      detail.replaceChildren();
+      if(!selected){
+        node(detail,'strong','arm-title',gear.slots[empty]+' · Empty');
+        node(detail,'div','arm-copy','Elites can drop Common, Rare or Epic gear. Dragons can drop Epic or Legendary trophies. Your first piece in each slot equips automatically.');
+      } else {
+        const item=selected, old=gear.equipped(hero,item.slot);
+        const line=node(detail,'div','arm-line');
+        line.append(RelicArt(hero,item));
+        const text=node(line,'div','');
+        const title=node(text,'strong','arm-title',gear.title(item));
+        title.style.color=gear.hues[item.tier];
+        node(text,'div','arm-kind',gear.name(hero,item));
+        node(text,'div','arm-bonus',gear.describe(item));
+        if(gear.trophy(item)){
+          const dragon={dragon:'Ash',wyrm:'Inferno',ice:'Ice'}[item.source];
+          node(detail,'div','arm-compare',`${dragon} Dragon trophy · +1 ${item.slot?'percentage point':'damage'} included`);
+        }
+        if(!item.worn && old){
+          const diff=gear.power(item)-gear.power(old);
+          const comparison=diff>0?'Upgrade':diff<0?'Downgrade':'Equal power';
+          node(detail,'div','arm-compare',`${comparison} · Wearing ${gear.title(old)} (${gear.describe(old)})`);
+        }
+        if(item.slot<3){
+          const trial=item.worn?hero:{bag:bag.filter(i=>i!==old&&i!==item).concat({...item,worn:true})};
+          const weapon=gear.equipped(trial,0);
+          const effect=weapon?`${gear.elements[weapon.element]} ${gear.resonance(trial)}/3 · ${gear.procPercent(trial)}% on hit. ${effects[weapon.element]}`:'Match your weapon, armour and ring to boost enchantments.';
+          node(detail,'div','arm-copy',(item.worn?'':'If equipped: ')+effect);
+        }
+        if(item.worn)node(detail,'div','arm-worn','Equipped');
+      }
+      if(!options.readOnly)node(detail,'div','arm-hint','Tap again to close · Hold an item for actions');
+      detail.hidden=false;
+      place(el);
+    }
+    function hideDetail(){detail.hidden=true;anchor=null}
+    function hideMenu(){
+      menu.hidden=true;
+      for(const el of sheet.querySelectorAll('[data-held]'))delete el.dataset.held;
+      if(menuAnchor){menuAnchor.setAttribute('aria-expanded','false');menuAnchor=null}
+    }
+    function openMenu(item,slot,el,x,y){
+      hideMenu();hideDetail();
+      menuAnchor=el;menu.replaceChildren();
+      const add=(label,run,cls)=>{
+        const b=button(menu,'arm-menu-item'+(cls?' '+cls:''),label,()=>{hideMenu();run()});
+        b.setAttribute('role','menuitem');
+        return b;
+      };
+      add('Inspect',()=>choose(item,slot,el));
+      if(item&&item.worn&&!options.readOnly)add('Unequip',()=>unequip(item));
+      if(item&&!item.worn&&!options.readOnly){
+        add('Equip',()=>change(item,'equip'));
+        const quote=Equipment.salvageQuote(item);
+        add(`Salvage · ${quote.shards} shards${quote.cost?' · '+quote.cost.toLocaleString()+' gold':''}`,()=>{
+          ask(`Salvage ${gear.name(hero,item)} for ${quote.shards} shards${quote.cost?' and pay '+quote.cost.toLocaleString()+' gold':''}?`,'Confirm salvage',()=>change(item,'salvage'));
+        },'danger');
+        if(options.sell)add('Sell · 10 gold',()=>{
+          ask(`Sell ${gear.title(item)} for 10 gold?`,'Confirm sale',()=>change(item,'sell'));
+        });
+        add('Discard',()=>{
+          ask(`Discard ${gear.title(item)}? It will be lost.`,'Confirm discard',()=>change(item,'discard'));
+        },'danger');
+      }
+      if(el){el.dataset.held='1';el.setAttribute('aria-expanded','true')}
+      menu.hidden=false;
+      const box=menu.getBoundingClientRect();
+      menu.style.left=Math.max(8,Math.min(innerWidth-box.width-8,x))+'px';
+      menu.style.top=Math.max(8,Math.min(innerHeight-box.height-8,y))+'px';
+      menu.querySelector('button')?.focus({preventScroll:true});
+    }
+    function ask(copy,label,run){
+      menu.replaceChildren();
+      node(menu,'p','arm-compare',copy);
+      const row=node(menu,'div','arm-confirm');
+      button(row,'','Cancel',hideMenu);
+      button(row,'remove-save',label,()=>{hideMenu();run()});
+    }
+    function bind(el,item,slot){
+      let timer=0,start=null;
+      const stop=()=>{clearTimeout(timer);timer=0;start=null};
+      el.addEventListener('pointerdown',event=>{
+        if(event.pointerType==='mouse'&&event.button!==0)return;
+        start={x:event.clientX,y:event.clientY};
+        clearTimeout(timer);
+        timer=setTimeout(()=>{
+          timer=0;
+          openMenu(item,slot,el,event.clientX,event.clientY);
+          try{navigator.vibrate?.(12)}catch{}
+        },520);
+      });
+      el.addEventListener('pointermove',event=>{
+        if(start&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>14)stop();
+      });
+      for(const type of ['pointerup','pointercancel','pointerleave'])el.addEventListener(type,stop);
+      el.addEventListener('click',event=>{
+        if(el.dataset.held){delete el.dataset.held;event.preventDefault();return}
+        stop();hideMenu();
+        if(!detail.hidden&&anchor===el)hideDetail();
+        else choose(item,slot,el);
+      });
+      el.addEventListener('contextmenu',event=>{
+        event.preventDefault();stop();
+        openMenu(item,slot,el,event.clientX,event.clientY);
+      });
+      el.addEventListener('keydown',event=>{
+        if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
+          event.preventDefault();
+          const r=el.getBoundingClientRect();
+          openMenu(item,slot,el,r.left+r.width/2,r.top+r.height/2);
+        }else if(event.key==='Escape'){hideMenu();hideDetail()}
+      });
+    }
     function tile(parent,slot,item){
-      const el=button(parent,'arm-tile','',()=>choose(item,slot));
-      el.dataset.slot=slot;el.item=item;
+      const el=node(parent,'button','arm-tile');
+      el.type='button';el.dataset.slot=slot;el.item=item;
       const label=item?`${gear.title(item)}, ${gear.name(hero,item)}, ${gear.describe(item)}${item.worn?', equipped':''}`:`Empty ${gear.slots[slot]}`;
       el.title=label;el.setAttribute('aria-label',label);
       const art=RelicArt(hero,item||{slot,tier:0,element:1});
       if(!item)el.classList.add('vacant');
       el.append(art);
-      if(parent!==grid)node(el,'small','',gear.slots[slot]);
-      else if(gear.power(item)>gear.bonus(hero,slot))node(el,'b','arm-up','↑');
+      node(el,'small','arm-tile-name',item?shortName(hero,item):gear.slots[slot]);
+      if(parent===grid&&item&&gear.power(item)>gear.bonus(hero,slot))node(el,'b','arm-up','↑');
+      bind(el,item,slot);
     }
     function change(item,action){
       if(options.readOnly)return;
@@ -91,8 +224,9 @@ window.Armory = (() => {
       }
       if(remove){
         if(action==='salvage'){
+          options.onChange();draw();
           status.textContent=`Salvaged for ${quote.shards} shards${quote.cost?' · '+quote.cost.toLocaleString()+' gold paid':''}.`;
-          options.onChange();draw();showDetail();return;
+          return;
         }
         if(action==='sell' && options.sell()===false){
           bag.splice(index,0,item);
@@ -105,62 +239,23 @@ window.Armory = (() => {
       draw();
       status.textContent=action==='sell'?'Sold for 10 gold.':action==='discard'?'Item discarded.':`${gear.title(item)} equipped.`;
     }
-    function showDetail(){
-      detail.replaceChildren();status.textContent='';
-      if(!selected){
-        node(detail,'strong','arm-title',gear.slots[empty]+' · Empty');
-        node(detail,'div','arm-copy','Elites can drop Common, Rare or Epic gear. Dragons can drop Epic or Legendary trophies. Your first piece in each slot equips automatically.');
+    function unequip(item){
+      if(options.readOnly||!gear.unequip(hero,item))return;
+      if(!Warband.save(hero)){
+        item.worn=true;
+        status.textContent='Could not save. Free up device storage and try again.';
         return;
       }
-      const item=selected, old=gear.equipped(hero,item.slot);
-      const line=node(detail,'div','arm-line');
-      line.append(RelicArt(hero,item));
-      const text=node(line,'div','');
-      const title=node(text,'strong','arm-title',gear.title(item));
-      title.style.color=gear.hues[item.tier];
-      node(text,'div','arm-kind',gear.name(hero,item));
-      node(text,'div','arm-bonus',gear.describe(item));
-      if(gear.trophy(item)){
-        const dragon={dragon:'Ash',wyrm:'Inferno',ice:'Ice'}[item.source];
-        node(detail,'div','arm-compare',`${dragon} Dragon trophy · +1 ${item.slot?'percentage point':'damage'} included`);
-      }
-      if(!item.worn && old){
-        const diff=gear.power(item)-gear.power(old);
-        const comparison=diff>0?'Upgrade':diff<0?'Downgrade':'Equal power';
-        node(detail,'div','arm-compare',`${comparison} · Wearing ${gear.title(old)} (${gear.describe(old)})`);
-      }
-      if(item.slot<3){
-        const trial=item.worn?hero:{bag:bag.filter(i=>i!==old&&i!==item).concat({...item,worn:true})};
-        const weapon=gear.equipped(trial,0);
-        const effect=weapon?`${gear.elements[weapon.element]} ${gear.resonance(trial)}/3 · ${gear.procPercent(trial)}% on hit. ${effects[weapon.element]}`:'Match your weapon, armour and ring to boost enchantments.';
-        node(detail,'div','arm-copy',(item.worn?'':'If equipped: ')+effect);
-      }
-      if(item.worn)node(detail,'div','arm-worn','Equipped');
-      else {
-        const actions=node(detail,'div','arm-actions');
-        button(actions,'pick-main','Equip',()=>change(item,'equip'));
-        const quote=Equipment.salvageQuote(item);
-        button(actions,'salvage-item',`Salvage · ${quote.shards} shards${quote.cost?' · '+quote.cost.toLocaleString()+' gold':''}`,()=>{
-          actions.replaceChildren();node(actions,'p','arm-compare',`Salvage ${gear.name(hero,item)} for ${quote.shards} shards${quote.cost?' and pay '+quote.cost.toLocaleString()+' gold':''}?`);
-          button(actions,'','Cancel',showDetail);button(actions,'remove-save','Confirm salvage',()=>change(item,'salvage'));
-        },GameProgress.read().coins<quote.cost);
-        const confirm=(copy,label,action)=>{
-          actions.replaceChildren();
-          node(actions,'div','arm-compare',copy);
-          button(actions,'','Cancel',showDetail);
-          button(actions,'remove-save',label,()=>change(item,action));
-        };
-        if(options.sell)button(actions,'','Sell · 10 gold',()=>
-          confirm(`Sell ${gear.title(item)} for 10 gold?`,'Confirm sale','sell'));
-        button(actions,'','Discard',()=>
-          confirm(`Discard ${gear.title(item)}? It will be lost.`,'Confirm discard','discard'));
-      }
+      if(CharacterPreview.model)gear.paint(CharacterPreview.model.root,hero);
+      options.onChange();
+      draw();
+      status.textContent=`${gear.title(item)} unequipped.`;
     }
     function draw(){
       first.replaceChildren();last.replaceChildren();grid.replaceChildren();
       slotOrder.forEach((slot,i)=>tile(i<4?first:last,slot,gear.equipped(hero,slot)));
       const spare=sorted();
-      heading.textContent=options.readOnly?'Equipped gear':`Backpack · ${spare.length} spare · ${bag.length}/24 total`;
+      heading.textContent=options.readOnly?'Equipped gear':`Backpack · ${spare.length} spare · ${bag.length}/${gear.CAPACITY} total`;
       if(!options.readOnly){
         for(const item of spare)tile(grid,item.slot,item);
         if(!spare.length)node(grid,'span','arm-empty','No spare gear. Tap a slot to inspect it.');
@@ -171,13 +266,24 @@ window.Armory = (() => {
         const cell=node(summary,'span','',label);
         node(cell,'b','',value);
       }
-      choose(selected,empty);
+      syncPressed();
+      if(!detail.hidden){
+        if(anchor&&anchor.isConnected)place(anchor);
+        else hideDetail();
+      }
     }
+    function dismiss(event){
+      if(detail.contains(event.target)||menu.contains(event.target)||event.target.closest?.('.arm-tile'))return;
+      hideDetail();hideMenu();
+    }
+    sheet.addEventListener('pointerdown',dismiss);
+    dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){hideDetail();hideMenu()}});
     draw();
     CharacterPreview.select({...spec,look:hero.look,bag,name:hero.name});
     CharacterPreview.setPaused(false);
     function release(){
       dialog.removeEventListener('close',release);
+      hideMenu();hideDetail();menu.remove();detail.remove();
       home.insertBefore(stage,next);
       sheet.remove();
       dialog.classList.remove('inspecting');

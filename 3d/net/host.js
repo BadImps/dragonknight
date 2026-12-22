@@ -17,7 +17,7 @@
   const AVATAR_MAX_LENGTH = 7200;
   const AVATAR_MAX_CHUNKS = 3;
   const AVATAR_DATA = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-  const AVATAR_PRESET = /^portraits\/(?:classic|auric|auricf|scout|sentinel)\.webp$/;
+  const AVATAR_PRESET = /^portraits\/(?:(?:classic|auric|auricf|scout|sentinel|wolf|dragon|stag|bat|crab|scorpion|golem|phoenix|storm|boar)|classes\/(?:knight|reaver|rogue|archer|mage))\.webp$/;
 
   // Only public, bounded visual fields cross the wire. Inventory, saves and
   // combat statistics stay on the owner's device.

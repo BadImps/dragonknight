@@ -20,10 +20,19 @@ test('portrait crop supports wheel, pinch, drag, slider and keyboard zoom and pa
 
 test('the portrait tile edits the current portrait and can swap the image', () => {
   const js = read('3d/ui/lobby-home.js');
-  assert.match(js, /upload\.textContent='Edit\/Add Portrait'/);
-  assert.match(js, /if\(!hero\.avatar\?\.startsWith\('data:image\/'\)\)return;[\s\S]*?openPortraitCrop\(hero\.avatar\)/);
+  assert.match(js, /editPortrait\.setAttribute\('aria-label','Edit or add portrait'\)/);
+  assert.match(js, /if\(hero\.avatar\?\.startsWith\('data:image\/'\)\)openPortraitCrop\(hero\.avatar\);else file\.click\(\)/);
+  assert.doesNotMatch(js, /avatar-upload/);
   assert.match(js, /swap\.textContent='Choose another'/);
   assert.match(js, /overlay\.remove\(\);openPortraitCrop\(String\(reader\.result\)\)/);
+  for (const name of ['Wolf', 'Dragon', 'Stag', 'Bat', 'Crab', 'Scorpion', 'Golem', 'Phoenix', 'Storm', 'Boar']) {
+    assert.match(js, new RegExp("\\['" + name + "','" + name.toLowerCase() + "'\\]"), name);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', '3d', 'portraits', name.toLowerCase() + '.webp')), name + '.webp');
+  }
+  for (const name of ['Knight', 'Reaver', 'Rogue', 'Archer', 'Mage']) {
+    assert.match(js, new RegExp("\\['" + name + " crest','classes/" + name.toLowerCase() + "'\\]"), name + ' crest');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', '3d', 'portraits', 'classes', name.toLowerCase() + '.webp')), name + ' crest.webp');
+  }
 });
 
 test('the crop overlay and biography panel fit short landscape screens', () => {

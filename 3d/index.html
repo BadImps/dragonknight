@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
 <link rel="stylesheet" href="ui/menu.css?v=14">
-<link rel="stylesheet" href="ui/lobby.css?v=308">
+<link rel="stylesheet" href="ui/lobby.css?v=315">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -258,27 +258,36 @@
   }
   .hidden { display: none !important; }
   #gameTitle {
-    font-family: 'Segoe UI', system-ui, sans-serif; font-size: clamp(38px, 9.5vw, 70px); font-weight: 300; color: #ffe9f2; letter-spacing: .16em;
-    text-shadow: 0 2px 0 rgba(0, 0, 0, .4), 0 16px 60px rgba(0, 0, 0, .9);
-    margin: 0;
+    display: block; width: min(86vw, 620px); height: auto; margin: 0;
+    filter: drop-shadow(0 14px 40px rgba(0, 0, 0, .8));
+    animation: dk-fade-in .9s ease-out both;
   }
-  #gameTitle::after {
-    content: "◆"; display: block; color: #ff8a3d; font-size: 13px; letter-spacing: 0;
-    margin: 12px auto 0; text-shadow: 0 0 14px rgba(255, 138, 61, .6);
+  @keyframes dk-fade-in {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #gameTitle, #loadingMark { animation: none; }
+    #loadingText::after { animation: none; }
   }
   #gameSub { font-style: normal; color: #d8b8c8; font-size: clamp(13px, 2.6vw, 17px); letter-spacing: .06em; margin: 0; }
-  #startBtn, #retryBtn, #menuBtn {
+  #startBtn, #nextBtn, #retryBtn, #menuBtn {
     pointer-events: auto; cursor: pointer; font-family: 'Segoe UI', system-ui, sans-serif;
     border-radius: 999px; padding: 15px 52px; font-size: 15px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase;
     color: #2a1226; background: linear-gradient(160deg, #ff9d6e, #ff5f87);
     border: 1px solid rgba(255, 233, 242, .5); box-shadow: 0 10px 30px rgba(255, 95, 135, .25);
     transition: transform .1s, box-shadow .15s, filter .15s;
   }
-  #startBtn:hover, #retryBtn:hover, #menuBtn:hover {
+  #nextBtn {
+    background: linear-gradient(160deg, #ffe08a, #f0a94e);
+    border-color: rgba(255, 240, 194, .75); box-shadow: 0 10px 30px rgba(240, 169, 78, .3);
+  }
+  #nextBtn[hidden] { display: none; }
+  #startBtn:hover, #nextBtn:hover, #retryBtn:hover, #menuBtn:hover {
     filter: brightness(1.07);
     box-shadow: 0 14px 34px rgba(255, 95, 135, .32);
   }
-  #startBtn:active, #retryBtn:active, #menuBtn:active { transform: translateY(3px); box-shadow: 0 4px 12px rgba(255, 95, 135, .22); }
+  #startBtn:active, #nextBtn:active, #retryBtn:active, #menuBtn:active { transform: translateY(3px); box-shadow: 0 4px 12px rgba(255, 95, 135, .22); }
   #menuBtn {
     background: rgba(42, 18, 38, .62);
     border-color: rgba(255, 233, 242, .25); color: #ffe9f2; box-shadow: 0 8px 26px rgba(8, 2, 7, .4);
@@ -347,9 +356,15 @@
 
   #loading {
     position: fixed; inset: 0; z-index: 40; background: radial-gradient(ellipse at center, #3a1a32, #14050f 70%);
-    color: #ffd0a8; display: flex; align-items: center; justify-content: center; font-size: 16px; letter-spacing: .34em;
+    color: #ffd0a8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    font-size: 16px; letter-spacing: .34em; text-align: center; padding: 18px;
   }
-  #loading::after { content: "◆"; margin-left: 14px; animation: dk-pulse 1.6s ease-in-out infinite; }
+  #loadingMark {
+    display: block; width: min(70vw, 420px); height: auto;
+    filter: drop-shadow(0 12px 34px rgba(0, 0, 0, .7));
+    animation: dk-fade-in 1.1s ease-out both;
+  }
+  #loadingText::after { content: "◆"; margin-left: 14px; animation: dk-pulse 1.6s ease-in-out infinite; }
   @keyframes dk-pulse { 0%, 100% { opacity: .25; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
 
   /* HUD & touch buttons only during play (and while paused, under its overlay) */
@@ -502,7 +517,7 @@
   #endScreen.cinematic #endTitle{animation-delay:.55s}
   @keyframes reveal{from{opacity:0}to{opacity:1}}
   @media(max-height:510px){#endScreen{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-content:safe center;justify-items:center}#endTitle,#endSub{grid-column:1/-1}#endTitle{font-size:29px}#endScreen .statGrid{grid-row:3/5;padding:10px 18px;gap:4px 14px;font-size:13px}#endScreen button{max-width:100%}}
-  @media(max-height:540px) { #menu { justify-content:safe center; gap:4px; padding-block:8px; } #gameTitle{font-size:32px} #menu .hint{margin:0} .loaf{padding:3px} .loaf-swatch{width:25px;height:25px} }
+  @media(max-height:540px) { #menu { justify-content:safe center; gap:4px; padding-block:8px; } #gameTitle{width:min(64vw,380px)} #loadingMark{width:min(52vw,280px)} #menu .hint{margin:0} .loaf{padding:3px} .loaf-swatch{width:25px;height:25px} }
 </style>
 </head>
 <body>
@@ -617,7 +632,7 @@
 
 <!-- menu overlay -->
 <div id="menu" class="overlay hidden">
-  <h1 id="gameTitle">DRAGONKNIGHT</h1>
+  <img id="gameTitle" src="ui/lobby-assets/dragonknight-wordmark.webp" alt="Dragonknight" width="800" height="451">
   <p id="gameSub">— Slay the armies. Fell the dragons. —</p>
   <div id="loadoutStrip" class="loadout-strip"></div>
   <p id="skinName">— Kay Knight —</p>
@@ -641,6 +656,7 @@
     <span>Enemies slain</span><span id="statKills">0</span>
     <span>Best score</span><span id="statBest">0</span>
   </div>
+  <button id="nextBtn" hidden>NEXT BATTLEFIELD</button>
   <button id="retryBtn">PLAY AGAIN</button>
   <button id="menuBtn">MENU</button>
 </div>
@@ -688,7 +704,7 @@
   </div>
 </div>
 
-<div id="loading">SUMMONING THE VALE…</div>
+<div id="loading"><img id="loadingMark" src="ui/lobby-assets/dragonknight-wordmark.webp" alt="Dragonknight" width="800" height="451"><span id="loadingText">SUMMONING THE VALE…</span></div>
 
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
@@ -696,9 +712,9 @@
 <script src="ui/lobby-assets/icons.js?v=28"></script>
 <script src="ui/lobby-effects.js?v=307"></script>
 <script src="ui/lobby-stage.js?v=306"></script>
-<link rel="stylesheet" href="ui/panels.css?v=310">
+<link rel="stylesheet" href="ui/panels.css?v=313">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=317"></script>
+<script src="ui/lobby-home.js?v=322"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -715,27 +731,27 @@
 <script src="interiors.js?v=3"></script>
 <script src="render-budget.js?v=1"></script>
 <script src="creatures.js?v=2"></script>
-<script src="progression.js?v=6"></script>
+<script src="progression.js?v=7"></script>
 <script src="combat-fx.js?v=5"></script>
 <script src="preferences.js?v=1"></script>
 <script src="controls.js"></script>
 <dialog id="journal" aria-labelledby="journalTitle"><h2 id="journalTitle"></h2><div id="journalBody"></div><button id="journalClose" class="btn ghost wide">Close</button></dialog>
 <script src="warband.js?v=311"></script>
-<script src="equipment.js?v=4"></script>
+<script src="equipment.js?v=5"></script>
 <script src="chronicle.js"></script>
 <script src="elite-art.js?v=1"></script>
 <script src="wilds.js?v=2"></script>
-<script src="lodge.js?v=307"></script>
+<script src="lodge.js?v=308"></script>
 <script src="expeditions.js?v=306"></script>
 <script src="appearance.js?v=312"></script>
 <div hidden id="stageDock"><div id="modelStage">
   <canvas id="heroCanvas" aria-label="Rotate your hero"></canvas>
   <div id="modelMessage"><span id="modelStatus"></span><button id="previewRetry" hidden>Retry</button></div>
 </div></div>
-<link rel="stylesheet" href="armory.css?v=2">
+<link rel="stylesheet" href="armory.css?v=3">
 <script src="character-preview.js?v=11"></script>
 <script src="relic-art.js?v=307"></script>
-<script src="armory.js?v=2"></script>
+<script src="armory.js?v=4"></script>
 <script src="atlas.js?v=306"></script>
 <link rel="stylesheet" href="threats.css">
 <script src="threats.js"></script>
@@ -751,11 +767,15 @@
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=308"></script>
-<script src="game.js?v=309"></script>
-<script type="module" src="ui/main.js?v=308"></script>
+<script src="game.js?v=311"></script>
+<script type="module" src="ui/main.js?v=309"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
   document.getElementById('startBtn').addEventListener('click', () => window.__dk3 && window.__dk3.startGame());
+  document.getElementById('nextBtn').addEventListener('click', () => {
+    const id = document.getElementById('nextBtn').dataset.map;
+    if (window.__dk3 && id) window.__dk3.startGame(false, undefined, id);
+  });
   document.getElementById('retryBtn').addEventListener('click', () => window.__dk3 && window.__dk3.startGame());
   document.getElementById('menuBtn').addEventListener('click', () => {
     document.getElementById('endScreen').classList.add('hidden');

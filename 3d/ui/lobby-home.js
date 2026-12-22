@@ -18,7 +18,7 @@ window.LobbyHome = (() => {
         <div class="lobby-stage-names" aria-label="Heroes"></div>
         <div class="top">
           <button class="profile surface" id="home-profile"><img id="home-portrait" alt=""><span><b id="home-name"></b><small id="home-level"></small>${online?'<span class="lobby-track"><em id="party-xp"></em></span>':''}</span></button>
-          <div class="logo">Dragonknight</div>
+          <div class="logo"><img src="ui/lobby-assets/dragonknight-wordmark-wide.webp" alt="Dragonknight"></div>
           <div class="wallet">
           <button class="surface" id="home-rewards" aria-label="Convert gold">${icon('coins')}<b id="home-coins"></b></button>
           <button class="surface" id="home-gems" aria-label="Convert shards">${icon('gem')}<b id="home-shards"></b></button>
@@ -103,17 +103,20 @@ window.LobbyHome = (() => {
       const bio=document.createElement('section');
       bio.className='hero-bio';
       bio.innerHTML='<img alt=""><div><strong></strong><p></p><progress aria-label="Level progress"></progress><small></small></div>';
-      const avatar=hero.avatar?.startsWith('data:image/')?hero.avatar:'portraits/'+(hero.avatar?.startsWith('portraits/')?hero.avatar.slice(9,-5):hero.loadout)+'.webp';
+      const avatar=hero.avatar?.startsWith('data:image/')?hero.avatar:'portraits/'+(hero.avatar?.startsWith('portraits/')?hero.avatar.slice(10,-5):hero.loadout)+'.webp';
       bio.querySelector('img').src=avatar;
       bio.querySelector('strong').textContent=hero.name;
       bio.querySelector('p').textContent=LobbyStage.classes[hero.loadout]+' · Level '+rank.level;
       const bar=bio.querySelector('progress');bar.max=rank.xpNext;bar.value=rank.xp;
       bio.querySelector('small').textContent=rank.xp+' / '+rank.xpNext+' XP';
       body.append(bio);
-      const backdrop=document.createElement('style');backdrop.textContent='.hero-bio img{object-fit:cover;border-radius:16px;width:92px;height:92px}.avatar-choices{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;margin:10px 0}.avatar-choices button{padding:3px;border:1px solid #936c61;border-radius:11px;background:#2b2034}.avatar-choices button[aria-pressed=true]{border:2px solid #ffd88e}.avatar-choices img{width:48px;height:48px;object-fit:cover;border-radius:8px}.avatar-upload{flex:none;white-space:nowrap;padding:7px 10px;border:1px solid #936c61;border-radius:10px;cursor:pointer}.avatar-upload input{position:absolute;width:1px;height:1px;opacity:0}';body.append(backdrop);
+      const backdrop=document.createElement('style');backdrop.textContent='.hero-bio img{object-fit:cover;border-radius:16px;width:92px;height:92px}.portrait-edit{flex:none;display:block;padding:0;border:0;background:none;cursor:pointer;border-radius:16px}.portrait-edit:focus-visible{outline:2px solid #ffd88e;outline-offset:3px}.avatar-choices{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;margin:10px 0}.avatar-choices button{padding:3px;border:1px solid #936c61;border-radius:11px;background:#2b2034}.avatar-choices button[aria-pressed=true]{border:2px solid #ffd88e}.avatar-choices img{width:48px;height:48px;object-fit:cover;border-radius:8px}';body.append(backdrop);
       const faces=document.createElement('div');faces.className='avatar-choices';
-      faces.setAttribute('aria-label','Choose or upload hero portrait');
-      for(const [name,src] of [['Knight','classic'],['Reaver','auric'],['Rogue','auricf'],['Archer','scout'],['Mage','sentinel']]){
+      faces.setAttribute('aria-label','Choose a hero portrait');
+      for(const [name,src] of [['Knight','classic'],['Reaver','auric'],['Rogue','auricf'],['Archer','scout'],['Mage','sentinel'],
+        ['Knight crest','classes/knight'],['Reaver crest','classes/reaver'],['Rogue crest','classes/rogue'],['Archer crest','classes/archer'],['Mage crest','classes/mage'],
+        ['Wolf','wolf'],['Dragon','dragon'],['Stag','stag'],['Bat','bat'],['Crab','crab'],
+        ['Scorpion','scorpion'],['Golem','golem'],['Phoenix','phoenix'],['Storm','storm'],['Boar','boar']]){
         const b=document.createElement('button');b.type='button';b.title=name;b.setAttribute('aria-label',name+' portrait');
         b.innerHTML='<img alt="" src="portraits/'+src+'.webp">';
         const url='portraits/'+src+'.webp';b.setAttribute('aria-pressed',String(avatar===url));
@@ -126,18 +129,18 @@ window.LobbyHome = (() => {
       ctx.fillStyle='#fff2d5';ctx.font='bold 48px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('W',64,62);
       const wardenImage=art.toDataURL('image/png');sigil.append(art);sigil.setAttribute('aria-pressed',String(hero.avatar===wardenImage));
       sigil.onclick=()=>{hero.avatar=wardenImage;if(!Warband.save(hero))return line('Could not save portrait.');changed(hero)};faces.append(sigil);
-      const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Edit/Add Portrait';
-      const file=document.createElement('input');file.type='file';file.accept='image/*';
+      // The portrait itself is the edit/add control: an existing custom
+      // portrait reopens in the crop editor, otherwise the file picker adds one.
+      const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;
       file.setAttribute('aria-label','Choose a custom portrait from your device');
       file.onchange=()=>{const f=file.files?.[0];if(!f)return;
         const reader=new FileReader();reader.onload=()=>openPortraitCrop(String(reader.result));reader.readAsDataURL(f)};
-      // An existing custom portrait reopens in the crop editor; otherwise the
-      // label falls through to the file picker so a new portrait can be added.
-      upload.addEventListener('click',event=>{
-        if(!hero.avatar?.startsWith('data:image/'))return;
-        event.preventDefault();openPortraitCrop(hero.avatar);
-      });
-      upload.append(file);faces.append(upload);body.append(faces);
+      const portrait=bio.querySelector('img');
+      const editPortrait=document.createElement('button');editPortrait.type='button';editPortrait.className='portrait-edit';
+      editPortrait.setAttribute('aria-label','Edit or add portrait');
+      portrait.replaceWith(editPortrait);editPortrait.append(portrait);
+      editPortrait.onclick=()=>{if(hero.avatar?.startsWith('data:image/'))openPortraitCrop(hero.avatar);else file.click()};
+      body.append(faces,file);
       function openPortraitCrop(source){
         const image=new Image();image.onload=()=>{
           const overlay=document.createElement('section');overlay.className='portrait-crop-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Crop hero portrait');
@@ -404,16 +407,77 @@ window.LobbyHome = (() => {
       workshop.innerHTML='<div class="forge-wallet"><span>'+icon('coins')+wallet.coins.toLocaleString()+' gold</span><span>'+icon('gem')+(hero?.shards||0)+' shards</span></div><section>'+icon('anvil')+'<strong>Temper equipment</strong><p></p></section>';
       body.append(workshop);
       const equipped=hero?.bag?.filter(i=>i.worn)||[];
-      workshop.querySelector('p').textContent=equipped.length?'Choose a worn item to upgrade it by one rank.':'Equip an item in the Armory to upgrade it here.';
+      workshop.querySelector('p').textContent=equipped.length?'Tap an item to inspect it. Hold for actions.':'Equip an item in the Armory to upgrade it here.';
       if(!equipped.length)button('Open Armory',armory).className='forge-link';
-      for(const item of equipped){
-        const cost=50*((item.upgrade||0)+1),max=item.upgrade>=15;
-        const upgrade=button('',()=>{
+      else {
+        const rack=document.createElement('div');rack.className='forge-rack';
+        const detail=document.createElement('div');detail.className='arm-detail forge-detail';
+        const menu=document.createElement('div');menu.className='arm-menu';menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','Forge item actions');
+        workshop.append(rack,detail,menu);
+        let selected=equipped[0];
+        const costOf=item=>50*((item.upgrade||0)+1),maxOf=item=>(item.upgrade||0)>=15;
+        const temper=item=>{
+          if(maxOf(item))return;
           const index=hero.bag.indexOf(item);
           const saved=Chronicle.commit(hero,GameProgress.read(),h=>Chronicle.craft(h,index,'temper'),Warband.save,GameProgress);
           if(saved)changed(hero);else line('Unable to temper equipment.');
-        },max||wallet.coins<cost||!hero.shards);
-        RelicArt.describe(upgrade,hero,item,max?'Fully tempered':'Temper · '+cost+' gold + 1 shard');
+        };
+        const hideMenu=()=>{menu.hidden=true};
+        const showMenu=(item,x,y)=>{
+          menu.replaceChildren();
+          const add=(label,run,disabled)=>{
+            const b=document.createElement('button');b.type='button';b.className='arm-menu-item';b.textContent=label;b.disabled=disabled;
+            b.onclick=()=>{hideMenu();run()};b.setAttribute('role','menuitem');menu.append(b);
+          };
+          add('Inspect',()=>{selected=item;render()});
+          add(maxOf(item)?'Fully tempered':`Temper · ${costOf(item)} gold + 1 shard`,()=>temper(item),maxOf(item)||wallet.coins<costOf(item)||!hero.shards);
+          menu.hidden=false;
+          const box=menu.getBoundingClientRect();
+          menu.style.left=Math.max(8,Math.min(innerWidth-box.width-8,x))+'px';
+          menu.style.top=Math.max(8,Math.min(innerHeight-box.height-8,y))+'px';
+        };
+        const bind=(tile,item)=>{
+          let timer=0,start=null;
+          const stop=()=>{clearTimeout(timer);timer=0;start=null};
+          tile.addEventListener('pointerdown',event=>{
+            if(event.pointerType==='mouse'&&event.button!==0)return;
+            start={x:event.clientX,y:event.clientY};clearTimeout(timer);
+            timer=setTimeout(()=>{timer=0;tile.dataset.held='1';showMenu(item,event.clientX,event.clientY);try{navigator.vibrate?.(12)}catch{}},520);
+          });
+          tile.addEventListener('pointermove',event=>{if(start&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>14)stop()});
+          for(const type of ['pointerup','pointercancel','pointerleave'])tile.addEventListener(type,stop);
+          tile.addEventListener('click',event=>{
+            if(tile.dataset.held){delete tile.dataset.held;event.preventDefault();return}
+            stop();hideMenu();selected=item;render();
+          });
+          tile.addEventListener('contextmenu',event=>{event.preventDefault();stop();showMenu(item,event.clientX,event.clientY)});
+        };
+        const render=()=>{
+          rack.replaceChildren();
+          for(const item of equipped){
+            const tile=document.createElement('button');tile.type='button';tile.className='arm-tile';
+            tile.setAttribute('aria-pressed',String(item===selected));
+            tile.setAttribute('aria-label',Equipment.title(item)+', '+Equipment.name(hero,item)+', '+Equipment.describe(item));
+            tile.append(RelicArt(hero,item));
+            const name=document.createElement('small');name.className='arm-tile-name';
+            name.textContent=Equipment.kind(hero,item)+(item.upgrade?' +'+item.upgrade:'');
+            tile.append(name);bind(tile,item);rack.append(tile);
+          }
+          const item=selected,max=maxOf(item),cost=costOf(item);
+          detail.replaceChildren();
+          const line=document.createElement('div');line.className='arm-line';line.append(RelicArt(hero,item));
+          const copy=document.createElement('div');
+          const title=document.createElement('strong');title.className='arm-title';title.textContent=Equipment.title(item);title.style.color=Equipment.hues[item.tier];
+          const kind=document.createElement('div');kind.className='arm-kind';kind.textContent=Equipment.name(hero,item);
+          const bonus=document.createElement('div');bonus.className='arm-bonus';bonus.textContent=Equipment.describe(item);
+          copy.append(title,kind,bonus);line.append(copy);detail.append(line);
+          const temperButton=document.createElement('button');temperButton.type='button';temperButton.className='pick-main';
+          temperButton.textContent=max?'Fully tempered':`Temper · ${cost} gold + 1 shard`;
+          temperButton.disabled=max||wallet.coins<cost||!hero.shards;
+          temperButton.onclick=()=>temper(item);
+          detail.append(temperButton);
+        };
+        render();
       }
       if(actions.index){
         const link=button('',()=>{dialog.close();actions.index()});
@@ -571,7 +635,7 @@ window.LobbyHome = (() => {
       const hero=Warband.selected(),rank=Warband.rank(hero?.xp);
       const role=LobbyStage.classes[me.loadout]||'Knight';
       const map=GameMaps.MAPS.find(m=>m.id===id);
-      $('home-portrait').src=me.avatar?.startsWith('data:image/')?me.avatar:'portraits/'+(me.avatar?.startsWith('portraits/')?me.avatar.slice(9,-5):me.loadout)+'.webp';
+      $('home-portrait').src=me.avatar?.startsWith('data:image/')?me.avatar:'portraits/'+(me.avatar?.startsWith('portraits/')?me.avatar.slice(10,-5):me.loadout)+'.webp';
       $('home-name').textContent=me.name;
       $('home-level').textContent='Level '+rank.level+' · '+role;
       $('home-rank').textContent=role+' · Level '+rank.level;

@@ -160,7 +160,7 @@
       return false;
     };
 
-    const presetPortrait = value => typeof value === 'string' && /^portraits\/(?:classic|auric|auricf|scout|sentinel)\.webp$/.test(value);
+    const presetPortrait = value => typeof value === 'string' && /^portraits\/(?:(?:classic|auric|auricf|scout|sentinel|wolf|dragon|stag|bat|crab|scorpion|golem|phoenix|storm|boar)|classes\/(?:knight|reaver|rogue|archer|mage))\.webp$/.test(value);
     const costume = ({loadout, look, finish, level, bag, avatar}) => ({
       loadout, look, finish, level,
       bag: bag?.filter(i => i.worn && (i.slot === 0 || i.slot === 1))

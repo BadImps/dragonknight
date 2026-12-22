@@ -20,8 +20,8 @@ test('turn-ins persist across reload and pay once',()=>{
  assert.equal(g.read().shieldStage,4);
 });
 test('full bag and failed hero save leave Roadwatch claimable',()=>{
- const {QuestBook:q,Warband:w,GameProgress:g}=setup(),start=g.read().coins;
- const hero=w.selected();hero.bag=Array(24).fill({});
+ const {QuestBook:q,Warband:w,GameProgress:g,Equipment:e}=setup(),start=g.read().coins;
+ const hero=w.selected();hero.bag=Array(e.CAPACITY).fill({});
  assert.ok(q.claim(hero,'highland','road'));
  w.save=()=>false;
  assert.ok(q.claim(w.selected(),'highland','road'));

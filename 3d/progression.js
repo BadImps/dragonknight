@@ -45,6 +45,14 @@
     const p = normalize(progress);
     return i < p.cleared.length || (i === p.cleared.length && (i <= p.legacy || p.earned >= STAGES[i].coins));
   }
+  // The next battlefield in sequence once its ten-wave victory and coin target
+  // are met, so the end screen can offer it without a trip through the menu.
+  function nextStage(progress, id) {
+    const i = STAGES.findIndex(s => s.id === id);
+    if (i < 0 || i >= STAGES.length - 1) return null;
+    const next = STAGES[i + 1];
+    return isUnlocked(progress, next.id) ? next : null;
+  }
   function addCoins(progress, earned) {
     const p = normalize(progress);
     if (!Number.isSafeInteger(earned) || earned < 0) return p;
@@ -150,7 +158,7 @@
       && (!nav || nav.clear(e,target));
   }
   const fireballDamage = type => ({dragon:18, wyrm:26, ice:23}[type] * 1.12);
-  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, addCoins, spend, complete,
+  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
     beam, dragonFocus, recordFireball, tickFocus, beamHits, fireballDamage,
     waveMultiplier, enemyLevelScale, waveRoster, spawnInterval, createDragonDash, tickDragonDash };
   root.GameProgress = api;

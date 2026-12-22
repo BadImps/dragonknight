@@ -38,8 +38,17 @@ test('six stages require sequential ten-wave victories and cumulative banked coi
   assert.equal(Progress.isUnlocked(result, 'desert'), true);
 });
 
-test('old unlocks survive migration and spending never reverses milestones',()=>{
-  const old=Progress.normalize({coins:1500,cleared:['highland']});
+test('the next battlefield is offered only once its ten-wave victory and coin target are met', () => {
+  let progress = Progress.normalize(null);
+  assert.equal(Progress.nextStage(progress, 'highland'), null);
+  progress = Progress.complete(progress, 'highland', 10, 500);
+  assert.equal(Progress.nextStage(progress, 'highland'), null, 'cleared but still short of the coin target');
+  progress = Progress.addCoins(progress, 2500);
+  assert.deepEqual(Progress.nextStage(progress, 'highland'), { id: 'forge', name: 'Forged', coins: 3000 });
+  assert.equal(Progress.nextStage(progress, 'castleville'), null, 'the final stage has no successor');
+});
+
+test('old unlocks survive migration and spending never reverses milestones',()=>{  const old=Progress.normalize({coins:1500,cleared:['highland']});
   assert.ok(Progress.isUnlocked(old,'forge'));
   const paid=Progress.spend(old,1400);
   assert.equal(paid.coins,100);

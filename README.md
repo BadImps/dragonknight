@@ -409,7 +409,7 @@ and serve it with any static-server app.
   and cloaks reduce guard, ability and dash cooldowns respectively.
   The first drop per slot equips automatically. Select a spare item to discard
   it or sell it for 10 gold. Sales go straight to the campaign bag.
-  A full 24-item bag converts loot to 10 gold.
+  A full 100-item bag converts loot to 10 gold.
   Only elites and dragons drop gear. Per kill, elites have a 0.9% Common (grey),
   0.6% Rare (blue) and 0.3% Epic (purple) chance. Dragons have a 2% Epic and
   0.2% Legendary chance. Dragon trophies add one extra point to their stat.

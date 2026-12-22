@@ -16,7 +16,10 @@
 .lobby-layout .profile img { flex:0 0 44px;height:44px;width:44px;max-width:44px;min-width:44px;border-radius:9px;object-fit:cover;background:#594353;border:1px solid #dbaf76b0 }
 .lobby-layout .profile b { font-size:18px }
 .lobby-layout .profile small, .lobby-layout .map small, .lobby-layout .rank small { display:block;color:#ddc8b3;font-size:13px;margin-top:2px }
-.lobby-layout .logo { position:absolute;left:50%;transform:translateX(-50%);font:800 34px LobbyDisplay,Georgia,serif;letter-spacing:.4px;color:#ffe3a9;text-shadow:0 3px #491e1e,0 5px 12px #230c13;white-space:nowrap }
+.lobby-layout .logo { position:absolute;left:50%;transform:translateX(-50%);width:260px;animation:dk-logo-in 3s ease-out both }
+.lobby-layout .logo img { display:block;width:100%;height:auto;filter:drop-shadow(0 6px 16px #230c13cc) }
+@keyframes dk-logo-in { from { opacity:0;transform:translateX(-50%) translateY(8px) scale(.97) } to { opacity:1;transform:translateX(-50%) } }
+@media (prefers-reduced-motion: reduce) { .lobby-layout .logo { animation:none } }
 .lobby-layout .wallet { gap:9px }
 .lobby-layout .profile{min-width:0;max-width:min(34vw,260px)}
 .lobby-layout .wallet{min-width:0;max-width:min(40vw,390px)}
@@ -54,7 +57,7 @@
 .lobby-layout .hero-tag.mine { border-color:#ffd492 }
 .lobby-layout .hero-tag i { color:#ffc769;font-size:11px;margin-right:4px }
 .lobby-layout.tall .top { left:13px;right:13px;top:15px }
-.lobby-layout.tall .logo { font-size:26px;top:68px }
+.lobby-layout.tall .logo { width:240px;top:68px }
 .lobby-layout.tall .profile { padding:4px 10px 4px 4px;gap:7px }
 .lobby-layout.tall .profile img { flex-basis:38px;width:38px;height:38px;max-width:38px;min-width:38px }
 .lobby-layout.tall .profile{max-width:35vw}
@@ -151,6 +154,13 @@
 .forge-workshop strong{font:800 18px LobbyDisplay,serif;color:#ffe5b5}
 .forge-workshop p{font-size:14px;color:#ead3c2}
 .home-dialog .forge-link{border-radius:12px;min-height:48px}
+.forge-rack{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:2px 0 10px;--cell:clamp(46px,9vmin,58px)}
+.home-dialog .forge-rack .arm-tile{width:var(--cell);min-height:0;padding:0;border:0;border-radius:0;background:none;display:grid;justify-items:center;gap:2px;color:#ddc8b3;text-align:center}
+.home-dialog .forge-rack .arm-tile:hover{background:none;border:0}
+.forge-rack .arm-tile[aria-pressed=true] .relic-art{outline:2px solid #fff4c9;outline-offset:2px}
+.forge-detail{margin-top:4px}
+.forge-detail .pick-main{width:100%;margin-top:10px;color:#31180e;background:linear-gradient(#ffda96,#eb9b54);border-color:#ffe1a5;text-align:center}
+.forge-detail .pick-main:disabled{opacity:.55}
 .home-dialog .forge-primary{background:linear-gradient(#ffe6a6,#efab51);color:#321c22}
 @media(orientation:landscape) and (max-height:500px){
  .home-dialog:has(.forge-workshop){width:min(90vw,700px);box-sizing:border-box;padding:12px}
@@ -168,7 +178,6 @@
 .home-dialog .avatar-choices{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .home-dialog .avatar-choices img{display:block;width:44px;height:44px;max-width:none;object-fit:cover;border-radius:9px}
 .home-dialog .avatar-choices canvas{display:block;width:44px;height:44px;border-radius:9px}
-.home-dialog .avatar-upload{flex:none;white-space:nowrap;max-width:none}
 .home-dialog .portrait-crop-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#100a18eF;backdrop-filter:blur(5px)}
 .home-dialog .portrait-crop-card{box-sizing:border-box;max-width:94vw;max-height:calc(100dvh - 24px);overflow:auto;width:min(92vw,430px);display:grid;justify-items:center;gap:12px;padding:18px;background:linear-gradient(145deg,#392838,#191522);border:1px solid #d4aa64;border-radius:18px;box-shadow:0 14px 50px #07040acc;color:#ffe7bf}
 .home-dialog .portrait-crop-card>strong{font:800 22px LobbyDisplay,Georgia,serif;color:#ffdc9c}

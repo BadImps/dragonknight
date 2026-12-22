@@ -33,6 +33,10 @@ test('hero appearance accepts only bounded portrait data URLs and presets', () =
   assert.equal(appearance({ loadout: 'sentinel' }).avatar, 'portraits/sentinel.webp');
   assert.equal(appearance({ loadout: 'sentinel', avatar: 'classic' }).avatar, 'portraits/sentinel.webp');
   assert.equal(appearance({ loadout: 'scout', avatar: 'portraits/auric.webp' }).avatar, 'portraits/auric.webp');
+  for (const name of ['wolf', 'dragon', 'stag', 'bat', 'crab', 'scorpion', 'golem', 'phoenix', 'storm', 'boar'])
+    assert.equal(appearance({ loadout: 'scout', avatar: `portraits/${name}.webp` }).avatar, `portraits/${name}.webp`);
+  for (const name of ['knight', 'reaver', 'rogue', 'archer', 'mage'])
+    assert.equal(appearance({ loadout: 'scout', avatar: `portraits/classes/${name}.webp` }).avatar, `portraits/classes/${name}.webp`);
   assert.equal(appearance({ loadout: 'scout', avatar: 'portraits/../secret.webp' }).avatar, 'portraits/scout.webp');
   assert.equal(appearance({ loadout: 'scout', avatar: JPEG + 'A'.repeat(7200 - JPEG.length) }).avatar,
     JPEG + 'A'.repeat(7200 - JPEG.length));
@@ -70,6 +74,10 @@ test('the co-op client chunks custom portraits under the relay frame limit', () 
   assert.equal(Object.hasOwn(hero, 'avatar'), false);
   client.hero({ ...costume, avatar: 'portraits/auric.webp' });
   assert.equal(JSON.parse(sent.at(-1)).avatar, 'portraits/auric.webp');
+  client.hero({ ...costume, avatar: 'portraits/wolf.webp' });
+  assert.equal(JSON.parse(sent.at(-1)).avatar, 'portraits/wolf.webp');
+  client.hero({ ...costume, avatar: 'portraits/classes/knight.webp' });
+  assert.equal(JSON.parse(sent.at(-1)).avatar, 'portraits/classes/knight.webp');
   client.join({ name: 'Aria', room: 'TEST', ...costume });
   const join = JSON.parse(sent.at(-1));
   assert.equal(join.t, 'join');

@@ -68,6 +68,7 @@
   gap:clamp(12px,2vw,24px);--cell:clamp(48px,8vmin,66px);--margin:8px;
 }
 .arm-hero,.arm-pack {min-width:0}
+.arm-pack {display:flex;flex-direction:column;min-height:0}
 .arm-hero {text-align:center}
 .arm-name {color:var(--gold);display:block}
 .arm-sub,.arm-status {font-size:12px;color:var(--dim);margin:3px 0 9px}
@@ -96,6 +97,10 @@
   width:var(--cell);color:var(--dim);
 }
 .arm-tile small {font-size:10px;line-height:12px;font-weight:500}
+.armory .arm-tile .arm-tile-name,.home-body .arm-tile .arm-tile-name {
+  width:100%;font-size:9px;line-height:1.15;font-weight:600;text-align:center;color:#ddc8b3;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+}
 .relic-art {
   position:relative;display:grid;place-items:center;width:var(--cell);height:var(--cell);
   color:var(--spark);border-radius:9px;border:2px solid var(--rarity);overflow:hidden;
@@ -118,6 +123,24 @@
   padding:12px;border:1px solid #d4aa6455;border-radius:14px;background:linear-gradient(155deg,#30243a,#1d1726);
   box-shadow:inset 0 1px 0 #fff1c714;
 }
+/* The item card floats beside the pressed tile; no permanent top row. */
+.arm-tooltip {
+  position:fixed;z-index:60;width:min(320px,92vw);max-height:60dvh;overflow:auto;pointer-events:none;
+  box-shadow:0 16px 44px #06030fb8,inset 0 1px 0 #fff1c714;
+}
+.arm-tooltip[hidden],.arm-menu[hidden] {display:none}
+.arm-tooltip .arm-line {--cell:48px;gap:9px}
+.arm-tooltip .arm-title {font-size:17px}
+.arm-hint {margin-top:8px;padding-top:5px;border-top:1px solid var(--line);font-size:11px;color:#b9a4c9}
+.arm-menu {
+  position:fixed;z-index:70;min-width:190px;max-width:min(300px,92vw);padding:7px;display:grid;gap:5px;
+  border:1px solid #d4aa6488;border-radius:12px;color:var(--paper);
+  background:linear-gradient(155deg,#3b2b47f7,#181320fa);box-shadow:0 18px 50px #04020bcc;
+}
+.arm-menu-item {width:100%;justify-content:flex-start;text-align:left}
+.arm-menu-item.danger {color:#ffb0aa}
+.arm-menu p {margin:2px 4px 5px;font-size:12px;color:var(--dim)}
+.arm-confirm {display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .arm-line {display:flex;gap:12px;align-items:center;--cell:clamp(57px,10vmin,82px)}
 .arm-line .relic-art {flex:none}
 .arm-title {font:600 20px Georgia,serif}
@@ -127,7 +150,7 @@
 .arm-compare {color:#ffe0a4}
 .arm-worn {color:var(--gold);margin-top:8px}
 .arm-head {font:bold 14px Georgia,serif;color:var(--gold);margin:14px 0 8px}
-.arm-grid {display:flex;flex-wrap:wrap;gap:9px;padding:5px;max-height:33dvh;overflow:auto;--cell:clamp(44px,6.9vmin,55px)}
+.arm-grid {display:flex;flex-wrap:wrap;align-content:flex-start;gap:9px;padding:5px;flex:1;min-height:120px;overflow:auto;--cell:clamp(44px,6.9vmin,55px)}
 .arm-status:empty {display:none}
 .loot-notice:not([hidden]){
   position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:19;
@@ -145,7 +168,8 @@ body:not(.inGame) .loot-notice:not([hidden]) {display:none}
   #infoDialog.inspecting .modal-head {padding:4px 13px}
   #infoDialog.inspecting .arm-back {top:5px}
   #infoDialog.inspecting #infoBody,#journal.inspecting #journalBody {padding:8px 13px}
-  .armory {--cell:44px;--margin:2px}
+  .armory {--cell:40px;--margin:2px}
+  .armory .arm-tile .arm-tile-name,.home-body .arm-tile .arm-tile-name {font-size:8px;line-height:10px;-webkit-line-clamp:1}
   .arm-frame {max-width:340px;margin:auto}
   .arm-name {font-size:17px}
   .arm-sub {margin:1px 0 4px;font-size:11px}
@@ -154,7 +178,7 @@ body:not(.inGame) .loot-notice:not([hidden]) {display:none}
   .arm-summary b {font-size:13px}
   .arm-detail {padding:8px}
   .arm-head {margin:8px 0 4px}
-  .arm-grid {max-height:max(59px,calc(96dvh - 305px))}
+  .arm-grid {min-height:0}
   .arm-frame::before {max-width:205px}
 }
  .arm-salvage-guide{margin:4px 0 8px;padding:9px;border:1px solid #c9a36b55;border-radius:10px;background:#201a29;color:#f7e8cb}

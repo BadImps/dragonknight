@@ -50,6 +50,11 @@
  height:55%;width:60%;max-height:70px;min-height:0;color:var(--portrait-color,#ffe0a2);
  fill:currentColor;fill-opacity:.12;stroke-width:1.6;filter:drop-shadow(0 2px 3px #190e23)
 }
+#wizard #rosterList .portrait-crest{
+ flex:1 1 auto;min-height:0;width:82%;height:auto;max-height:118px;object-fit:contain;
+ border:0;border-radius:12px;background:none;box-shadow:none;
+ filter:drop-shadow(0 3px 5px #190e23)
+}
 #wizard #rosterList .character[aria-pressed=true],#wizard #swatch-gender button[aria-pressed=true]{
  background:radial-gradient(ellipse at top,#a5673d,#482636);border-color:#ffe397;
  box-shadow:inset 0 0 0 1px #ffc36a,inset 0 0 18px #ffb53535;outline:none
@@ -57,7 +62,7 @@
 #wizard #rosterList .character[aria-pressed=true]::after,#wizard #swatch-gender button[aria-pressed=true]::after{
  content:'✓';position:absolute;right:6px;top:6px;width:16px;border-radius:50%;background:#ffda89;color:#41212d;font:bold 12px/16px sans-serif
 }
-#wizard #rosterList .character-name{font:600 clamp(13px,2.1dvh,18px)/1.1 var(--ui)}
+#wizard #rosterList .character-name{font:600 clamp(13px,2.1dvh,18px)/1.1 var(--ui);flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 #wizard:not([data-step="1"]) #palettes{height:100%;max-height:320px;min-height:0}
 #wizard :is(#swatch-style,#swatch-hair,#swatch-skin,#swatch-armor){height:100%;margin:0;grid-template-rows:repeat(2,minmax(0,1fr))}

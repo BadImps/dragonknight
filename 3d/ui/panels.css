@@ -144,7 +144,6 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .home-dialog[open]:has(.hero-bio) .avatar-choices{grid-area:2/1;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0;padding:2px 0 4px;overflow-x:auto;overflow-y:hidden;align-content:normal}
  .home-dialog[open]:has(.hero-bio) .avatar-choices button{flex:none;min-height:0;padding:2px;border-radius:10px}
  .home-dialog[open]:has(.hero-bio) .avatar-choices img,.home-dialog[open]:has(.hero-bio) .avatar-choices canvas{width:40px;height:40px;border-radius:8px}
- .home-dialog[open]:has(.hero-bio) .avatar-upload{flex:none;min-height:44px;display:flex;align-items:center;padding:6px 10px;white-space:nowrap;font-size:12px}
  .home-dialog[open]:has(.hero-bio) .bio-fields{grid-area:1/2/4/3;min-width:0;padding:0 10px}
  .home-dialog[open]:has(.hero-bio) .bio-fields>div{min-height:38px;padding:4px 0}
  .home-dialog[open]:has(.hero-bio) .hero-rename{grid-area:3/1;align-self:start;padding:6px 8px;gap:5px}
@@ -158,4 +157,9 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .hero-bio,.hero-rename{padding:5px;gap:4px}
  .hero-bio img{width:48px}
  .hero-bio p{margin:1px}
+}
+
+@media(orientation:portrait){
+ .home-dialog[open]:has(.forge-workshop) .home-body:has(.forge-workshop){grid-template-columns:minmax(0,1fr);align-content:start}
+ .home-dialog[open]:has(.forge-workshop) .forge-workshop{grid-row:auto;align-self:start;min-width:0}
 }

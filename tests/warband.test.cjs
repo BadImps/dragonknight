@@ -55,7 +55,7 @@ test('selection tracks the exact saved hero across edits and deletion',()=>{
 test('automatic gear, swaps, capacity and guaranteed dragon rarity',()=>{
   const {Equipment:g}=load();
   const hero={};
-  for(let i=0;i<24;i++){
+  for(let i=0;i<g.CAPACITY;i++){
     const rolls=[.99,.30,.99];
     assert.ok(g.collect(hero,g.roll(i>0,()=>rolls.shift())));
   }
@@ -64,6 +64,10 @@ test('automatic gear, swaps, capacity and guaranteed dragon rarity',()=>{
   g.equip(hero,hero.bag[1]);
   assert.equal(g.equipped(hero,2).tier,2);
   assert.equal(hero.bag.filter(i=>i.worn).length,1);
+  assert.equal(g.unequip(hero,hero.bag[1]),true);
+  assert.equal(g.equipped(hero,2),undefined);
+  assert.equal(hero.bag.filter(i=>i.worn).length,0);
+  assert.equal(g.unequip(hero,hero.bag[1]),false);
 });
 test('all eight gear slots drop and only equipped gear modifies combat',()=>{
   const {Equipment:g,Warband:w}=load();

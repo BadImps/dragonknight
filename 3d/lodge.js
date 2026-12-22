@@ -158,7 +158,7 @@ const Lodge=(()=>{
   function merchant(){
     const b=panel('Travelling merchant'), h=state.hero, day=C.day();
     journalText(b,`${state.gold} gold · ${h.shards||0} shards · Stock rotates at midnight UTC.`);
-    const full=(h.bag?.length||0)>=24;
+    const full=(h.bag?.length||0)>=Equipment.CAPACITY;
     if(full)journalText(b,'Bag full. Make room before crafting or purchasing.');
     for(let i=0;i<3;i++){
       const item={slot:(day+i*3)%8,element:(day+i)%3,tier:i+1};
@@ -225,7 +225,7 @@ const Lodge=(()=>{
       const s=seasonStats(d);
       if(s.claimed||s.kills<150||!Equipment.collect(d,C.relic(selectedMap,0,4)))return null;
       s.claimed=true;d.season=s;d.shards=(d.shards||0)+10;return 0;
-    },adventures),stats.claimed||stats.kills<150||(h.bag?.length||0)>=24);
+    },adventures),stats.claimed||stats.kills<150||(h.bag?.length||0)>=Equipment.CAPACITY);
     const board=Warband.list().map(hero=>[hero.name,seasonStats(hero).records[state.mode]||0]).sort((a,b)=>b[1]-a[1]);
     journalText(b,'Local leaderboard · best scores this month');
     for(const [i,[name,score]] of board.slice(0,5).entries())journalText(b,`${i+1}. ${name} · ${score}`);

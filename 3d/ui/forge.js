@@ -122,14 +122,6 @@ export function createForgeScreen() {
     return forgeIndex()[category] || [];
   }
 
-  function heroMeta(h) {
-    return [h.className, h.level ? 'Level ' + h.level : null].filter(Boolean).join(' · ');
-  }
-
-  function enemyMeta(e) {
-    return e.boss ? (e.encounter || 'Boss') : e.role;
-  }
-
   function detailRows(entry) {
     const rows = [];
     const cell = (label, value) => { if (value !== undefined && value !== null && value !== '') rows.push([label, String(value)]); };
@@ -252,10 +244,7 @@ export function createForgeScreen() {
       const title = document.createElement('span');
       title.className = 'forge-item-name';
       title.textContent = entry.name;
-      const meta = document.createElement('span');
-      meta.className = 'forge-item-meta';
-      meta.textContent = category === 'heroes' ? heroMeta(entry) : enemyMeta(entry);
-      copy.append(title, meta);
+      copy.append(title);
 
       btn.append(swatch, copy);
       btn.addEventListener('click', () => select(entry.id));

@@ -102,6 +102,8 @@ svg{display:block}
 .portrait{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--border);border-radius:50%;background:radial-gradient(circle at 35% 30%,#46334f,#1c1325 78%);color:var(--portrait-color)}
 .character[aria-pressed=true] .portrait{background:var(--dk-cta,linear-gradient(#ffe4a3,#f6ba65 60%,#e59a4f));border-color:#ffe5a6;color:#35202a}
 .portrait svg{width:62%;height:62%}
+.portrait-crest{flex:none;width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid var(--border);background:#1c1325;box-shadow:0 0 0 2px #100c1888}
+.character[aria-pressed=true] .portrait-crest{border-color:#ffe5a6;box-shadow:0 0 0 2px #ffe5a644,0 0 14px #ffbe6e55}
 .character-copy{min-width:0;flex:1;display:grid;grid-template-columns:1fr auto;align-items:center}
 .character-name{display:block;font-family:var(--display);font-weight:800;font-size:clamp(12px,1.8vh,16px);line-height:1.2;letter-spacing:.03em;color:var(--portrait-color);overflow-wrap:anywhere}
 .character-meta{grid-row:2;margin-top:2px;font-size:11px;color:var(--muted)}
@@ -250,7 +252,7 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 @media(orientation:landscape){#atelier[open]{width:min(96vw,870px);grid-template-columns:1fr 1.1fr;grid-template-rows:minmax(0,1fr);gap:16px;height:94dvh}
 #atelier .character-stage{height:calc(94dvh - 102px)}}
 </style>
-<link rel="stylesheet" href="3d/ui/hero-wizard.css?v=4">
+<link rel="stylesheet" href="3d/ui/hero-wizard.css?v=7">
 </head>
 <body>
 <div class="mist" aria-hidden="true"></div><div class="mist second" aria-hidden="true"></div><div class="motes" id="motes" aria-hidden="true"></div>
@@ -348,12 +350,12 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 <script src="3d/appearance.js?v=312"></script>
 <link rel="stylesheet" href="3d/armory.css">
 <link rel="stylesheet" href="3d/ui/hero-select.css">
-<script src="3d/equipment.js?v=4"></script>
+<script src="3d/equipment.js?v=5"></script>
 <script src="3d/chronicle.js"></script>
 <script src="3d/character-preview.js?v=13"></script>
 <script src="3d/relic-art.js"></script>
 <script src="3d/armory.js"></script>
-<script src="3d/progression.js?v=5"></script>
+<script src="3d/progression.js?v=6"></script>
 <script>
 'use strict';
 /* DOMAIN START */
@@ -466,7 +468,10 @@ function render(attackPreview=false) {
     card.type='button';card.className='character';card.style.setProperty('--portrait-color',c.color);
     card.setAttribute('aria-pressed',String(slot?record.id===slot.id:h.id===selectedId));
     card.setAttribute('aria-label',record.name+', level '+level+' '+h.className+', '+h.zone);
-    card.innerHTML=icon(c.icon);
+    const crest=document.createElement('img');
+    crest.className='portrait-crest';crest.alt='';
+    crest.src='3d/portraits/classes/'+h.className.toLowerCase()+'.webp';
+    card.append(crest);
     const label=document.createElement('span');
     label.className='character-name';label.textContent=record.name;
     card.append(label);
