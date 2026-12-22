@@ -3,14 +3,14 @@
 window.Warband = (() => {
   const key = 'dk3_warband_v1';
   const selectedKey = 'dk3_selected_hero';
-  const styles = ['Original', 'Sweep', 'Topknot', 'Braids'];
+  const styles = ['Original', 'Sweep', 'Topknot', 'Braids', 'Crop', 'Bob', 'Ponytail', 'Curls', 'Long waves'];
   const colors = {
-    hair: ['#492c27', '#221e30', '#b74925', '#e6ae52', '#ece4fe', '#6441a4'],
+    hair: ['#492c27', '#221e30', '#b74925', '#e6ae52', '#ece4fe', '#6441a4', '#7d4632', '#db8a9b', '#258783', '#485e90'],
     skin: ['', '#ffdab2', '#e4a16b', '#ba744c', '#865035', '#573328'],
     armor: ['', '#ca4555', '#3572c9', '#248677', '#894cc2', '#efaf46']
   };
   function appearance(value = {}) {
-    return Object.fromEntries(Object.entries({style: styles, ...colors}).map(([k, choices]) =>
+    return Object.fromEntries(Object.entries({gender:['Male','Female'],style: styles, ...colors}).map(([k, choices]) =>
       [k, Number.isInteger(value?.[k]) && value[k]>=0 && value[k]<choices.length ? value[k] : 0]));
   }
   function list() {

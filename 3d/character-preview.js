@@ -14,11 +14,9 @@ window.CharacterPreview = (() => {
     'Knight.glb', 'Barbarian.glb', 'Rogue.glb', 'Rogue_Hooded.glb', 'Mage.glb',
     'Skeleton_Minion.glb', 'Skeleton_Warrior.glb'
   ]);
-  // Combat-ready showcase loops: aim the crossbow and raise the staff instead
-  // of starting the ranged heroes in the authored arms-down idle.
-  const SHOWCASE = {
-    crossbow: { clip: '2H_Ranged_Shoot', from: 0.22, to: 0.62 },
-    staff: { clip: 'Spellcast_Raise', from: 0.33, to: 0.67 }
+  const attacks = {
+    Knight:'1H_Melee_Attack_Slice_Horizontal', Reaver:'2H_Melee_Attack_Chop',
+    Rogue:'Dualwield_Melee_Attack_Slice', Archer:'2H_Ranged_Shoot', Mage:'Spellcast_Shoot'
   };
   const cache = new Map();
   let renderer, scene, camera, loader, active = null, selected = null;
@@ -149,21 +147,23 @@ window.CharacterPreview = (() => {
     for (const shell of outlines) materials.add(shell.material);
     const mixer = new THREE.AnimationMixer(root);
     const idle = gltf.animations.find(clip => clip.name === 'Idle');
-    const showcase = SHOWCASE[spec.weapon];
-    const source = showcase && gltf.animations.find(clip => clip.name === showcase.clip);
-    let loop = idle;
-    if (source) {
-      const fps = 30;
-      const start = Math.round(source.duration * showcase.from * fps);
-      const end = Math.round(source.duration * showcase.to * fps);
-      loop = THREE.AnimationUtils.subclip(source, 'Showcase', start, end, fps);
-    }
-    if (loop) {
-      const action = mixer.clipAction(loop);
+    if (idle) {
+      const action = mixer.clipAction(idle);
       action.setLoop(THREE.LoopRepeat);
       action.play();
+      const strike = spec.attackPreview && gltf.animations.find(c => c.name === attacks[spec.className]);
+      if (strike && !reducedMotion.matches) {
+        const attack = mixer.clipAction(strike);
+        attack.setLoop(THREE.LoopOnce, 1);
+        attack.clampWhenFinished = true;
+        attack.play();
+        action.stop();
+        mixer.addEventListener('finished', () => {
+          action.reset().play().crossFadeFrom(attack, .16, false);
+        });
+      }
     }
-    mixer.update(0.15);
+    mixer.update(spec.attackPreview ? 0 : 0.15);
     root.updateMatrixWorld(true);
     const skins = new Set();
     root.traverse(o => { if (o.isSkinnedMesh) skins.add(o.skeleton); });
@@ -211,6 +211,56 @@ window.CharacterPreview = (() => {
     previousTime = 0;
     if (renderer && !paused && !document.hidden && !contextLost) {
       animationFrame = requestAnimationFrame(tick);
+    }
+  }
+
+  // Draw one option at a time using the stage context and cached class assets.
+  async function colorTiles(spec, key, row) {
+    initialize();
+    const [model, donor] = await Promise.all([loadModel(spec.model),loadModel('Knight.glb')]);
+    const studio = new THREE.Scene();
+    for (const light of scene.children.filter(o=>o.isLight)) {
+      const copy=light.clone();
+      copy.castShadow=false;
+      studio.add(copy);
+    }
+    const lens=new THREE.OrthographicCamera(-1,1,1,-1,.01,20);
+    for(const [index,button] of [...row.querySelectorAll('button')].entries()){
+      await new Promise(requestAnimationFrame);
+      if(!row.isConnected || contextLost)return;
+      const look={...spec.look,[key]:index};
+      if(key==='hair'&&!look.style)look.style=1;
+      const hero=makeInstance(model,{...spec,look},donor);
+      const viewport=renderer.getViewport(new THREE.Vector4());
+      try{
+        studio.add(hero.root);
+        const head=hero.root.getObjectByName('WarbandPortrait');
+        const center=new THREE.Vector3(0,1.25,0);
+        lens.zoom=.69;
+        if(head && key!=='armor'){
+          head.geometry.computeBoundingBox();
+          const bounds=head.geometry.boundingBox.clone().applyMatrix4(head.matrixWorld);
+          bounds.getCenter(center);
+          const size=bounds.getSize(new THREE.Vector3());
+          center.y-=size.y*.12;
+          lens.zoom=1.48/Math.max(size.x,size.y);
+        }
+        lens.position.copy(center).add(new THREE.Vector3(2.4,1,7));
+        lens.lookAt(center);lens.updateProjectionMatrix();
+        const side=Math.min(canvas.width,canvas.height,180);
+        renderer.setViewport(0,0,side/renderer.getPixelRatio(),side/renderer.getPixelRatio());
+        renderer.render(studio,lens);
+        const tile=document.createElement('canvas');
+        tile.width=tile.height=144;
+        tile.setAttribute('aria-hidden','true');
+        tile.getContext('2d').drawImage(canvas,0,canvas.height-side,side,side,0,0,144,144);
+        button.prepend(tile);
+      }finally{
+        renderer.setViewport(viewport);
+        studio.remove(hero.root);
+        hero.dispose();
+        renderer.render(scene,camera);
+      }
     }
   }
 
@@ -288,7 +338,7 @@ window.CharacterPreview = (() => {
     if (selected) select(selected);
   });
   return {
-    select, zoom,
+    select, zoom, colorTiles,
     setPaused(value) { paused = !!value; resume(); },
     get model() { return active; },
     get renderer() { return renderer; },

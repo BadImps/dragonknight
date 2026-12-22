@@ -26,7 +26,7 @@ test('the server keeps the hub open and caps it above the co-op room', () => {
   const server = read('server/index.js');
   assert.match(server, /const MAX_HUB_PLAYERS = 12/);
   assert.match(server, /if \(this\.started && !hub\) return 'Match already started'/);
-  assert.match(server, /t: 'started', mode: this\.mode/);
+  assert.match(server, /t: 'started', appearances: .*mode: this\.mode/);
   assert.match(server, /late: true/);
   assert.match(server, /chat\(client, message\)/);
 });

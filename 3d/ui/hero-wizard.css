@@ -1,0 +1,79 @@
+#app #selectionPanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr);gap:8px 18px}
+#selectionPanel .hero-header{grid-area:1/1}
+#selectionPanel .hero-identity{grid-area:2/1}
+#selectionPanel #modelStage{grid-area:3/1;min-height:0}
+#selectionPanel .utility-row,#wizard .roster-label,#wizard #battlefieldTile,#wizard .campaign-status,#wizard [hidden]{display:none!important}
+#wizard{grid-area:1/2/4/3;display:grid;grid-template-rows:auto 4px minmax(0,1fr) auto;gap:10px;min-height:0;text-align:left}
+#stepCount{color:#efbf7c;font:600 12px var(--ui);letter-spacing:.14em;text-transform:uppercase}
+#stepTitle{font:800 clamp(16px,2.6vw,22px)/1.24 var(--display);margin:2px 0 0;color:#fff0d5}
+#track{display:flex;gap:5px}
+#track i{flex:1;background:#655165;border-radius:4px}
+#track .lit{background:linear-gradient(90deg,#d89341,#ffe5a5)}
+#choices{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:10px}
+#selectionPanel #wizard .menu-actions{grid-area:auto;display:flex;gap:8px;margin:0;padding:0}
+#wizard #back{order:-1;flex:0 0 32%}
+#wizard #nextStep{background:linear-gradient(#ffe6a6,#efab51);color:#321c22}
+#wizard #nameEntry,#wizard #palettes{margin:auto 0;width:100%;padding:5px;box-sizing:border-box}
+#wizard .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:5px 0}
+#wizard .swatches strong{grid-column:1/-1}
+#wizard .swatches button{border-radius:10px;min-width:0;width:100%;height:clamp(34px,6vh,52px);padding:1px;color:#ffebc8;background-color:#493349;border:1px solid #f3c88070;font:600 14px var(--ui)}
+#wizard .swatches button[aria-pressed=true]:not(:empty){background:linear-gradient(#ffe2a2,#edac58);color:#301e27}
+#wizard #swatch-style{grid-template-columns:repeat(4,1fr)}
+#wizard #swatch-gender{grid-template-columns:1fr 1fr}
+#wizard #swatch-skin,#wizard #swatch-armor{grid-template-columns:repeat(3,1fr)}
+#wizard .swatches strong{display:none}
+@media(max-height:430px){
+ #wizard{gap:6px}
+ #wizard .swatches{gap:7px;margin:2px 0 7px}
+ #wizard .swatches button{height:32px}
+}
+@media(orientation:portrait){
+ #app #selectionPanel{grid-template-columns:1fr;grid-template-rows:auto auto minmax(100px,1fr) min(340px,49dvh)}
+ #wizard{grid-area:4/1;gap:7px}
+ #wizard .swatches{gap:8px;margin:4px 0}
+ #wizard .swatches button{height:clamp(30px,4.5dvh,40px);font-size:12px}
+}
+#wizard #rosterList{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));
+ flex:1;min-height:0;max-height:320px;margin:auto 0;gap:8px;padding:2px
+}
+#wizard #rosterList .character,#wizard #swatch-gender button{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+ min-height:0;min-width:0;padding:4px;position:relative;text-align:center;
+ background:radial-gradient(ellipse at top,#60415b,#291e35 90%);
+ border:1px solid #936c61;border-radius:14px;color:#ffedcf
+}
+#wizard #rosterList .character{grid-column:span 2}
+#wizard #rosterList .character:nth-child(4){grid-column:2/span 2}
+#wizard #swatch-gender button{height:clamp(80px,17dvh,140px);font-size:17px}
+#wizard #rosterList svg,#wizard #swatch-gender svg{
+ height:55%;width:60%;max-height:70px;min-height:0;color:var(--portrait-color,#ffe0a2);
+ fill:currentColor;fill-opacity:.12;stroke-width:1.6;filter:drop-shadow(0 2px 3px #190e23)
+}
+#wizard #rosterList .character[aria-pressed=true],#wizard #swatch-gender button[aria-pressed=true]{
+ background:radial-gradient(ellipse at top,#a5673d,#482636);border-color:#ffe397;
+ box-shadow:inset 0 0 0 1px #ffc36a,inset 0 0 18px #ffb53535;outline:none
+}
+#wizard #rosterList .character[aria-pressed=true]::after,#wizard #swatch-gender button[aria-pressed=true]::after{
+ content:'✓';position:absolute;right:6px;top:6px;width:16px;border-radius:50%;background:#ffda89;color:#41212d;font:bold 12px/16px sans-serif
+}
+#wizard #rosterList .character-name{font:600 clamp(13px,2.1dvh,18px)/1.1 var(--ui)}
+
+#wizard:not([data-step="1"]) #palettes{height:100%;max-height:320px;min-height:0}
+#wizard :is(#swatch-style,#swatch-hair,#swatch-skin,#swatch-armor){height:100%;margin:0;grid-template-rows:repeat(2,minmax(0,1fr))}
+#wizard :is(#swatch-style,#swatch-hair,#swatch-skin,#swatch-armor) button{
+ height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:4px 1px;gap:2px;font:600 clamp(11px,1.8dvh,15px)/1.1 var(--ui);
+ background:radial-gradient(ellipse at top,#78516b,#291e35);color:#fff1d8
+}
+#wizard :is(#swatch-style,#swatch-hair,#swatch-skin,#swatch-armor) canvas{min-height:0;flex:1;width:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #180c20aa)}
+#wizard :is(#swatch-style,#swatch-hair,#swatch-skin,#swatch-armor) button[aria-pressed=true]{background:radial-gradient(ellipse at top,#ba824c,#532939);color:#ffe79c}
+
+@media(orientation:portrait){
+ #wizard :is(#swatch-style,#swatch-hair,#swatch-skin,#swatch-armor) button{font-size:clamp(10px,3vw,14px);white-space:nowrap}
+}
+
+#wizard .swatches button span::before{content:'';display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--dye);margin-right:4px;border:1px solid #ffffff80}
+#wizard #swatch-hair button span{font-size:clamp(10px,1.55vw,13px);white-space:normal;line-height:1}
+#wizard #swatch-hair{column-gap:5px}
+@media(max-width:440px){#wizard #swatch-hair button span::before{display:none}}

@@ -108,7 +108,8 @@ test('a hub portal sends only the ready party to its own configured arena', asyn
   const { clients: [leader, ally, third, observer], server } = await setup(t, 4);
   const { room } = await request(leader, { t: 'join' }, 'joined');
   await request(leader, { t: 'start' }, 'started');
-  for (const c of [ally, third, observer]) await request(c, { t: 'join', room }, 'started');
+  const look={gender:1,style:8,skin:5,hair:9,armor:4};
+  for (const c of [ally, third, observer]) await request(c, { t: 'join', room, look:c===ally?look:undefined }, 'started');
   const positions = [...server.rooms.get(room).world.players.values()].map(p => `${p.x.toFixed(2)},${p.z.toFixed(2)}`);
   assert.equal(new Set(positions).size, 4, 'a fourth hero should not spawn inside the host');
   const portal = (c, action, type = 'portal', data = {}) =>
@@ -131,6 +132,8 @@ test('a hub portal sends only the ready party to its own configured arena', asyn
   const launch = next(ally, 'started');
   await portal(leader, 'launch', 'started');
   const run = await launch;
+  assert.equal(run.appearances.length,3);
+  assert.deepEqual(run.appearances.find(p=>p.id===ally.id).look,look);
   assert.deepEqual([run.mode, run.mapId, run.difficulty], ['coop', 'forge', 'Hard']);
   assert.notEqual(ally.room, room);
   assert.equal(server.rooms.get(ally.room).world.players.size, 3);

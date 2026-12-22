@@ -105,11 +105,12 @@ test('saving a hero returns home before entering the world', () => {
     assert.ok(hero.map, hero.id + ' has an in-game map');
   }
 });
-test('Back returns directly to the game home', () => {
+test('Wizard Back steps through choices and Cancel returns to saved heroes', () => {
   const html = fs.readFileSync(file, 'utf8');
   const handler = html.match(/\$\('back'\)\.onclick=\(\)=>\{([\s\S]*?)\n\};/)?.[1] || '';
   assert.ok(handler, 'Back handler exists');
-  assert.match(handler, /returnHome\(\)/);
+  assert.match(handler, /showStep\(step-1\)/);
+  assert.match(handler, /else savedHeroes\(\)/);
   assert.match(html, /new URL\('mobile\.html', location\.href\)/);
   assert.doesNotMatch(html, /You are at the character-selection screen/, 'no stale "already here" notice');
   assert.doesNotMatch(html, /historyIds/, 'removed the old roster-only back stack');

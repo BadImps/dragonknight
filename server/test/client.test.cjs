@@ -79,11 +79,11 @@ test('the lobby shares selected heroes, map and cosmetics with every socket',asy
     await joined;
   }
   const changed=players.map(p=>next(p,'lobby',m=>m.players[1]?.loadout==='sentinel'));
-  players[1].hero({loadout:'sentinel',level:9,look:{armor:3,hair:200},bag:[{worn:true,slot:1,tier:3,element:2}]});
+  players[1].hero({loadout:'sentinel',level:9,look:{gender:1,style:8,skin:5,armor:3,hair:200},bag:[{worn:true,slot:1,tier:3,element:2}]});
   for(const m of await Promise.all(changed)){
     assert.equal(m.mapId,'winterfell');
     assert.deepEqual(m.players.map(p=>p.id),players.map(p=>p.id));
-    assert.deepEqual(m.players[1].look,{style:0,skin:0,hair:0,armor:3});
+    assert.deepEqual(m.players[1].look,{gender:1,style:8,skin:5,hair:0,armor:3});
     assert.equal(m.players[1].level,9);
     assert.equal(m.players[1].bag[0].tier,3);
   }

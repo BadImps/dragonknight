@@ -21,7 +21,7 @@
     const number = (n, max) => Number.isInteger(n) && n > 0 && n <= max ? n : 0;
     const loadout = ['classic','auric','auricf','scout','sentinel'].includes(data.loadout) ? data.loadout : 'classic';
     const look = {};
-    for (const key of ['style','skin','hair','armor']) look[key] = number(data.look?.[key], key === 'style' ? 3 : 5);
+    for (const [key,max] of Object.entries({gender:1,style:8,skin:5,hair:9,armor:5})) look[key]=number(data.look?.[key],max);
     const bag = [];
     for (const slot of [0,1]) {
       const item = Array.isArray(data.bag) && data.bag.find(i => i?.slot === slot && i.worn === true);
@@ -197,7 +197,7 @@
         send(client, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId, token: client.token, resumed });
         if (!this.started) return this.lobby();
         send(client, {
-          t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, mapId: this.mapId, difficulty: this.difficulty,
+          t: 'started', appearances: [...this.clients.values()].map(p=>({id:p.id,...appearance(p)})), mode: this.mode, serverTime:Date.now(), skies:this.world.skies, mapId: this.mapId, difficulty: this.difficulty,
           activity: this.world.activity, seed: this.world.seed,
           tickRate: 1000 / TICK_MS, late: true, resumed,
         });
@@ -361,7 +361,7 @@
         if (this.mode === 'coop') Sim.startRun(this.world);
         this.started = true;
         this.tickCount = 0;
-        this.broadcast({ t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, seed, mapId: this.mapId,
+        this.broadcast({ t: 'started', appearances: [...this.clients.values()].map(p=>({id:p.id,...appearance(p)})), mode: this.mode, serverTime:Date.now(), skies:this.world.skies, seed, mapId: this.mapId,
           difficulty: this.difficulty, activity: this.world.activity, tickRate: 1000 / TICK_MS });
         this.timer = timers.setInterval(() => this.tick(), TICK_MS);
         if (this.mode === 'hub') this.portalState();

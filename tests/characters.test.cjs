@@ -99,11 +99,13 @@ test('archer crossbow and mage staff keep only the authored ranged weapon', () =
   assert.ok(mage.hand.getObjectByName('2H_Staff'));
   assert.equal(mage.hand.getObjectByName('Spellbook'), undefined);
 });
-test('archer and mage stages loop combat-ready weapon poses', () => {
+test('archer and mage play one attack and return to idle', () => {
   const preview = fs.readFileSync(require('node:path').join(__dirname, '../3d/character-preview.js'), 'utf8');
-  assert.match(preview, /crossbow: \{ clip: '2H_Ranged_Shoot'/);
-  assert.match(preview, /staff: \{ clip: 'Spellcast_Raise'/);
-  assert.match(preview, /THREE\.AnimationUtils\.subclip/, 'uses a bounded showcase loop');
+  assert.match(preview, /Archer:'2H_Ranged_Shoot'/);
+  assert.match(preview, /Mage:'Spellcast_Shoot'/);
+  assert.match(preview, /spec\.attackPreview/);
+  assert.match(preview, /attack\.setLoop\(THREE\.LoopOnce, 1\)/);
+  assert.match(preview, /'finished'[\s\S]*action\.reset\(\)\.play\(\)\.crossFadeFrom\(attack/);
 });
 test('toon skinning is enabled on animated surfaces and outline shells', () => {
   const context = { THREE, window: {} };

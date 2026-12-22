@@ -424,7 +424,7 @@
       roomStage?.emote(event.id,player.emote);
     });
     c.on('appearance', message => {
-      if (c===client && inMatch) matchLooks=new Map(message.players.map(p=>[p.id,p]));
+      if (c===client && inMatch) setMatchLooks(message.players);
     });
     c.on('skies',message=>{if(c===client)c.skyPlan=message.skies;});
     c.on('started', message => {
@@ -713,6 +713,12 @@
   let combat, budget;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let matchLooks = new Map();
+  function setMatchLooks(players) {
+    // Compare once per roster change, never serialize equipment on every frame.
+    matchLooks = new Map(players.map(p=>[p.id,{
+      ...p, signature:JSON.stringify([p.loadout,p.look,p.finish,p.bag])
+    }]));
+  }
   const playerEntries = new Map(), enemyEntries = new Map(), labelEls = new Map();
 
   function initRenderer() {
@@ -926,6 +932,7 @@
   function removeEntry(entry) {
     if(entry.dispose){entry.dispose();return;}
     entry.beam?.material.dispose();
+    entry.uniformMap?.dispose();
     scene.remove(entry.wrap);
     entry.mixer.stopAllAction();
     entry.mixer.uncacheRoot(entry.root);
@@ -942,6 +949,12 @@
     for (const player of state.players) {
       seen.add(player.id);
       let entry = playerEntries.get(player.id);
+      const cosmetic=matchLooks.get(player.id);
+      if(entry && (entry.loadout!==player.loadout || entry.signature!==cosmetic?.signature)){
+        removeEntry(entry);
+        playerEntries.delete(player.id);
+        entry=null;
+      }
       if (!entry) {
         const model = models[PLAYER_MODELS[player.loadout] || 'knight'];
         if (!model) continue;
@@ -952,7 +965,15 @@
             if (!child.isBone && !(PLAYER_WEAPONS[player.loadout] || PLAYER_WEAPONS.classic).includes(child.name)) slot.remove(child);
           }
         });
-        const cosmetic=matchLooks.get(player.id);
+        entry.loadout=player.loadout;
+        entry.signature=cosmetic?.signature;
+        if(player.loadout==='auricf'){
+          entry.root.traverse(o=>{
+            if(!o.isMesh||!o.material.map)return;
+            entry.uniformMap ||= Toon.blackUniform(o.material.map);
+            if(entry.uniformMap)o.material.map=entry.uniformMap;
+          });
+        }
         if(cosmetic?.loadout===player.loadout){
           dressHero(entry.root,cosmetic.look);
           Equipment.paint(entry.root,cosmetic);
@@ -1248,7 +1269,8 @@
 
   /* ---------------- match lifecycle ---------------- */
   function beginMatch(message) {
-    if(lastLobby)matchLooks=new Map(lastLobby.players.map(p=>[p.id,p]));
+    if(message.appearances || lastLobby) setMatchLooks(message.appearances || lastLobby.players);
+    else if(!message.resumed) matchLooks.clear();
     hideLobby();
     activity=message.activity||'arena';
     $('company').close();$('incoming').replaceChildren();$('socialNotice').textContent='';

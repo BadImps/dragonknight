@@ -162,7 +162,7 @@ test('each hero HUD theme maps to its named ability glyph', () => {
   ]) {
     assert.match(game, new RegExp(id + ':\\s*\\{[^}]*ability: \\x27' + glyph + '\\x27,\\s*name: \\x27' + name + '\\x27'));
   }
-  assert.match(game, /buildPlayerCharacter\(\);\n  applyHudTheme\(\);/);
+  assert.match(game, /buildPlayerCharacter\(\);\r?\n  applyHudTheme\(\);/);
   assert.match(game, /glyph\.setAttribute\('href', '#' \+ theme\.ability\);/);
 });
 
@@ -173,7 +173,7 @@ test('the ability button counts down the duration, then the greyed-out cooldown'
   assert.match(game, /abilityBtnEl\.classList\.toggle\('cooling', cooling\);/);
   assert.match(game, /const text = ability \? String\(Math\.ceil\(ability\.left\)\)/);
   assert.match(game, /: abilityCd > 0 \? String\(Math\.ceil\(abilityCd\)\) : '';/);
-  assert.match(game, /abilityCd = Math\.max\(0, abilityCd - dt\);\n  refreshAbilityButton\(\);/);
+  assert.match(game, /abilityCd = Math\.max\(0, abilityCd - dt\);\r?\n  refreshAbilityButton\(\);/);
 });
 
 test('the ability cooldown ticks down so an ability can be cast again', () => {

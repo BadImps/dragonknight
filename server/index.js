@@ -101,7 +101,7 @@ class Room {
     send(client.ws, { t: 'joined', id: client.id, room: this.code, hostId: this.hostId, token: client.token, resumed });
     if (!this.started) return this.lobby();
     send(client.ws, {
-      t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, mapId: this.mapId, difficulty: this.difficulty,
+      t: 'started', appearances: [...this.clients.values()].map(p=>({id:p.id,...appearance(p)})), mode: this.mode, serverTime:Date.now(), skies:this.world.skies, mapId: this.mapId, difficulty: this.difficulty,
       activity: this.world.activity,
       seed: this.world.seed, tickRate: 1000 / TICK_MS, late: true, resumed,
     });
@@ -276,7 +276,7 @@ class Room {
     this.started = true;
     this.tickCount = 0;
     this.broadcast({
-      t: 'started', mode: this.mode, serverTime:Date.now(), skies:this.world.skies, seed, mapId: this.mapId, difficulty: this.difficulty,
+      t: 'started', appearances: [...this.clients.values()].map(p=>({id:p.id,...appearance(p)})), mode: this.mode, serverTime:Date.now(), skies:this.world.skies, seed, mapId: this.mapId, difficulty: this.difficulty,
       activity: this.world.activity,
       tickRate: 1000 / TICK_MS,
     });
