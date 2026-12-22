@@ -1,6 +1,7 @@
 package com.dragonknight.offline;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
@@ -16,6 +17,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.JavascriptInterface;
 
 import java.io.ByteArrayInputStream;
@@ -24,6 +27,7 @@ import java.util.Collections;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
+    private static final int PORTRAIT_PICKER = 7401;
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String GAME_PREFIX = "/game/";
     private static final String START_URL = "https://" + ASSET_HOST + GAME_PREFIX + "mobile.html";
@@ -31,6 +35,14 @@ public final class MainActivity extends Activity {
     private NearbyGames nearbyGames;
     private HostServer hostServer;
     private final LanClients lan = new LanClients();
+    private ValueCallback<Uri[]> portraitPicker;
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=PORTRAIT_PICKER)return;
+        if(portraitPicker!=null)portraitPicker.onReceiveValue(resultCode==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);
+        portraitPicker=null;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,12 +59,22 @@ public final class MainActivity extends Activity {
         }
 
         game = new WebView(this);
+        game.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,WebChromeClient.FileChooserParams params){
+                if(portraitPicker!=null)portraitPicker.onReceiveValue(null);
+                portraitPicker=callback;
+                Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("image/*");
+                startActivityForResult(picker,PORTRAIT_PICKER);
+                return true;
+            }
+        });
         game.setBackgroundColor(Color.rgb(14, 13, 20));
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
+        settings.setAllowContentAccess(true);
         // Co-op prototype connects to LAN servers over ws://; public servers should use wss://.
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         game.addJavascriptInterface(new GameControls(), "DragonknightNative");

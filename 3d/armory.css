@@ -157,3 +157,10 @@ body:not(.inGame) .loot-notice:not([hidden]) {display:none}
   .arm-grid {max-height:max(59px,calc(96dvh - 305px))}
   .arm-frame::before {max-width:205px}
 }
+ .arm-salvage-guide{margin:4px 0 8px;padding:9px;border:1px solid #c9a36b55;border-radius:10px;background:#201a29;color:#f7e8cb}
+ .arm-salvage-guide summary{cursor:pointer;color:#ffdfa0;font-weight:700}
+ .arm-salvage-guide table{width:100%;margin-top:8px;border-collapse:collapse;font-size:clamp(10px,2.7vw,13px)}
+ .arm-salvage-guide th,.arm-salvage-guide td{padding:5px 4px;border-top:1px solid #c9a36b35;text-align:left;vertical-align:top}
+ .arm-salvage-guide th{color:#f9d79c}
+ .armory.read-only .arm-grid,.armory.read-only .arm-salvage-guide{display:none}
+ .armory.read-only .arm-head{color:#f9d79c}

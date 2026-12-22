@@ -33,8 +33,9 @@ window.LobbyHome = (() => {
         <nav class="right">
           <button id="btn-coop">${icon('users-round')}Party<span id="home-count">+</span></button>
           <button id="btn-quests">${icon('scroll-text')}Quests<span class="new" hidden></span></button>
-          ${tile('btn-options','settings','Settings')}
+          <button id="btn-guild">${icon('guild')}<span>My Guild</span></button>
         </nav>
+        <button class="settings-icon" id="btn-options" aria-label="Settings" title="Settings">${icon('settings')}</button>
         <div class="bottom">
           ${online?'<div class="surface emotes"><button id="emote-self" aria-label="Inspect your hero"><img alt=""><span></span></button>'+emotes()+'</div>':''}
           <button class="surface rank" id="home-inspect"><span><b id="home-rank"></b><small id="home-progress"></small></span><span class="lobby-track"><em id="home-xp"></em></span></button>
@@ -80,6 +81,8 @@ window.LobbyHome = (() => {
     }
     function inspect(p){
       if(!p)return;
+      const hero=p.self?Warband.selected():p;
+      if(hero){openArmory(hero,!p.self);return;}
       panel(p.name);
       line(LobbyStage.classes[p.loadout]+' · Level '+(p.level||1));
       line(p.status);
@@ -125,6 +128,7 @@ window.LobbyHome = (() => {
       sigil.onclick=()=>{hero.avatar=wardenImage;if(!Warband.save(hero))return line('Could not save portrait.');changed(hero)};faces.append(sigil);
       const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Upload custom portrait';
       const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
+      file.setAttribute('aria-label','Choose a custom portrait from your device');
       file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(f.size>350*1024)return line('Choose an image under 350 KB so it shares smoothly in co-op.');
         const reader=new FileReader();reader.onload=()=>{hero.avatar=String(reader.result);if(Warband.save(hero))changed(hero);};reader.readAsDataURL(f)};
       upload.append(file);faces.append(upload);body.append(faces);
@@ -225,13 +229,10 @@ window.LobbyHome = (() => {
         body.append(select);
       }
     }
-    function armory(){
-      const me=roster.find(p=>p.self);
-      // Preview the starter without creating a save or editing a network player.
-      const hero=Warband.selected()||{
-        name:me?.name||'Knight',loadout:me?.loadout||'classic',look:me?.look,xp:0,bag:[]
-      };
-      panel('Armory');
+    function openArmory(hero,readOnly=false){
+      if(!hero)return;
+      if(readOnly)hero={...hero,bag:(hero.bag||[]).filter(item=>item.worn)};
+      panel(readOnly?hero.name+"'s Armory":'Armory');
       const spec={
         name:hero.name,
         className:LobbyStage.classes[hero.loadout]||'Knight',
@@ -243,6 +244,8 @@ window.LobbyHome = (() => {
         legacyArmory(hero); return;
       }
       window.Armory.mount(body,hero,spec,{
+        readOnly,
+        restore:readOnly?()=>{const local=Warband.selected();if(local)CharacterPreview.select({...local,name:local.name,bag:local.bag});}:undefined,
         onChange(){
           if(online)actions.changeHero(hero);
           else actions.refresh();
@@ -252,6 +255,10 @@ window.LobbyHome = (() => {
           return GameProgress.save(progress);
         }
       });
+    }
+    function armory(){
+      const me=roster.find(p=>p.self);
+      openArmory(Warband.selected()||{name:me?.name||'Knight',loadout:me?.loadout||'classic',look:me?.look,xp:0,bag:[]});
     }
     function forge(){
       panel('Forge');
@@ -399,6 +406,7 @@ window.LobbyHome = (() => {
       if(online)button('Room settings',()=>{dialog.close();actions.party()});
       button('Done',()=>dialog.close()).className='done';
     }
+    $('btn-guild').onclick=()=>{panel('My Guild');line('Guilds are coming soon. Your heroes and their banners will be able to gather here.');button('Done',()=>dialog.close()).className='done';};
     if(online)$('btn-new').onclick=()=>{
       panel('My Heroes');
       const saved=Warband.list();

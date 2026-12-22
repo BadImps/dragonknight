@@ -2,11 +2,11 @@
 window.Equipment = (() => {
   const tiers = ['Common','Uncommon','Rare','Epic','Legendary'];
   const salvageQuote=item=>{
-    const type=['helm','armor','gloves','weapon'].includes(slots[item?.slot])?slots[item.slot]:'other';
+    const slot=String(slots[item?.slot]||'').toLowerCase();
+    const type=['helm','armour','gloves','weapon'].includes(slot)?slot:'other';
     if(item?.tier===4)return {shards:15,cost:2000};
-    if(item?.tier===3)return {shards:['helm','armor','gloves','weapon'].includes(type)?3:2,cost:0};
-    if(item?.tier===2)return {shards:['armor','weapon'].includes(type)?3:2,cost:0};
-    return {shards:1,cost:0};
+    if(item?.tier===3)return {shards:['helm','armour','gloves','weapon'].includes(type)?3:2,cost:0};
+    return {shards:['helm','armour','weapon'].includes(type)?2:1,cost:0};
   };
   const hues = ['#d3d3d3','#7de6ab','#72caff','#ce9cff','#ffbd58'];
   const elements = ['Ember','Frost','Storm'];

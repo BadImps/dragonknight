@@ -22,6 +22,7 @@ window.Armory = (() => {
     const stage=document.getElementById('modelStage');
     const home=stage.parentNode, next=stage.nextSibling;
     const sheet=node(body,'div','armory');
+    if(options.readOnly)sheet.classList.add('read-only');
     const left=node(sheet,'div','arm-hero');
     const rank=Warband.rank(hero.xp);
     node(left,'strong','arm-name',hero.name);
@@ -36,6 +37,11 @@ window.Armory = (() => {
     detail.setAttribute('aria-live','polite');
     const heading=node(right,'div','arm-head');
     const grid=node(right,'div','arm-grid');
+    const guide=node(right,'details','arm-salvage-guide');
+    node(guide,'summary','','Salvage returns');
+    const table=node(guide,'table','');
+    table.innerHTML='<thead><tr><th>Item</th><th>Common · Uncommon · Rare</th><th>Epic</th><th>Legendary</th></tr></thead><tbody><tr><th>Helm · Armor · Weapon</th><td>2 shards</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr><tr><th>Gloves</th><td>1 shard</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr><tr><th>Other gear</th><td>1 shard</td><td>2 shards</td><td>15 shards · 2,000 gold</td></tr></tbody>';
+    guide.append(table);
     const status=node(right,'div','arm-status');
     status.setAttribute('role','status');
     const sorted=()=>bag.filter(i=>!i.worn).sort((a,b)=>b.tier-a.tier);
@@ -60,6 +66,7 @@ window.Armory = (() => {
       else if(gear.power(item)>gear.bonus(hero,slot))node(el,'b','arm-up','↑');
     }
     function change(item,action){
+      if(options.readOnly)return;
       if(item.worn||!bag.includes(item))return;
       const previous=gear.equipped(hero,item.slot);
       const index=bag.indexOf(item);
@@ -153,9 +160,11 @@ window.Armory = (() => {
       first.replaceChildren();last.replaceChildren();grid.replaceChildren();
       slotOrder.forEach((slot,i)=>tile(i<4?first:last,slot,gear.equipped(hero,slot)));
       const spare=sorted();
-      heading.textContent=`Backpack · ${spare.length} spare · ${bag.length}/24 total`;
-      for(const item of spare)tile(grid,item.slot,item);
-      if(!spare.length)node(grid,'span','arm-empty','No spare gear. Tap a slot to inspect it.');
+      heading.textContent=options.readOnly?'Equipped gear':`Backpack · ${spare.length} spare · ${bag.length}/24 total`;
+      if(!options.readOnly){
+        for(const item of spare)tile(grid,item.slot,item);
+        if(!spare.length)node(grid,'span','arm-empty','No spare gear. Tap a slot to inspect it.');
+      }
       summary.replaceChildren();
       const stats=options.stats?.()||[['Damage','+'+gear.bonus(hero,0)],['Defence','+'+gear.bonus(hero,1)+'%'],['Critical','+'+gear.bonus(hero,2)+'%']];
       for(const [label,value] of stats){

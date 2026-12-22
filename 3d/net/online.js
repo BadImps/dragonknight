@@ -361,7 +361,7 @@
     };
   }
   const profile=Warband.selected(),role=profile?.loadout||'classic';
-  $('partyFace').src='portraits/'+role+'.webp';
+  $('partyFace').src=profile?.avatar?.startsWith('data:image/')?profile.avatar:profile?.avatar?.startsWith('portraits/')?profile.avatar:'portraits/'+role+'.webp';
   $('partyClass').textContent=LobbyStage.classes[role]+' · Level '+Warband.rank(profile?.xp).level;
   document.querySelector('[data-emblem]').innerHTML=LobbyIcons['users-round'];
   const methods=[
@@ -536,7 +536,7 @@
       const item = document.createElement('li');
       const face=document.createElement('img'),label=document.createElement('span');
       const role=['classic','auric','auricf','scout','sentinel'].includes(player.loadout)?player.loadout:'classic';
-      face.src='portraits/'+role+'.webp';face.alt='';
+      face.src=player.avatar?.startsWith('data:image/')?player.avatar:player.avatar?.startsWith('portraits/')?player.avatar:'portraits/'+role+'.webp';face.alt='';
       label.textContent=player.name+(player.id===message.hostId?' · Host':'');
       const status=document.createElement('small');
       item.classList.toggle('is-ready',!!player.ready);
