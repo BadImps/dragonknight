@@ -106,15 +106,28 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
 .bio-fields b{margin-left:auto;color:#ffdb98;text-align:right}
 .home-dialog .bio-fields svg,.hero-rename svg,.bio-gear svg{width:20px;height:20px;color:#ffce77;vertical-align:middle}
 .home-dialog .bio-fields .relic-art svg{width:93%;height:93%;color:inherit}
-.hero-rename{display:grid;grid-template-columns:minmax(0,210px) auto;justify-content:center;align-items:center;padding:10px;gap:7px}
+.hero-rename{display:grid;grid-template-columns:minmax(0,1fr) auto auto;justify-content:center;align-items:center;padding:10px;gap:7px}
 .hero-rename input{box-sizing:border-box;width:100%;min-width:0;height:40px;padding:8px 10px;background:#17131f;border:1px solid #b38b65;border-radius:10px;color:#ffeed5;font:inherit}
+.hero-rename input{grid-column:1;grid-row:2}
 .home-dialog[open] .hero-rename button.done{margin:0;width:auto;min-height:40px;padding:7px 14px}
+.home-dialog[open] .hero-rename button.bio-gear{grid-column:3;grid-row:2;min-height:40px;padding:7px 10px}
+.hero-rename button.done{grid-column:2;grid-row:2}
 .hero-rename small{grid-column:1/-1;text-align:center}
 .hero-rename small:empty{display:none}
 .hero-rename i,.bio-gear i{margin-right:7px}
+@media(orientation:landscape){
+ .home-dialog[open]:has(.hero-bio) .home-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;align-items:stretch}
+ .home-dialog[open]:has(.hero-bio) .hero-bio{grid-area:1/1;min-height:0}
+ .home-dialog[open]:has(.hero-bio) .avatar-choices{grid-area:2/1;align-content:center;min-width:0;overflow:auto}
+ .home-dialog[open]:has(.hero-bio) .bio-fields{grid-area:1/2/4/3;min-width:0}
+ .home-dialog[open]:has(.hero-bio) .hero-rename{grid-area:3/1;align-self:end}
+}
 @media(orientation:portrait){
  .home-dialog[open]:has(.hero-bio) .home-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto}
+ .home-dialog[open]:has(.hero-bio) .hero-bio{grid-area:1/1}
+ .home-dialog[open]:has(.hero-bio) .avatar-choices{grid-area:3/1}
  .bio-fields{grid-area:2/1}
+ .home-dialog[open]:has(.hero-bio) .hero-rename{grid-area:4/1}
  .hero-bio img{width:22vw;max-width:96px}
 }
 @media(orientation:landscape) and (max-height:380px){

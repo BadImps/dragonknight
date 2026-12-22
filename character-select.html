@@ -494,7 +494,11 @@ function showInfo(title,build) {
 }
 function paragraph(parent,text) { const p=document.createElement('p');p.textContent=text;parent.append(p);return p; }
 function metalButton(parent,text,callback) { const b=document.createElement('button');b.className='btn ghost';b.textContent=text;b.onclick=callback;parent.append(b);return b; }
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
+  const dialog=b.closest('dialog');
+  if(dialog?.id==='infoDialog'&&dialog.classList.contains('saved-heroes')){dialog.close();returnHome();return;}
+  dialog?.close();
+});
 document.querySelectorAll('dialog').forEach(dialog=>{
   dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}});
   dialog.addEventListener('close',()=>{if(dialog.id==='confirmDialog')confirmCallback=null;});

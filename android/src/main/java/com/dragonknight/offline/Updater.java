@@ -2,6 +2,9 @@ package com.dragonknight.offline;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -9,7 +12,12 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.Gravity;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -44,17 +52,7 @@ final class Updater {
             toast(activity, "Preview builds update through your private download link.");
             return;
         }
-        activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
-            .setTitle("Check for updates")
-            .setItems(new String[]{"GitHub release", "Open GitHub in browser", "Local server"}, (dialog, index) -> {
-                if (index == 0) github(activity, "");
-                else if (index == 1) {
-                    try {
-                        activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/" + REPO + "/releases/latest")));
-                    } catch (Exception e) { toast(activity, "Could not open GitHub"); }
-                } else local(activity, manifestUrl);
-            }).show());
+        activity.runOnUiThread(() -> github(activity, ""));
     }
 
     private static void requestAccess(Activity activity) {
@@ -113,12 +111,16 @@ final class Updater {
                     String digest = asset.optString("digest", "");
                     if (!digest.matches("sha256:[0-9a-fA-F]{64}")) throw new IOException("Missing APK checksum");
                     String address = asset.getString("browser_download_url");
-                    activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
-                        .setTitle("Update available · v" + version)
-                        .setMessage("Current version v" + installed + "\nAvailable version v" + version + "\n\nDownload and install this update?")
-                        .setNegativeButton("Later", null)
-                        .setPositiveButton("Download", (d,w) -> download(activity,address,digest.substring(7),version,token.isEmpty()?null:token))
-                        .show());
+                    activity.runOnUiThread(() -> {
+                        AlertDialog prompt = new AlertDialog.Builder(activity)
+                            .setTitle("Update available · v" + version)
+                            .setMessage("Current version v" + installed + "\nAvailable version v" + version + "\n\nDownload and install this update?")
+                            .setNegativeButton("Later", null)
+                            .setPositiveButton("Download", (d,w) -> download(activity,address,digest.substring(7),version,token.isEmpty()?null:token))
+                            .create();
+                        prompt.show();
+                        styleDialog(prompt);
+                    });
                     return;
                 }
                 throw new IOException("No production APK attached to " + tag);
@@ -179,12 +181,29 @@ final class Updater {
         final Handler main = new Handler(Looper.getMainLooper());
         final ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
+        bar.setProgressTintList(ColorStateList.valueOf(0xffffd795));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff544255));
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(activity,22),dp(activity,20),dp(activity,22),dp(activity,18));
+        TextView title = new TextView(activity);
+        title.setText("Updating Dragonknight · v" + versionName);
+        title.setTextColor(0xffffdc9c);
+        title.setTextSize(20);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setTypeface(null,android.graphics.Typeface.BOLD);
+        TextView message = new TextView(activity);
+        message.setText("Downloading your update. Keep Dragonknight open until it finishes.");
+        message.setTextColor(0xffffefd6);
+        message.setTextSize(14);
+        message.setPadding(0,dp(activity,8),0,dp(activity,16));
+        content.addView(title,new LinearLayout.LayoutParams(-1,-2));
+        content.addView(message,new LinearLayout.LayoutParams(-1,-2));
+        content.addView(bar,new LinearLayout.LayoutParams(-1,dp(activity,8)));
         final AlertDialog dialog = new AlertDialog.Builder(activity)
-            .setTitle("Downloading v" + versionName)
-            .setMessage("Keep Dragonknight open until the download finishes.")
-            .setView(bar)
-            .setCancelable(false)
-            .show();
+            .setView(content).setCancelable(false).create();
+        dialog.show();
+        styleDialog(dialog);
         new Thread(() -> {
             File target = new File(activity.getCacheDir(), UpdateProvider.APK_NAME);
             try {
@@ -238,6 +257,30 @@ final class Updater {
                 });
             }
         }).start();
+    }
+
+    private static int dp(Context context,int value) {
+        return Math.round(value*context.getResources().getDisplayMetrics().density);
+    }
+
+    private static void styleDialog(AlertDialog dialog) {
+        Window window=dialog.getWindow();
+        if(window==null)return;
+        android.widget.TextView message=dialog.findViewById(android.R.id.message);
+        if(message!=null)message.setTextColor(0xffffefd6);
+        for(int id:new int[]{-1,-2,-3}){
+            android.widget.Button button=dialog.getButton(id);
+            if(button!=null)button.setTextColor(0xffffd795);
+        }
+        GradientDrawable background=new GradientDrawable();
+        background.setColor(0xff211827);
+        background.setCornerRadius(dp(dialog.getContext(),18));
+        background.setStroke(dp(dialog.getContext(),1),0xffd4aa64);
+        window.setBackgroundDrawable(background);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        WindowManager.LayoutParams attributes=window.getAttributes();
+        attributes.dimAmount=.62f;
+        window.setAttributes(attributes);
     }
 
     private static void install(Activity activity, File apk) {

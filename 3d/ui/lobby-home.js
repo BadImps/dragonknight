@@ -22,6 +22,7 @@ window.LobbyHome = (() => {
           <div class="wallet">
           <button class="surface" id="home-rewards" aria-label="Convert gold">${icon('coins')}<b id="home-coins"></b></button>
           <button class="surface" id="home-gems" aria-label="Convert shards">${icon('gem')}<b id="home-shards"></b></button>
+          <button class="settings-icon" id="btn-options" aria-label="Settings" title="Settings">${icon('settings')}</button>
           </div>
         </div>
         <button id="home-status"></button>
@@ -35,7 +36,6 @@ window.LobbyHome = (() => {
           <button id="btn-quests">${icon('scroll-text')}Quests<span class="new" hidden></span></button>
           <button id="btn-guild">${icon('guild')}<span>My Guild</span></button>
         </nav>
-        <button class="settings-icon" id="btn-options" aria-label="Settings" title="Settings">${icon('settings')}</button>
         <div class="bottom">
           ${online?'<div class="surface emotes"><button id="emote-self" aria-label="Inspect your hero"><img alt=""><span></span></button>'+emotes()+'</div>':''}
           <button class="surface rank" id="home-inspect"><span><b id="home-rank"></b><small id="home-progress"></small></span><span class="lobby-track"><em id="home-xp"></em></span></button>
@@ -126,12 +126,43 @@ window.LobbyHome = (() => {
       ctx.fillStyle='#fff2d5';ctx.font='bold 48px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('W',64,62);
       const wardenImage=art.toDataURL('image/png');sigil.append(art);sigil.setAttribute('aria-pressed',String(hero.avatar===wardenImage));
       sigil.onclick=()=>{hero.avatar=wardenImage;if(!Warband.save(hero))return line('Could not save portrait.');changed(hero)};faces.append(sigil);
-      const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Upload custom portrait';
-      const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';
+      const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Choose and crop portrait';
+      const file=document.createElement('input');file.type='file';file.accept='image/*';
       file.setAttribute('aria-label','Choose a custom portrait from your device');
-      file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(f.size>350*1024)return line('Choose an image under 350 KB so it shares smoothly in co-op.');
-        const reader=new FileReader();reader.onload=()=>{hero.avatar=String(reader.result);if(Warband.save(hero))changed(hero);};reader.readAsDataURL(f)};
+      file.onchange=()=>{const f=file.files?.[0];if(!f)return;
+        const reader=new FileReader();reader.onload=()=>openPortraitCrop(String(reader.result));reader.readAsDataURL(f)};
       upload.append(file);faces.append(upload);body.append(faces);
+      function openPortraitCrop(source){
+        const image=new Image();image.onload=()=>{
+          const overlay=document.createElement('section');overlay.className='portrait-crop-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','Crop hero portrait');
+          const card=document.createElement('div');card.className='portrait-crop-card';overlay.append(card);
+          const title=document.createElement('strong');title.textContent='Crop portrait';card.append(title);
+          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;canvas.className='portrait-crop-canvas';canvas.setAttribute('aria-label','Drag to position the crop');card.append(canvas);
+          const zoomLabel=document.createElement('label');zoomLabel.className='portrait-crop-zoom';zoomLabel.textContent='Zoom';
+          const zoom=document.createElement('input');zoom.type='range';zoom.min='1';zoom.max='3';zoom.step='.01';zoom.value='1';zoomLabel.append(zoom);card.append(zoomLabel);
+          const actions=document.createElement('div');actions.className='portrait-crop-actions';card.append(actions);
+          const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';
+          const use=document.createElement('button');use.type='button';use.textContent='Use portrait';use.className='crop-confirm';actions.append(cancel,use);
+          let dx=0,dy=0,drag=null;
+          const context=canvas.getContext('2d');
+          const draw=()=>{const base=Math.max(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight)*Number(zoom.value);
+            const w=image.naturalWidth*base,h=image.naturalHeight*base;context.clearRect(0,0,canvas.width,canvas.height);
+            context.drawImage(image,(canvas.width-w)/2+dx,(canvas.height-h)/2+dy,w,h)};
+          canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,dx,dy};canvas.setPointerCapture(e.pointerId)};
+          canvas.onpointermove=e=>{
+            if(!drag)return;
+            const rect=canvas.getBoundingClientRect();
+            const base=Math.max(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight)*Number(zoom.value);
+            const w=image.naturalWidth*base,h=image.naturalHeight*base;
+            dx=Math.max(-(w-canvas.width)/2,Math.min((w-canvas.width)/2,drag.dx+(e.clientX-drag.x)*canvas.width/rect.width));
+            dy=Math.max(-(h-canvas.height)/2,Math.min((h-canvas.height)/2,drag.dy+(e.clientY-drag.y)*canvas.height/rect.height));
+            draw();
+          };
+          canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};zoom.oninput=draw;draw();dialog.append(overlay);
+          cancel.onclick=()=>overlay.remove();use.onclick=()=>{const avatar=canvas.toDataURL('image/jpeg',.82);hero.avatar=avatar;overlay.remove();if(Warband.save(hero))changed(hero);else line('Could not save portrait.');};
+          cancel.focus();
+        };image.onerror=()=>line('Could not open that image. Choose a JPG, PNG or WebP portrait.');image.src=source;
+      }
       const fields=document.createElement('section');
       fields.className='bio-fields';fields.tabIndex=0;
       fields.setAttribute('aria-label','Hero details and equipment');
@@ -160,6 +191,8 @@ window.LobbyHome = (() => {
       price.className='bio-price';
       price.innerHTML=icon('coins')+fmt(cost)+' gold · +10,000 per rename';
       form.prepend(price);
+      const gear=button('',armory);gear.className='bio-gear';gear.type='button';gear.innerHTML=icon('backpack')+'Armory';
+      form.append(gear);
       submit.disabled=gold<cost;
       if(gold<cost)message.textContent='Earn '+fmt(cost-gold)+' more gold to rename this hero.';
       else if(online)message.textContent='Your party will see your new name.';
@@ -178,7 +211,6 @@ window.LobbyHome = (() => {
         if(!sent)body.querySelector('[role=status]').textContent='Name saved. Rejoin to update the disconnected party.';
       };
       body.append(form);
-      const gear=button('',armory);gear.className='bio-gear';gear.innerHTML=icon('backpack')+'Armory';
     }
     function changed(hero){
       dialog.close();
@@ -399,7 +431,7 @@ window.LobbyHome = (() => {
       choice('Weather',LobbyStage.weather,stage.state.weather,v=>stage.atmosphere(stage.state.time,v));
       if(actions.options)button('Game options',()=>{dialog.close();actions.options()});
       if(!online)button('Check for updates',()=>{
-        if(window.DragonknightNative?.checkForUpdates){document.getElementById('updateStatus').textContent='Checking your current version and the latest GitHub release…';document.getElementById('checkUpdatesBtn').click();}
+        if(window.DragonknightNative?.checkForUpdates){document.getElementById('updateStatus').textContent='Checking the latest GitHub release…';document.getElementById('checkUpdatesBtn').click();}
         else window.open('https://github.com/BadImps/dragonknight/releases/latest','_blank','noopener');
       });
       if(actions.quit)button('Quit game',()=>{dialog.close();actions.quit()});
