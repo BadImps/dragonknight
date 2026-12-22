@@ -18,6 +18,14 @@ test('portrait crop supports wheel, pinch, drag, slider and keyboard zoom and pa
   assert.match(js, /canvas\.tabIndex=0/);
 });
 
+test('the portrait tile edits the current portrait and can swap the image', () => {
+  const js = read('3d/ui/lobby-home.js');
+  assert.match(js, /upload\.textContent='Edit\/Add Portrait'/);
+  assert.match(js, /if\(!hero\.avatar\?\.startsWith\('data:image\/'\)\)return;[\s\S]*?openPortraitCrop\(hero\.avatar\)/);
+  assert.match(js, /swap\.textContent='Choose another'/);
+  assert.match(js, /overlay\.remove\(\);openPortraitCrop\(String\(reader\.result\)\)/);
+});
+
 test('the crop overlay and biography panel fit short landscape screens', () => {
   const lobby = read('3d/ui/lobby.css');
   assert.match(lobby, /\.home-dialog \.portrait-crop-overlay\{position:fixed;inset:0;/);

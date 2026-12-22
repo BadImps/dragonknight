@@ -165,17 +165,17 @@
 .home-dialog .hero-bio{display:grid;grid-template-columns:clamp(54px,13vw,92px) minmax(0,1fr);align-items:center;gap:12px;min-width:0}
 .home-dialog .hero-bio img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px}
 .home-dialog .hero-bio>div{min-width:0;overflow-wrap:anywhere}
-.home-dialog .avatar-choices{max-width:100%;overflow:hidden}
+.home-dialog .avatar-choices{max-width:100%;overflow-x:auto;overflow-y:hidden}
 .home-dialog .avatar-choices img{display:block;width:44px;height:44px;max-width:none;object-fit:cover;border-radius:9px}
 .home-dialog .avatar-choices canvas{display:block;width:44px;height:44px;border-radius:9px}
-.home-dialog .avatar-upload{max-width:100%;overflow-wrap:anywhere}
+.home-dialog .avatar-upload{flex:none;white-space:nowrap;max-width:none}
 .home-dialog .portrait-crop-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#100a18eF;backdrop-filter:blur(5px)}
 .home-dialog .portrait-crop-card{box-sizing:border-box;max-width:94vw;max-height:calc(100dvh - 24px);overflow:auto;width:min(92vw,430px);display:grid;justify-items:center;gap:12px;padding:18px;background:linear-gradient(145deg,#392838,#191522);border:1px solid #d4aa64;border-radius:18px;box-shadow:0 14px 50px #07040acc;color:#ffe7bf}
 .home-dialog .portrait-crop-card>strong{font:800 22px LobbyDisplay,Georgia,serif;color:#ffdc9c}
 .home-dialog .portrait-crop-canvas{width:min(64vw,300px,calc(100dvh - 190px));height:min(64vw,300px,calc(100dvh - 190px));border:2px solid #e8be79;border-radius:14px;touch-action:none;background:#211827}
 .home-dialog .portrait-crop-zoom{width:100%;display:flex;align-items:center;gap:12px}
 .home-dialog .portrait-crop-zoom input{flex:1;accent-color:#f2bc6a}
-.home-dialog .portrait-crop-actions{width:100%;display:flex;justify-content:flex-end;gap:9px}
+.home-dialog .portrait-crop-actions{width:100%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px}
 .home-dialog .portrait-crop-actions .crop-confirm{background:linear-gradient(#ffe6a6,#efab51);color:#321c22;border-color:#ffdf93}
 @media (orientation:landscape) and (max-height:520px){
  .home-dialog .portrait-crop-overlay{padding:8px}

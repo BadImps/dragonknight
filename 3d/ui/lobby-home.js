@@ -110,7 +110,7 @@ window.LobbyHome = (() => {
       const bar=bio.querySelector('progress');bar.max=rank.xpNext;bar.value=rank.xp;
       bio.querySelector('small').textContent=rank.xp+' / '+rank.xpNext+' XP';
       body.append(bio);
-      const backdrop=document.createElement('style');backdrop.textContent='.hero-bio img{object-fit:cover;border-radius:16px;width:92px;height:92px}.avatar-choices{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.avatar-choices button{padding:3px;border:1px solid #936c61;border-radius:11px;background:#2b2034}.avatar-choices button[aria-pressed=true]{border:2px solid #ffd88e}.avatar-choices img{width:48px;height:48px;object-fit:cover;border-radius:8px}.avatar-upload{padding:7px 10px;border:1px solid #936c61;border-radius:10px;cursor:pointer}.avatar-upload input{position:absolute;width:1px;height:1px;opacity:0}';body.append(backdrop);
+      const backdrop=document.createElement('style');backdrop.textContent='.hero-bio img{object-fit:cover;border-radius:16px;width:92px;height:92px}.avatar-choices{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;margin:10px 0}.avatar-choices button{padding:3px;border:1px solid #936c61;border-radius:11px;background:#2b2034}.avatar-choices button[aria-pressed=true]{border:2px solid #ffd88e}.avatar-choices img{width:48px;height:48px;object-fit:cover;border-radius:8px}.avatar-upload{flex:none;white-space:nowrap;padding:7px 10px;border:1px solid #936c61;border-radius:10px;cursor:pointer}.avatar-upload input{position:absolute;width:1px;height:1px;opacity:0}';body.append(backdrop);
       const faces=document.createElement('div');faces.className='avatar-choices';
       faces.setAttribute('aria-label','Choose or upload hero portrait');
       for(const [name,src] of [['Knight','classic'],['Reaver','auric'],['Rogue','auricf'],['Archer','scout'],['Mage','sentinel']]){
@@ -126,11 +126,17 @@ window.LobbyHome = (() => {
       ctx.fillStyle='#fff2d5';ctx.font='bold 48px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('W',64,62);
       const wardenImage=art.toDataURL('image/png');sigil.append(art);sigil.setAttribute('aria-pressed',String(hero.avatar===wardenImage));
       sigil.onclick=()=>{hero.avatar=wardenImage;if(!Warband.save(hero))return line('Could not save portrait.');changed(hero)};faces.append(sigil);
-      const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Choose and crop portrait';
+      const upload=document.createElement('label');upload.className='avatar-upload';upload.textContent='Edit/Add Portrait';
       const file=document.createElement('input');file.type='file';file.accept='image/*';
       file.setAttribute('aria-label','Choose a custom portrait from your device');
       file.onchange=()=>{const f=file.files?.[0];if(!f)return;
         const reader=new FileReader();reader.onload=()=>openPortraitCrop(String(reader.result));reader.readAsDataURL(f)};
+      // An existing custom portrait reopens in the crop editor; otherwise the
+      // label falls through to the file picker so a new portrait can be added.
+      upload.addEventListener('click',event=>{
+        if(!hero.avatar?.startsWith('data:image/'))return;
+        event.preventDefault();openPortraitCrop(hero.avatar);
+      });
       upload.append(file);faces.append(upload);body.append(faces);
       function openPortraitCrop(source){
         const image=new Image();image.onload=()=>{
@@ -142,8 +148,14 @@ window.LobbyHome = (() => {
           const zoomLabel=document.createElement('label');zoomLabel.className='portrait-crop-zoom';zoomLabel.textContent='Zoom';
           const zoom=document.createElement('input');zoom.type='range';zoom.min='1';zoom.max='3';zoom.step='.01';zoom.value='1';zoom.setAttribute('aria-label','Zoom');zoomLabel.append(zoom);card.append(zoomLabel);
           const actions=document.createElement('div');actions.className='portrait-crop-actions';card.append(actions);
+          const swap=document.createElement('button');swap.type='button';swap.textContent='Choose another';
+          const swapFile=document.createElement('input');swapFile.type='file';swapFile.accept='image/*';swapFile.hidden=true;
+          swapFile.setAttribute('aria-label','Choose another portrait image');
+          swap.onclick=()=>swapFile.click();
+          swapFile.onchange=()=>{const f=swapFile.files?.[0];if(!f)return;
+            const reader=new FileReader();reader.onload=()=>{overlay.remove();openPortraitCrop(String(reader.result))};reader.readAsDataURL(f)};
           const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';
-          const use=document.createElement('button');use.type='button';use.textContent='Use portrait';use.className='crop-confirm';actions.append(cancel,use);
+          const use=document.createElement('button');use.type='button';use.textContent='Use portrait';use.className='crop-confirm';actions.append(swap,swapFile,cancel,use);
           const context=canvas.getContext('2d');
           const pointers=new Map();
           let dx=0,dy=0,drag=null,pinch=null,zoomValue=1;
