@@ -41,7 +41,7 @@ function saveBest() {
 const AudioSys = (() => {
   let ac = null, muted = false;
   const tracks = { menu:['audio/music/menu.ogg','audio/music/menu-2.ogg','audio/music/menu-3.ogg','audio/music/menu-4.ogg'], town:'audio/music/town.ogg', battle:'audio/music/battle.mp3', boss:'audio/music/boss.ogg', winter:'audio/music/winter.ogg' };
-  let musicEl = null, musicSrc = '', musicWant = null, retryBound = false, musicBuffer = null;
+  let musicEl = null, musicSrc = '', musicWant = null, retryBound = false, ensureBound = false, musicBuffer = null;
   const bufferCache = new Map();
   const picks = {};
   const pickTrack = name => {
@@ -87,7 +87,7 @@ const AudioSys = (() => {
     if (!buffer || musicSrc !== src || !musicWant || musicBuffer || muted || !musicEnabled()) return;
     if (musicEl) musicEl.pause();
     const gain = ac.createGain();
-    gain.gain.value = musicVolume();
+    gain.gain.value = musicEl ? musicEl.volume : musicVolume();
     gain.connect(ac.destination);
     const source = ac.createBufferSource();
     source.buffer = buffer;
@@ -95,6 +95,21 @@ const AudioSys = (() => {
     source.connect(gain);
     source.start(0, buffer.duration ? offset % buffer.duration : 0);
     musicBuffer = { source, gain };
+  }
+  // Promote element playback to WebAudio buffers on the first user gesture so
+  // volume control works even when the element autoplayed (WebView ignores
+  // HTMLMediaElement.volume).
+  function ensureOnGesture() {
+    if (ac && ac.state === 'running') return;
+    if (ensureBound || typeof document === 'undefined') return;
+    ensureBound = true;
+    const events = ['pointerdown', 'touchend', 'click', 'keydown'];
+    const go = () => {
+      for (const type of events) document.removeEventListener(type, go, true);
+      ensureBound = false;
+      ensure();
+    };
+    for (const type of events) document.addEventListener(type, go, true);
   }
   // Play may be rejected outside a gesture (autoplay policy): retry once the user taps again.
   function resumeOnGesture() {
@@ -105,9 +120,10 @@ const AudioSys = (() => {
       for (const type of events) document.removeEventListener(type, retry, true);
       retryBound = false;
       if (!musicWant || muted || !musicEnabled()) return;
-      if (ac && ac.state !== 'running') ac.resume().then(playBuffer).catch(() => {});
-      else if (ac) playBuffer();
-      else if (musicEl && musicEl.paused) musicEl.play().catch(() => {});
+      // A user gesture: create/resume AudioContext so buffer playback (which
+      // respects volume in WebViews) can start, and retry the element fallback.
+      ensure();
+      if (musicEl && musicEl.paused && !musicBuffer) musicEl.play().catch(resumeOnGesture);
     };
     for (const type of events) document.addEventListener(type, retry, true);
   }
@@ -122,6 +138,7 @@ const AudioSys = (() => {
       if (musicBuffer) return;
       if (ac && ac.state === 'running') playBuffer();
       else if (musicEl.paused) playElement();
+      ensureOnGesture();
       return;
     }
     stopMusic();
@@ -130,11 +147,15 @@ const AudioSys = (() => {
     musicEl.loop = true; musicEl.volume = musicVolume();
     playElement();
     playBuffer();
+    ensureOnGesture();
   }
   function setMusicVolume(v) {
     v = Math.min(1, Math.max(0, v));
     if (musicBuffer) musicBuffer.gain.gain.value = v;
     if (musicEl) musicEl.volume = v;
+    // Promote to WebAudio buffer on volume change so the slider works in
+    // WebViews that ignore HTMLMediaElement.volume.
+    if (!musicBuffer && musicWant && musicSrc) ensure();
   }
   function setMusicEnabled(on) {
     if (!on) { if (musicEl) musicEl.pause(); stopBuffer(); return; }

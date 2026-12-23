@@ -35,12 +35,12 @@ export function createSettingsScreen() {
         <div class="volume-rows">
           <label class="volume" for="music-volume">
             <span>Music volume</span>
-            <input type="range" id="music-volume" min="0" max="100" step="5" value="40" />
+            <input type="range" id="music-volume" min="0" max="100" step="1" value="40" />
             <output id="music-volume-out" for="music-volume">40%</output>
           </label>
           <label class="volume" for="sound-volume">
             <span>Sound volume</span>
-            <input type="range" id="sound-volume" min="0" max="100" step="5" value="100" />
+            <input type="range" id="sound-volume" min="0" max="100" step="1" value="100" />
             <output id="sound-volume-out" for="sound-volume">100%</output>
           </label>
         </div>
