@@ -5,7 +5,7 @@ const Lodge=(()=>{
   const path=()=>C.classes[state.hero?.loadout||getLoadout().id]||C.classes.classic;
   const ultColor=()=>({classic:'#ffd36a',auric:'#ffb347',auricf:'#b388ff',scout:'#7dd3fc',sentinel:'#7ef2c6'})[ultId()]||'#ffd36a';
   const say=(text,color='#ffda85')=>addFloater(player.x,3,player.z,text,color,17);
-  const yell=(text)=>{ state.yell={text,until:state.time+1.6,color:ultColor()}; };
+  const yell=(text)=>{ const msg=String(text||'').toUpperCase(); state.yell={text:msg,until:state.time+1.8,color:ultColor(),big:true}; const f=document.getElementById('ultFlash'); if(f){ f.textContent=msg; f.style.setProperty('--ult-color',ultColor()); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); } };
   const season=()=>new Date().toISOString().slice(0,7);
   const modes=C.modes;
   function refresh(){
@@ -129,7 +129,7 @@ const Lodge=(()=>{
     }
     state.charge=0;
     state.hitstop=Math.max(state.hitstop||0,.06);
-    yell(path()[1]+'!');
+    yell(path()[1]+'!!!');
     AudioSys.levelUp();shake(id==='auric'?0.55:0.42);hud();
   }
 

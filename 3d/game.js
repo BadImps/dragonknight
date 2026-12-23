@@ -1162,15 +1162,39 @@ function addFloater(x, y, z, text, color, size, kind) {
 let ultAura=null;
 function ensureUltAura(){
   if(ultAura) return ultAura;
-  const geo=new THREE.RingGeometry(1.0,1.55,48);
-  const mat=new THREE.MeshBasicMaterial({color:0xffd36a,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
-  ultAura=new THREE.Mesh(geo,mat);
-  ultAura.rotation.x=-Math.PI/2;
-  ultAura.position.y=0.08;
-  ultAura.visible=false;
-  ultAura.renderOrder=2;
-  scene.add(ultAura);
-  return ultAura;
+  const group = new THREE.Group();
+  group.visible = false;
+  const makeShell = (rBot, rTop, h, color, opacity, y) => {
+    const geo = new THREE.CylinderGeometry(rTop, rBot, h, 20, 6, true);
+    const mat = new THREE.MeshBasicMaterial({color, transparent:true, opacity, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending});
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    group.add(m);
+    return m;
+  };
+  // Single DBZ-style charged aura cone (closest to hero)
+  group.userData.inner = makeShell(0.45, 1.2, 3.8, 0xfff2b0, 0.28, 1.9);
+  // ground glow
+  const ringGeo = new THREE.RingGeometry(0.7, 2.0, 40);
+  const ringMat = new THREE.MeshBasicMaterial({color:0xffd36a, transparent:true, opacity:0.28, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending});
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = 0.08;
+  group.add(ring);
+  group.userData.ring = ring;
+  // rising sparks
+  const sparkGeo = new THREE.BufferGeometry();
+  const N = 24;
+  const pos = new Float32Array(N*3);
+  for(let i=0;i<N;i++){ pos[i*3]=(Math.random()-0.5)*1.2; pos[i*3+1]=Math.random()*3.5; pos[i*3+2]=(Math.random()-0.5)*1.2; }
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({color:0xfff6c0, size:0.12, transparent:true, opacity:0.8, depthWrite:false, blending:THREE.AdditiveBlending}));
+  group.add(sparks);
+  group.userData.sparks = sparks;
+  group.renderOrder = 3;
+  ultAura = group;
+  scene.add(group);
+  return group;
 }
 function updateUltAura(){
   const a=ensureUltAura();
@@ -1179,26 +1203,72 @@ function updateUltAura(){
   if(!ready) return;
   const id = ({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
   const col = ({classic:0xffd36a,auric:0xffb347,auricf:0xb388ff,scout:0x7dd3fc,sentinel:0x7ef2c6})[id]||0xffd36a;
-  a.material.color.setHex(col);
-  a.material.opacity = 0.28 + Math.sin(state.time*4)*0.12;
-  a.position.set(player.x,0.08,player.z);
-  const s = 1 + Math.sin(state.time*3)*0.05;
-  a.scale.set(s,s,s);
+  const pale = ({classic:0xfff2b0,auric:0xffdfb0,auricf:0xe2c8ff,scout:0xd6f4ff,sentinel:0xd8fff0})[id]||0xfff2b0;
+  a.position.set(player.x,0.02,player.z);
+  const t = state.time;
+  const pulse = 1 + Math.sin(t*10)*0.06;
+  const flicker = 0.85 + Math.sin(t*23)*0.15;
+  const sway = Math.sin(t*6)*0.04;
+  const m=a.userData.inner;
+  if(m){
+    m.material.color.setHex(pale);
+    m.material.opacity = 0.30 * flicker;
+    m.scale.set(pulse, 0.95 + Math.sin(t*14)*0.12, pulse);
+    m.rotation.y += 0.01;
+    m.position.x = sway * 0.5;
+  }
+  const ring=a.userData.ring;
+  ring.material.color.setHex(col);
+  ring.material.opacity = 0.22 + Math.sin(t*5)*0.08;
+  ring.scale.setScalar(1 + Math.sin(t*4)*0.06);
+  const sparks=a.userData.sparks;
+  sparks.material.color.setHex(pale);
+  const parr = sparks.geometry.attributes.position.array;
+  for(let i=0;i<parr.length/3;i++){
+    parr[i*3+1] += 0.06 + (i%3)*0.01;
+    parr[i*3] += Math.sin(t*8 + i)*0.003;
+    parr[i*3+2] += Math.cos(t*7 + i)*0.003;
+    if(parr[i*3+1] > 4.2){ parr[i*3+1]=0.2; parr[i*3]=(Math.random()-0.5)*1.4; parr[i*3+2]=(Math.random()-0.5)*1.4; }
+  }
+  sparks.geometry.attributes.position.needsUpdate = true;
+}
+function yell(text,color){
+  const id = ({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
+  const col = color || ({classic:'#ffd36a',auric:'#ffb347',auricf:'#b388ff',scout:'#7dd3fc',sentinel:'#7ef2c6'})[id] || '#ffd36a';
+  const msg = String(text||'').toUpperCase();
+  state.yell = { text:msg, color:col, until: state.time + 1.8, big:true };
+  const f = $('ultFlash');
+  if(f){ f.textContent = msg; f.style.setProperty('--ult-color', col); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
+}
+function say(text,color){
+  const col = color || '#fff0e1';
+  state.yell = { text:String(text||''), color:col, until: state.time + 1.4, big:false };
 }
 function updateYell(){
   const el=$('speech');
   if(!el) return;
   if(state.yell && state.yell.until > state.time && state.screen==='play'){
-    el.hidden=false; el.classList.add('yell');
+    el.hidden=false;
+    el.classList.toggle('yell', !!state.yell.big);
     if(el.textContent !== state.yell.text) el.textContent = state.yell.text;
-    el.style.setProperty('--ult-color', state.yell.color||'#ffd36a');
+    if(state.yell.big){
+      el.style.setProperty('--ult-color', state.yell.color||'#ffd36a');
+    } else {
+      el.style.removeProperty('--ult-color');
+      el.style.borderColor = state.yell.color || '#f7b576';
+      el.style.color = state.yell.color || '#fff0e1';
+    }
     const v = new THREE.Vector3(player.x, 3.4, player.z).project(camera);
     const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
     const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
     el.style.left = sx.toFixed(1)+'px';
     el.style.top = sy.toFixed(1)+'px';
-  } else if (el.classList.contains('yell')) {
-    el.hidden=true; el.classList.remove('yell'); el.textContent='';
+  } else {
+    if(!el.hidden || el.textContent){
+      el.hidden=true; el.classList.remove('yell'); el.textContent='';
+      el.style.removeProperty('--ult-color'); el.style.borderColor=''; el.style.color='';
+    }
+    if(state.yell && state.yell.until <= state.time) state.yell=null;
   }
 }
 function updateFloaters(dt) {
@@ -3363,21 +3433,23 @@ Promise.all([loadAllModels(),mapAssetsReady]).then(() => {
   buildLoadoutUI();
   buildMapUI();
   applyHudTheme();
-  state.screen = 'menu';
-  state.intro=0;$('bossIntro').hidden=true;
-  ui.loading.classList.add('hidden');
-  if (direct) {
-    if (window.__dk3menu) window.__dk3menu.hide();
-    startGame();
-    camera.position.copy(CAM_OFFSET);
-    camera.lookAt(player.x, 0.6, player.z);
-  } else {
-    if (window.__dk3menu) window.__dk3menu.show();
-    else ui.menu.classList.remove('hidden');
-    camera.position.set(0, 8, 19);
-    camera.lookAt(0, 1.3, 0);
-  }
-  requestAnimationFrame(frame);
+  finishLoading(() => {
+    state.screen = 'menu';
+    state.intro=0;$('bossIntro').hidden=true;
+    ui.loading.classList.add('hidden');
+    if (direct) {
+      if (window.__dk3menu) window.__dk3menu.hide();
+      startGame();
+      camera.position.copy(CAM_OFFSET);
+      camera.lookAt(player.x, 0.6, player.z);
+    } else {
+      if (window.__dk3menu) window.__dk3menu.show();
+      else ui.menu.classList.remove('hidden');
+      camera.position.set(0, 8, 19);
+      camera.lookAt(0, 1.3, 0);
+    }
+    requestAnimationFrame(frame);
+  });
 }).catch(err => {
   const loadingText = $('loadingText');
   if (loadingText) loadingText.textContent = 'Failed to load models: ' + err;
@@ -3613,10 +3685,19 @@ function updateComboUI(pop){
   if(state.combo<2||state.screen!=='play'){el.hidden=true;return;}
   el.hidden=false;
   const maxT=4.5;
-  $('comboNum').textContent=`${state.combo}×`;
+  const ratio = clamp(state.comboTimer/maxT,0,1);
+  $('comboNum').textContent=`${state.combo}x`;
   $('comboRank').textContent=state.combo>=35?'DRAGONBANE':state.combo>=20?'UNSTOPPABLE':state.combo>=10?'RELENTLESS':state.combo>=5?'FIERCE':'STREAK';
-  $('comboBar').style.transform=`scaleX(${clamp(state.comboTimer/maxT,0,1)})`;
-  if(pop){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),140);}
+  const ring = $('comboRing');
+  if(ring){
+    const c = 113.097;
+    ring.style.strokeDashoffset = String(c * (1-ratio));
+    ring.style.stroke = ratio < 0.25 ? '#ff6a4a' : (ratio < 0.5 ? '#ffb347' : '#ffd36a');
+  } else {
+    const bar = $('comboBar');
+    if(bar) bar.style.transform=`scaleX(${ratio})`;
+  }
+  if(pop){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),500);}
 }
 const TIPS_KEY='dk3_tips_v1';
 let activeTipId='';
@@ -3637,6 +3718,11 @@ function pickLoadingTip(){
   if(!el) return;
   el.textContent = LOADING_TIPS[Math.floor(Math.random()*LOADING_TIPS.length)];
 }
+const LOADING_MIN_MS=5000; const loadingStartedAt=performance.now();
+const setLoadingProgress=(p)=>{ const el=document.getElementById('loadingBarFill'); if(el) el.style.width=Math.max(0,Math.min(100,p))+'%'; };
+const animateLoadingProgress=()=>{ const tick=()=>{ const e=performance.now()-loadingStartedAt; setLoadingProgress((e/LOADING_MIN_MS)*100); if(e<LOADING_MIN_MS) requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
+animateLoadingProgress();
+function finishLoading(fn){ const remaining=Math.max(0,LOADING_MIN_MS-(performance.now()-loadingStartedAt)); setTimeout(()=>{ setLoadingProgress(100); fn(); }, remaining); }
 pickLoadingTip();
 function maybeShowTip(_id,_text){
   // Tips are shown only on loading screens.

@@ -88,6 +88,11 @@ window.Armory = (() => {
         title.style.color=gear.hues[item.tier];
         node(text,'div','arm-kind',gear.name(hero,item));
         node(text,'div','arm-bonus',gear.describe(item));
+        const affixLines = (gear.bonusLines ? gear.bonusLines(item) : (item.affixes||[]).map(a=>a.text));
+        if(affixLines && affixLines.length){
+          const al = node(detail,'div','arm-affixes');
+          affixLines.forEach(line => node(al,'div','arm-affix', line));
+        }
         if(gear.trophy(item)){
           const dragon={dragon:'Ash',wyrm:'Inferno',ice:'Ice'}[item.source];
           node(detail,'div','arm-compare',`${dragon} Dragon trophy · +1 ${item.slot?'percentage point':'damage'} included`);
@@ -102,6 +107,35 @@ window.Armory = (() => {
           const weapon=gear.equipped(trial,0);
           const effect=weapon?`${gear.elements[weapon.element]} ${gear.resonance(trial)}/3 · ${gear.procPercent(trial)}% on hit. ${effects[weapon.element]}`:'Match your weapon, armour and ring to boost enchantments.';
           node(detail,'div','arm-copy',(item.worn?'':'If equipped: ')+effect);
+        }
+        // Set bonus (WoW-style): green+ and Ward/Crown/Grasp only
+        const titlesBySlot = ['Oath','Ward','Signet','Crown','Stride','Heart','Grasp','Mantle'];
+        const elementNames = ['Cinder','Glacier','Tempest'];
+        const setEligible = (it)=> (it?.tier??0) >= 1 && ['Ward','Crown','Grasp'].includes(titlesBySlot[it?.slot] || '');
+        const setNameForItem = (it)=>{
+          if(!it) return null;
+          if(it.set || it.setName) return String(it.set || it.setName);
+          const nm = String(it.name||'');
+          for(const k of ['Cinder','Glacier','Tempest','Briarheart']) if(nm.toLowerCase().includes(k.toLowerCase())) return k;
+          if(Number.isInteger(it.element) && elementNames[it.element]) return elementNames[it.element];
+          return null;
+        };
+        const sn = setEligible(item) ? setNameForItem(item) : null;
+        if(sn){
+          const SET_RULES = { Cinder:{bonus3:'18% Fire Damage. Hits may ignite enemies.'}, Glacier:{bonus3:'18% Frost Damage. Hits may chill enemies.'}, Tempest:{bonus3:'18% Storm Damage. Hits may shock enemies.'}, Briarheart:{bonus3:'18% on Hit. Adds 6 Earth Damage.'} };
+          const PIECES = [{slot:1,label:'Ward (Armour)'},{slot:3,label:'Crown (Helm)'},{slot:6,label:'Grasp (Gloves)'}];
+          const bagAll = (hero.bag||[]).slice();
+          const pieces = PIECES.map(p=>{
+            const ownedItem = bagAll.find(it => setEligible(it) && setNameForItem(it)===sn && it.slot===p.slot);
+            return { name: sn+' '+p.label, owned: !!ownedItem };
+          });
+          const owned = pieces.filter(p=>p.owned).length;
+          const wrap=node(detail,'div','arm-set wow-set');
+          node(wrap,'div','wow-set-name', sn+' ('+owned+'/'+pieces.length+')');
+          const list=node(wrap,'div','wow-set-pieces');
+          pieces.forEach(p=>{ node(list,'div','wow-set-piece '+(p.owned?'owned':'missing'), p.name); });
+          node(wrap,'div','wow-set-sep','');
+          node(wrap,'div','wow-set-bonus '+(owned>=3?'active':'inactive'), 'Set Bonus (3): '+((SET_RULES[sn]||{}).bonus3||'Unique set bonus.'));
         }
         if(item.worn)node(detail,'div','arm-worn','Equipped');
       }

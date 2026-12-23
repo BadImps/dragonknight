@@ -39,12 +39,96 @@ window.Equipment = (() => {
   const titles = ['Oath','Ward','Signet','Crown','Stride','Heart','Grasp','Mantle'];
   const title = item => item.region ? `${item.region} ${titles[item.slot]}` : trophy(item) ? `${trophy(item)} ${titles[item.slot]}` :
     ['Cinder','Glacier','Tempest'][item.element] + titles[item.slot].toLowerCase();
+  function hashSeed(str){
+    let h=2166136261; const s=String(str||''); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0;
+  }
+  function seededRand(seed){ let x=seed||1; return ()=>{ x^=x<<13; x^=x>>>17; x^=x<<5; return ((x>>>0)%10000)/10000; }; }
+  function pick(arr,rand){ return arr[Math.floor(rand()*arr.length) % arr.length]; }
+  function pickMany(arr,n,rand){ const pool=arr.slice(); const out=[]; while(out.length<n && pool.length){ out.push(pool.splice(Math.floor(rand()*pool.length)%pool.length,1)[0]); } return out; }
+
+  const MINOR_BY_SLOT = {
+    2: [ // Signet / Ring
+      '+3% Crit Chance',
+      '+3% Cooldown Recovery',
+      '+5% Gold Find',
+      '+2% Attack Speed'
+    ],
+    5: [ // Amulet
+      '+25 Max HP',
+      '+3% Damage Reduction',
+      '+5% Pickup Radius',
+      '+3% Potion Effect'
+    ],
+    4: [ // Boots
+      '+3% Move Speed',
+      '+3% Dodge Chance',
+      '+4% Dash Recovery',
+      '+2% Damage Avoidance'
+    ]
+  };
+  const WEAPON_MINOR = [
+    '+2% Crit Chance',
+    '+3% Attack Speed',
+    '+2% Move Speed',
+    '+15 Max HP',
+    '+3% Gold Find'
+  ];
+  const WEAPON_MAJOR_BONUS = [
+    'Lifesteal: Heal 2% on Hit',
+    'Burning Edge: +8% Fire Damage',
+    'Freezing Touch: +8% Frost Damage',
+    'Storm Surge: +8% Lightning Damage',
+    'Sunder: +10% Damage vs Elites',
+    'Executioner: +12% Damage to Low HP Enemies'
+  ];
+  const WEAPON_MAJOR_STAT = [
+    '+8 Damage',
+    '+6% Crit Chance',
+    '+5% Attack Speed',
+    '+40 Max HP',
+    '+4% Move Speed'
+  ];
+
+  function ensureAffixes(item){
+    if(!item || item.affixes) return item;
+    const slot = item.slot;
+    const tier = item.tier ?? 0;
+    const seed = hashSeed([slot,tier,item.element,item.source||'',item.upgrade||0,item.region||'',item.name||''].join('|'));
+    const rand = seededRand(seed);
+    const affixes = [];
+    // Signets, Amulet and Boots: unique minor bonuses from blue and up
+    if([2,4,5].includes(slot) && tier >= 2){
+      const pool = MINOR_BY_SLOT[slot] || WEAPON_MINOR;
+      affixes.push({type:'minor', text: pick(pool, rand)});
+    }
+    // Weapons: green 1 minor; blue 1 major bonus; purple 1 major stat + 1 major bonus; legendary 3 major stat + 2 major bonus
+    if(slot === 0){
+      if(tier === 1){
+        affixes.push({type:'minor', text: pick(WEAPON_MINOR, rand)});
+      } else if(tier === 2){
+        affixes.push({type:'majorBonus', text: pick(WEAPON_MAJOR_BONUS, rand)});
+      } else if(tier === 3){
+        affixes.push({type:'majorStat', text: pick(WEAPON_MAJOR_STAT, rand)});
+        affixes.push({type:'majorBonus', text: pick(WEAPON_MAJOR_BONUS, rand)});
+      } else if(tier >= 4){
+        pickMany(WEAPON_MAJOR_STAT, 3, rand).forEach(t=>affixes.push({type:'majorStat', text:t}));
+        pickMany(WEAPON_MAJOR_BONUS, 2, rand).forEach(t=>affixes.push({type:'majorBonus', text:t}));
+      }
+    }
+    item.affixes = affixes;
+    return item;
+  }
+  function bonusLines(item){
+    ensureAffixes(item);
+    return (item?.affixes||[]).map(a=>a.text);
+  }
+
   function roll(boss,random=Math.random) {
     const r=random();
     const tier = r<.015 ? 4 : r<.085 ? 3 : r<.28 ? 2 : r<.62 ? 1 : 0;
     const item={slot:Math.floor(random()*slots.length),tier:boss ? Math.max(2,tier) : tier,element:Math.floor(random()*3)};
     if(Object.hasOwn(trophies,boss))item.source=boss;
-    return item;
+    return ensureAffixes(item);
   }
   // Enemy drops are much rarer than quest and chest rewards. One roll chooses
   // both whether a piece drops and its rarity; sources never overlap.
@@ -56,7 +140,7 @@ window.Equipment = (() => {
     if(tier<0)return null;
     const item={slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3)};
     if(dragon)item.source=source;
-    return item;
+    return ensureAffixes(item);
   }
   // Rewarding combat loot with guaranteed dragon trophies, boosted elite odds,
   // and a pity counter so dry streaks never last an entire run.
@@ -66,7 +150,7 @@ window.Equipment = (() => {
     if(dragon){
       const tier=source==='dragon'?(r<.07?4:r<.45?3:2):(r<.25?4:3);
       if(hero)hero.lootPity=0;
-      return {slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3),source};
+      return ensureAffixes({slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3),source});
     }
     const pity=hero&&Number.isInteger(hero.lootPity)?hero.lootPity:0;
     const isElite=source==='elite';
@@ -79,12 +163,14 @@ window.Equipment = (() => {
       ?(r<.10?3:r<.35?2:r<.70?1:0)
       :(pity>=18?(r<.15?2:r<.55?1:0):(r<.08?2:r<.35?1:0));
     if(hero)hero.lootPity=0;
-    return {slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3)};
+    return ensureAffixes({slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3)});
   }
   function collect(hero,item) {
     const bag = hero.bag ||= [];
     if (bag.length >= CAPACITY) return false;
-    bag.push({...item,worn:!equipped(hero,item.slot)});
+    const copy = {...item,worn:!equipped(hero,item.slot)};
+    ensureAffixes(copy);
+    bag.push(copy);
     return true;
   }
   function equip(hero,item) {
@@ -119,5 +205,5 @@ window.Equipment = (() => {
       }
     });
   }
-  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,combatDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,CAPACITY };
+  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,combatDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,ensureAffixes,bonusLines,CAPACITY };
 })();

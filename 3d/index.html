@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
 <link rel="stylesheet" href="ui/menu.css?v=15">
-<link rel="stylesheet" href="ui/lobby.css?v=319">
+<link rel="stylesheet" href="ui/lobby.css?v=331">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -75,7 +75,7 @@
   }
   /* No tile: the pause glyph sits on the lower rim of the minimap. */
   #btnPause {
-    pointer-events: auto; position: absolute; top: 2px; right: 2px; left: auto; bottom: auto; transform: none;
+    pointer-events: auto; position: absolute; top: 0px; right: 0px; left: auto; bottom: auto; transform: none;
     z-index: 22; width: 22px; height: 22px; padding: 0;
     display: flex; align-items: center; justify-content: center; gap: 3px;
     border: 0; border-radius: 6px; background: rgba(42,18,38,.18); box-shadow: none; color: #ffe9f2; cursor: pointer;
@@ -385,6 +385,8 @@
   @keyframes dk-pulse { 0%, 100% { opacity: .25; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
   #loadingTip { display:block; margin-top:10px; max-width:min(560px,88vw); color:#ffe6b8; font:600 14px/1.45 'Segoe UI',system-ui,sans-serif; letter-spacing:.01em; text-shadow:0 2px 10px rgba(0,0,0,.45); opacity:.95; }
   #loadingTip::before { content:'Tip: '; color:#ffd36a; }
+  #loadingBarOuter { position:absolute; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(420px,78vw); height:8px; border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,211,140,.22); overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  #loadingBarFill { width:0%; height:100%; border-radius:999px; background:linear-gradient(90deg,#d6a34a,#ffd36a); box-shadow:0 0 12px rgba(255,211,106,.35); transition:width .12s linear; }
 
   /* HUD & touch buttons only during play (and while paused, under its overlay) */
   body:not(.inGame) #topBar,
@@ -451,6 +453,9 @@
   #speech.yell::after{border-top-color:var(--ult-color,#ffd36a)}
   @keyframes yellPop{from{transform:translate(-50%,calc(-100% - 12px)) scale(.7);opacity:.5}to{transform:translate(-50%,calc(-100% - 12px)) scale(1);opacity:1}}
   #speech::after,#journal.conversation::after{content:'';position:absolute;top:100%;left:50%;border:10px solid transparent;border-top-color:#f7b576;transform:translateX(-50%)}
+  #ultFlash{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.6);z-index:40;pointer-events:none;color:var(--ult-color,#ffd36a);font:900 clamp(28px,7vw,72px)/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 0 18px rgba(0,0,0,.6),0 0 28px color-mix(in srgb,var(--ult-color,#ffd36a) 45%, transparent),0 4px 0 rgba(0,0,0,.35);-webkit-text-stroke:2px rgba(20,10,8,.75);paint-order:stroke fill;opacity:0;white-space:nowrap}
+  #ultFlash.show{animation:ultFlashPop 1.1s ease-out forwards}
+  @keyframes ultFlashPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.45)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}28%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(1.04)}}
   #journal.conversation{position:fixed;inset:auto;margin:0;overflow:visible;width:min(316px,94vw);padding:14px 16px;left:clamp(min(158px,47vw),var(--speaker-x),100vw - min(158px,47vw));top:clamp(170px,var(--speaker-y) - 8px,100vh - 16px);transform:translate(-50%,-100%)}
   #journal.conversation::backdrop{background:#1a0b1824}
   #journal.conversation h2{font-size:15px;font-weight:700;color:#ffd193;padding-right:56px}
@@ -469,7 +474,7 @@
   #compassWrap[hidden]{display:none}
   /* Minimap hidden inside interiors: keep a compact pause glyph reachable top right. */
   #compassWrap:has(#compass[hidden]){width:44px;height:44px}
-  #compassWrap:has(#compass[hidden]) #btnPause{top:8px;right:8px}
+  #compassWrap:has(#compass[hidden]) #btnPause{top:6px;right:6px}
   #compass{position:absolute;inset:0;width:100%;height:100%;padding:3px;border:1px solid #ffca96a8;border-radius:50%;background:#2a1226cb;box-shadow:0 4px 16px #1a0b1866;cursor:pointer;overflow:visible}
   #compass[hidden]{display:none}
   /* Small wave counter sits directly under the minimap. */
@@ -540,11 +545,16 @@
   @keyframes reveal{from{opacity:0}to{opacity:1}}
   @media(max-height:510px){#endScreen{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-content:safe center;justify-items:center}#endTitle,#endSub{grid-column:1/-1}#endTitle{font-size:29px}#endScreen .statGrid{grid-row:3/5;padding:10px 18px;gap:4px 14px;font-size:13px}#endScreen button{max-width:100%}}
   @media(max-height:540px) { #menu { justify-content:safe center; gap:4px; padding-block:8px; } #gameTitle{width:min(64vw,380px)} #loadingMark{width:min(52vw,280px)} #menu .hint{margin:0} .loaf{padding:3px} .loaf-swatch{width:25px;height:25px} }
-  #comboBadge{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));z-index:8;pointer-events:none;background:linear-gradient(145deg,#432032ee,#1c1022ee);border:1px solid #ffb95c;border-radius:14px;padding:6px 12px;color:#ffe6b5;box-shadow:0 4px 14px #120618aa;min-width:112px;transition:transform .12s ease}
-  #comboBadge.pop{transform:scale(1.12)}
-  #comboBadge strong{display:block;font:800 20px/1 "Segoe UI",system-ui,sans-serif;color:#ffcf66;letter-spacing:.4px}
-  #comboBadge small{display:block;font:700 10px/1.2 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.1px;color:#ff9e7d;margin-top:2px}
-  #comboBadge i{display:block;height:4px;margin-top:4px;border-radius:4px;background:linear-gradient(90deg,#ff8c42,#ffd766);transform-origin:left center}
+  #comboBadge{position:relative;left:auto;top:auto;z-index:8;pointer-events:none;background:none;border:0;border-radius:0;padding:2px 2px 0 4px;color:#ffe6b5;box-shadow:none;min-width:0;transition:transform .12s ease;align-self:flex-start;display:flex;align-items:center;gap:8px}
+  #comboBadge[hidden]{display:none !important}
+  #comboBadge.pop{animation:comboPop .45s cubic-bezier(.15,1.6,.35,1)}
+  @keyframes comboPop{0%{transform:scale(1);filter:brightness(1)}20%{transform:scale(2.4);filter:brightness(1.6) drop-shadow(0 0 18px rgba(255,200,90,.8))}45%{transform:scale(1.15);filter:brightness(1.2)}70%{transform:scale(1.35);filter:brightness(1.1)}100%{transform:scale(1);filter:brightness(1)}}
+  .combo-ring{position:relative;width:52px;height:52px;flex:none}
+  .combo-ring svg{width:52px;height:52px;transform:rotate(-90deg);display:block;filter:drop-shadow(0 2px 5px rgba(0,0,0,.6))}
+  .combo-ring-bg{fill:none;stroke:rgba(40,16,10,.55);stroke-width:4}
+  .combo-ring-fg{fill:none;stroke:#ffb347;stroke-width:4;stroke-linecap:round;stroke-dasharray:113.097;stroke-dashoffset:0;transition:stroke-dashoffset .08s linear,stroke .12s ease}
+  #comboBadge strong{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 18px/1 "Segoe UI",system-ui,sans-serif;color:#ffcf66;letter-spacing:.2px;-webkit-text-stroke:2px rgba(40,16,10,.85);paint-order:stroke fill;text-shadow:0 2px 6px rgba(0,0,0,.65);margin:0}
+  #comboBadge small{display:block;font:900 12px/1.1 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.2px;color:#ffb08a;-webkit-text-stroke:2px rgba(40,16,10,.85);paint-order:stroke fill;text-shadow:0 2px 6px rgba(0,0,0,.65);margin-top:0}
   #tipBanner{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;max-width:min(90vw,420px);background:#251730f0;border:1px solid #e6b771;border-radius:999px;padding:8px 16px;color:#ffebbf;font:600 13px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 18px #0d0514aa;text-align:center;cursor:pointer}
   #tipBanner[hidden]{display:none}
   #boonOverlay{position:fixed;inset:0;z-index:26;background:radial-gradient(circle at 50% 30%,#391e3cd9,#110818f2);display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:18px;gap:14px;overflow-y:auto}
@@ -652,6 +662,16 @@
       <div class="barOuter slim"><div id="xpFill"></div></div>
     </div>
     <div id="potionRow" class="panel"><div class="potionDot" id="pdot0"></div><div class="potionDot" id="pdot1"></div><div class="potionDot" id="pdot2"></div><span id="potionText">×2</span><span id="goldText">Gold 0</span></div>
+    <div id="comboBadge" hidden aria-live="polite">
+      <div class="combo-ring">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="combo-ring-bg" cx="22" cy="22" r="18"></circle>
+          <circle id="comboRing" class="combo-ring-fg" cx="22" cy="22" r="18"></circle>
+        </svg>
+        <strong id="comboNum">2x</strong>
+      </div>
+      <small id="comboRank">STREAK</small>
+    </div>
   </div>
   <div id="bossWrap" class="panel hidden">
     <div id="bossName">ASH DRAGON</div>
@@ -662,7 +682,6 @@
 </div>
 
 <div id="banner" class="hidden">WAVE 1</div>
-<div id="comboBadge" hidden aria-live="polite"><strong id="comboNum">2×</strong><small id="comboRank">STREAK</small><i id="comboBar"></i></div>
 <button id="tipBanner" type="button" hidden aria-live="polite"></button>
 <div id="hurtVin"></div>
 <div id="hazardFlash" aria-hidden="true"></div>
@@ -670,6 +689,7 @@
 <div id="floaters"></div>
 <div id="heroNameplate" dir="auto" hidden></div>
 <div id="bossIntro" hidden></div>
+<div id="ultFlash" aria-hidden="true"></div>
 <div id="speech" role="status" hidden></div>
 <div id="compassWrap" hidden>
   <button id="compass" hidden aria-label="World map" aria-describedby="waveText"><canvas width="220" height="220"></canvas><span id="waveText">WAVE 1 / 10</span></button>
@@ -769,7 +789,7 @@
   </div>
 </div>
 
-<div id="loading"><img id="loadingMark" src="ui/lobby-assets/dragonknight-wordmark.webp" alt="Dragonknight" width="800" height="451"><span id="loadingText">SUMMONING THE VALE…</span><span id="loadingTip" aria-live="polite"></span></div>
+<div id="loading"><img id="loadingMark" src="ui/lobby-assets/dragonknight-wordmark.webp" alt="Dragonknight" width="800" height="451"><span id="loadingText">SUMMONING THE VALE…</span><span id="loadingTip" aria-live="polite"></span><div id="loadingBarOuter" aria-hidden="true"><div id="loadingBarFill"></div></div></div>
 
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
@@ -779,7 +799,7 @@
 <script src="ui/lobby-stage.js?v=312"></script>
 <link rel="stylesheet" href="ui/panels.css?v=314">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=324"></script>
+<script src="ui/lobby-home.js?v=340"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -802,7 +822,7 @@
 <script src="controls.js"></script>
 <dialog id="journal" aria-labelledby="journalTitle"><h2 id="journalTitle"></h2><div id="journalBody"></div><button id="journalClose" class="btn ghost wide">Close</button></dialog>
 <script src="warband.js?v=311"></script>
-<script src="equipment.js?v=6"></script>
+<script src="equipment.js?v=7"></script>
 <script src="boons.js?v=1"></script>
 <script src="daily.js?v=1"></script>
 <script src="backup.js?v=1"></script>
@@ -810,7 +830,7 @@
 <script src="elite-art.js?v=1"></script>
 <script src="hazard-vfx.js?v=1"></script>
 <script src="wilds.js?v=3"></script>
-<script src="lodge.js?v=311"></script>
+<script src="lodge.js?v=312"></script>
 <script src="expeditions.js?v=307"></script>
 <script src="appearance.js?v=312"></script>
 <div hidden id="stageDock"><div id="modelStage">
@@ -820,7 +840,7 @@
 <link rel="stylesheet" href="armory.css?v=3">
 <script src="character-preview.js?v=11"></script>
 <script src="relic-art.js?v=307"></script>
-<script src="armory.js?v=5"></script>
+<script src="armory.js?v=9"></script>
 <script src="atlas.js?v=306"></script>
 <link rel="stylesheet" href="threats.css">
 <script src="threats.js"></script>
@@ -836,7 +856,7 @@
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=309"></script>
-<script src="game.js?v=326"></script>
+<script src="game.js?v=335"></script>
 <script type="module" src="ui/main.js?v=313"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
@@ -939,3 +959,4 @@
 </script>
 </body>
 </html>
+

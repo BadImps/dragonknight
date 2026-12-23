@@ -32,7 +32,7 @@ window.LobbyHome = (() => {
           <button id="btn-armory">${icon('anvil')}Armory</button>
         </nav>
         <nav class="right">
-          <button id="btn-coop">${icon('users-round')}Party<span id="home-count">+</span></button>
+          <button id="btn-coop">${icon('users-round')}Party<span id="home-count" hidden>+</span></button>
           <button id="btn-quests">${icon('scroll-text')}Quests<span class="new" hidden></span></button>
           <button id="btn-guild">${icon('guild')}<span>My Guild</span></button>
         </nav>
@@ -67,6 +67,7 @@ window.LobbyHome = (() => {
       }
     }
     function panel(title){
+      document.querySelectorAll('.inv-popup').forEach(n=>n.remove());
       $('home-heading').textContent=title;
       body.replaceChildren();
       if(!dialog.open)dialog.showModal();
@@ -403,54 +404,214 @@ window.LobbyHome = (() => {
       const hero=Warband.selected();
       panel('Inventory');
       if(!hero){ line('Select a hero first.'); button('My Heroes', () => { dialog.close(); $('btn-new').click(); }); return; }
-      // Mark new items as seen when opening inventory.
-      if(hero.unseenGear){ hero.unseenGear = 0; Warband.save(hero); }
+      let newCount = Math.max(0, hero.unseenGear||0);
+      // Mark newest bag items (by count) so they show "new" indicators.
+      const bag = hero.bag||[];
+      const newIds = new Set();
+      for(let i=bag.length-1; i>=0 && newIds.size<newCount; i--){ newIds.add(bag[i]); }
+      const updateInvBadge = ()=>{
+        const unseen = Math.max(0, hero.unseenGear||0);
+        home.querySelectorAll('.armory-new').forEach(dot=>{ dot.hidden = !(unseen>0); dot.textContent = unseen>99 ? '99+' : String(unseen); });
+      };
       const wrap=document.createElement('div');
       wrap.className='inv-page';
       wrap.innerHTML='<div class="inv-detail" id="invDetail"><p class="inv-empty">Select an item to inspect.</p></div><div class="inv-list" id="invList"></div>';
       body.append(wrap);
       const list=wrap.querySelector('#invList');
       const detail=wrap.querySelector('#invDetail');
-      const items=(hero.bag||[]);
-      const renderDetail=(item)=>{
+      const getSetDefs = ()=>{
+        const SET_RULES = {
+          Cinder:     { bonus3: '18% Fire Damage. Hits may ignite enemies.' },
+          Glacier:    { bonus3: '18% Frost Damage. Hits may chill enemies.' },
+          Tempest:    { bonus3: '18% Storm Damage. Hits may shock enemies.' },
+          Briarheart: { bonus3: '18% on Hit. Adds 6 Earth Damage.' }
+        };
+        const PIECES = [
+          { slot:1, key:'Ward',  label:'Ward'  },
+          { slot:3, key:'Crown', label:'Crown' },
+          { slot:6, key:'Grasp', label:'Grasp' }
+        ];
+        const titles = ['Oath','Ward','Signet','Crown','Stride','Heart','Grasp','Mantle'];
+        const elementNames = ['Cinder','Glacier','Tempest'];
+        const setNameFor = (it)=>{
+          if(!it) return null;
+          if(it.set || it.setName) return String(it.set || it.setName);
+          const name = String(it.name||'');
+          for(const k of Object.keys(SET_RULES)) if(name.toLowerCase().includes(k.toLowerCase())) return k;
+          if(Number.isInteger(it.element) && elementNames[it.element]) return elementNames[it.element];
+          return null;
+        };
+        const eligible = (it)=>{
+          if(!it) return false;
+          if((it.tier??0) < 1) return false; // green+ only
+          const slotName = titles[it.slot] || String(it.slot||it.type||'');
+          return PIECES.some(p=>p.key.toLowerCase()===String(slotName).toLowerCase() || p.slot===it.slot);
+        };
+        const defs = [];
+        for(const setName of Object.keys(SET_RULES)){
+          const rule = SET_RULES[setName];
+          const pieces = PIECES.map(p=>{
+            const ownedItem = bag.find(it => eligible(it) && setNameFor(it)===setName && (it.slot===p.slot || String(titles[it.slot]||'').toLowerCase()===p.key.toLowerCase()));
+            return { name: setName + ' ' + p.label, owned: !!ownedItem, worn: !!ownedItem?.worn };
+          });
+          defs.push({ name:setName, pieces, bonuses:[{need:3, text: rule.bonus3}] });
+        }
+        return defs;
+      };
+      const renderSetBlock = (setNameForItem)=>{
+        const defs = getSetDefs();
+        const def = setNameForItem ? defs.find(d=>d.name===setNameForItem) : (defs[0] || null);
+        if(!def) return null;
+        const ownedCount = def.pieces.filter(p=>p.owned).length;
+        const box=document.createElement('div'); box.className='inv-set wow-set';
+        const title=document.createElement('div'); title.className='wow-set-name'; title.textContent = def.name + ' ('+ownedCount+'/'+def.pieces.length+')';
+        box.append(title);
+        const ul=document.createElement('div'); ul.className='wow-set-pieces';
+        def.pieces.forEach(p=>{
+          const row=document.createElement('div');
+          row.className='wow-set-piece'+(p.owned?' owned':' missing');
+          row.textContent = p.name;
+          ul.append(row);
+        });
+        box.append(ul);
+        if(def.bonuses && def.bonuses.length){
+          const sep=document.createElement('div'); sep.className='wow-set-sep'; box.append(sep);
+          def.bonuses.forEach(b=>{
+            const line=document.createElement('div');
+            const active = ownedCount >= (b.need||1);
+            line.className='wow-set-bonus'+(active?' active':' inactive');
+            line.textContent = 'Set Bonus ('+(b.need||'')+'): '+b.text;
+            box.append(line);
+          });
+        } else {
+          const sep=document.createElement('div'); sep.className='wow-set-sep'; box.append(sep);
+          const line=document.createElement('div'); line.className='wow-set-bonus '+(ownedCount>=2?'active':'inactive');
+          line.textContent = 'Set Bonus: Equip matching pieces to unlock.';
+          box.append(line);
+        }
+        return box;
+      };
+
+      const renderDetail=(item, opts={})=>{
         detail.innerHTML='';
-        if(!item){ detail.innerHTML='<p class="inv-empty">Select an item to inspect.</p>'; return; }
-        const name=document.createElement('strong'); name.textContent=item.name||'Unknown item';
-        const meta=document.createElement('p'); meta.className='inv-meta'; meta.textContent=[item.slot||item.type||'Item', item.rarity?('Rarity '+item.rarity):null, item.level?('Lv '+item.level):null, item.worn?'Equipped':'In bag'].filter(Boolean).join(' · ');
-        const stats=document.createElement('div'); stats.className='inv-stats';
-        const statLines=[];
-        if(item.power) statLines.push('Power +'+item.power);
-        if(item.defence) statLines.push('Defence +'+item.defence);
-        if(item.hp) statLines.push('HP +'+item.hp);
-        if(item.speed) statLines.push('Speed +'+item.speed);
-        if(item.crit) statLines.push('Crit +'+item.crit+'%');
-        if(item.description) statLines.push(item.description);
-        if(!statLines.length) statLines.push('No extra stats.');
-        stats.innerHTML=statLines.map(s=>'<div>'+s.replace(/</g,'&lt;')+'</div>').join('');
-        detail.append(name,meta,stats);
-        if(window.RelicArt && typeof RelicArt.describe==='function'){
-          const art=document.createElement('div'); art.className='inv-art'; detail.append(art);
-          try{ RelicArt.describe(art, hero, item); }catch{}
+        if(!item){ detail.innerHTML='<p class="inv-empty">Select an item to inspect.</p>'; }
+        else {
+          if(window.RelicArt && typeof RelicArt.describe==='function'){
+            const art=document.createElement('div'); art.className='inv-art'; detail.append(art);
+            try{ RelicArt.describe(art, hero, item); }catch{}
+          }
+          const displayName = item.name || (window.Equipment?.name ? window.Equipment.name(hero,item) : null) || (window.Equipment?.title ? window.Equipment.title(item) : null) || 'Unknown item';
+          const name=document.createElement('strong'); name.textContent=displayName;
+          const slotNames = (window.Equipment?.slots) || ['Weapon','Armour','Ring','Helm','Boots','Amulet','Gloves','Cloak'];
+          const typeName = (typeof item.slot==='number' ? slotNames[item.slot] : (item.slot||item.type)) || 'Item';
+          const meta=document.createElement('p'); meta.className='inv-meta'; meta.textContent=[typeName, item.rarity?('Rarity '+item.rarity):null, item.level?('Lv '+item.level):null, item.worn?'Equipped':'In bag', (item.tier!=null && window.Equipment?.tiers)?window.Equipment.tiers[item.tier]:null].filter(Boolean).join(' · ');
+          const stats=document.createElement('div'); stats.className='inv-stats';
+          const statLines=[];
+          if(window.Equipment?.describe) statLines.push(window.Equipment.describe(item));
+          if(item.power) statLines.push('Power +'+item.power);
+          if(item.defence) statLines.push('Defence +'+item.defence);
+          if(item.hp) statLines.push('HP +'+item.hp);
+          if(item.speed) statLines.push('Speed +'+item.speed);
+          if(item.crit) statLines.push('Crit +'+item.crit+'%');
+          if(window.Equipment?.bonusLines){ const b=window.Equipment.bonusLines(item); b.forEach(x=>statLines.push(x)); }
+          if(item.description) statLines.push(item.description);
+          if(!statLines.length) statLines.push('No extra stats.');
+          stats.innerHTML=statLines.map(s=>'<div>'+String(s).replace(/</g,'&lt;')+'</div>').join('');
+          detail.append(name,meta,stats);
+          // WoW-style set bonus block in item detail/tooltip (green+ and Ward/Crown/Grasp only)
+          const titlesBySlot = ['Oath','Ward','Signet','Crown','Stride','Heart','Grasp','Mantle'];
+          const elementNames = ['Cinder','Glacier','Tempest'];
+          const setEligible = (it)=> (it?.tier??0) >= 1 && ['Ward','Crown','Grasp'].includes(titlesBySlot[it?.slot] || '');
+          const setNameForItem = (it)=>{
+            if(!it) return null;
+            if(it.set || it.setName) return String(it.set || it.setName);
+            const nm = String(it.name||'');
+            for(const k of ['Cinder','Glacier','Tempest','Briarheart']) if(nm.toLowerCase().includes(k.toLowerCase())) return k;
+            if(Number.isInteger(it.element) && elementNames[it.element]) return elementNames[it.element];
+            return null;
+          };
+          if(setEligible(item)){
+            const sn = setNameForItem(item);
+            if(sn){
+              const setBlock = renderSetBlock(sn);
+              if(setBlock) detail.append(setBlock);
+            }
+          }
         }
       };
-      if(!items.length){
-        const empty=document.createElement('p'); empty.className='inv-empty'; empty.textContent='Inventory is empty. Loot drops from battles will appear here.';
-        list.append(empty);
-      } else {
-        items.forEach((item, idx)=>{
+      const controls=document.createElement('div');
+      controls.className='inv-controls';
+      controls.innerHTML = '<input id="invSearch" class="inv-search" type="search" placeholder="Search items..." aria-label="Search items"><select id="invFilter" class="inv-filter" aria-label="Filter items"><option value="all">All items</option><option value="weapon">Weapons</option><option value="armor">Armor</option><option value="helm">Helms / Crowns</option><option value="gloves">Gloves / Grasps</option><option value="boots">Boots</option><option value="signet">Signets / Rings</option><option value="amulet">Amulets</option><option value="cloak">Cloaks</option></select>';
+      list.append(controls);
+      const grid=document.createElement('div');
+      grid.className='inv-grid';
+      list.append(grid);
+
+      const slotNamesList = (window.Equipment?.slots) || ['Weapon','Armour','Ring','Helm','Boots','Amulet','Gloves','Cloak'];
+      const slotKey = (slot)=> ({0:'weapon',1:'armor',2:'signet',3:'helm',4:'boots',5:'amulet',6:'gloves',7:'cloak'})[slot] || 'other';
+      const getName = (item)=> (item.name || (window.Equipment?.name ? window.Equipment.name(hero,item) : null) || (window.Equipment?.title ? window.Equipment.title(item) : null) || 'Item').trim();
+      const matchesFilter = (item, filter)=>{
+        if(!filter || filter==='all') return true;
+        const k = slotKey(item.slot);
+        if(filter==='armor') return [1,3,4,6,7].includes(item.slot);
+        if(filter==='weapon') return item.slot===0;
+        return k===filter;
+      };
+
+      const renderGrid = ()=>{
+        grid.innerHTML='';
+        const q = (controls.querySelector('#invSearch')?.value || '').trim().toLowerCase();
+        const filter = controls.querySelector('#invFilter')?.value || 'all';
+        const items = bag.map((item, idx)=>({item, idx})).reverse().filter(({item})=>{
+          if(!matchesFilter(item, filter)) return false;
+          if(!q) return true;
+          const name=getName(item).toLowerCase();
+          const type=(slotNamesList[item.slot]||'').toLowerCase();
+          return name.includes(q) || type.includes(q);
+        });
+        if(!items.length){
+          const empty=document.createElement('p'); empty.className='inv-empty'; empty.textContent=bag.length ? 'No items match your search/filter.' : 'Inventory is empty. Loot drops from battles will appear here.';
+          grid.append(empty);
+          return;
+        }
+        items.forEach(({item})=>{
           const b=document.createElement('button');
           b.type='button';
-          b.className='inv-item'+(item.worn?' worn':'');
-          b.innerHTML='<span class="inv-item-name"></span><span class="inv-item-sub"></span>';
-          b.querySelector('.inv-item-name').textContent=item.name||('Item '+(idx+1));
-          b.querySelector('.inv-item-sub').textContent=[item.slot||item.type||'Item', item.worn?'Equipped':'Bag'].filter(Boolean).join(' · ');
-          b.onclick=()=>{ list.querySelectorAll('.inv-item.active').forEach(n=>n.classList.remove('active')); b.classList.add('active'); renderDetail(item); };
-          list.append(b);
+          b.className='inv-slot'+(item.worn?' worn':'')+(newIds.has(item)?' is-new':'')+' tier-'+(item.tier??0);
+          b.style.setProperty('--item-hue', (window.Equipment?.hues?.[item.tier]||'#d3d3d3'));
+          const label = getName(item);
+          b.title=label;
+          b.innerHTML='<span class="inv-slot-icon"></span><span class="inv-slot-name"></span>'+(newIds.has(item)?'<i class="inv-new-dot" aria-label="New"></i>':'');
+          const iconHost = b.querySelector('.inv-slot-icon');
+          if(window.RelicArt && typeof window.RelicArt === 'function'){
+            try { const art = window.RelicArt(hero,item); art.classList.add('inv-slot-art'); iconHost.replaceChildren(art); }
+            catch { iconHost.textContent = (label[0]||'?').toUpperCase(); }
+          } else {
+            iconHost.textContent = (label[0]||'?').toUpperCase();
+          }
+          b.querySelector('.inv-slot-name').textContent = label;
+          b.onclick=()=>{
+            list.querySelectorAll('.inv-slot.active').forEach(n=>n.classList.remove('active'));
+            b.classList.add('active');
+            renderDetail(item);
+            if(newIds.has(item)){
+              newIds.delete(item);
+              b.classList.remove('is-new');
+              b.querySelector('.inv-new-dot')?.remove();
+              hero.unseenGear = Math.max(0, (hero.unseenGear||0) - 1);
+              Warband.save(hero);
+              updateInvBadge();
+            }
+          };
+          grid.append(b);
         });
-      }
-      // open first item by default
-      const first=list.querySelector('.inv-item');
-      if(first) first.click(); else renderDetail(null);
+      };
+
+      controls.querySelector('#invSearch').addEventListener('input', ()=>{ renderGrid(); const first=grid.querySelector('.inv-slot'); if(first) first.click(); else renderDetail(null); });
+      controls.querySelector('#invFilter').addEventListener('change', ()=>{ renderGrid(); const first=grid.querySelector('.inv-slot'); if(first) first.click(); else renderDetail(null); });
+      renderGrid();
+      const first=list.querySelector('.inv-slot');
+      if(first) first.click(); else { renderDetail(null); }
       button('Open Armory', armory).className='forge-link';
     }
     function forge(){
