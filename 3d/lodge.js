@@ -1,8 +1,11 @@
 'use strict';
 const Lodge=(()=>{
   const C=Chronicle;
+  const ultId=()=>({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
   const path=()=>C.classes[state.hero?.loadout||getLoadout().id]||C.classes.classic;
+  const ultColor=()=>({classic:'#ffd36a',auric:'#ffb347',auricf:'#b388ff',scout:'#7dd3fc',sentinel:'#7ef2c6'})[ultId()]||'#ffd36a';
   const say=(text,color='#ffda85')=>addFloater(player.x,3,player.z,text,color,17);
+  const yell=(text)=>{ state.yell={text,until:state.time+1.6,color:ultColor()}; };
   const season=()=>new Date().toISOString().slice(0,7);
   const modes=C.modes;
   function refresh(){
@@ -22,21 +25,88 @@ const Lodge=(()=>{
     hud();
   }
   function hud(){
-    const btn=$('ultimate');
-    btn.hidden=state.town || state.screen!=='play' || !!interior.active || !!state.intro;
-    if(btn.hidden)return;
-    btn.disabled=state.charge<100;
-    const label=btn.disabled?'Ult '+Math.floor(state.charge)+'%':path()[1];
-    if(btn.textContent!==label)btn.textContent=label;
-    btn.title=(player.level<5?'Starter ':'')+path()[2]+' (U)';
+    const guardBtn=$('btnGuard');
+    const fill=$('ultFill');
+    const color=ultColor();
+    document.documentElement.style.setProperty('--ult-color', color);
+    const ready = state.charge>=100 && !state.town && state.screen==='play' && !interior.active && !state.intro;
+    const pct = clamp(state.charge||0,0,100);
+    if(fill) fill.style.width = pct + '%';
+    if(guardBtn){
+      guardBtn.classList.toggle('ult-ready', !!ready);
+      if(ready){
+        guardBtn.disabled=false;
+        guardBtn.setAttribute('aria-label','Ultimate: '+path()[1]);
+        guardBtn.title = path()[1]+' (U)';
+        if(guardBtn.dataset.mode !== 'ult'){
+          guardBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 13.8 7.2 19 9l-4.6 2.8L13 18l-3.2-4.2L5 12l4.8-2.2L12 2Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 5v2M12 17v2M5 12h2M17 12h2"/></svg><span style="position:absolute;bottom:4px;font:800 9px/1 system-ui;letter-spacing:.04em">ULT</span>';
+          guardBtn.dataset.mode = 'ult';
+        }
+      } else {
+        if(guardBtn.dataset.mode !== 'guard'){
+          guardBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5Z M8 12l3 3 5-6"/></svg>';
+          guardBtn.dataset.mode = 'guard';
+        }
+        guardBtn.setAttribute('aria-label','Timed block');
+        guardBtn.title = 'Block (B)';
+      }
+    }
+    state.ultReady = !!ready;
   }
   function charge(points){
     const mult=window.Boons&&state.runBoons?Boons.summary(state.runBoons).chargeMult:1;
     state.charge=Math.min(100,state.charge+points*mult);
   }
+  function ultVfx(id, radius){
+    const col = ({classic:0xffd36a,auric:0xff9a3c,auricf:0xb388ff,scout:0x7dd3fc,sentinel:0x7ef2c6})[id]||0xffd36a;
+    const x=player.x, z=player.z;
+    const makeRing=(inner,outer,color,opacity,y=0.08)=>{ const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,64), new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); scene.add(m); return m; };
+    const anim=[];
+    const pushAnim=(mesh,life,fn)=>anim.push({mesh,life,max:life,fn});
+    const run=()=>{ let alive=false; for(const a of anim){ a.life-=0.016; const t=Math.max(0,a.life/a.max); a.fn(t,1-t); if(a.life>0) alive=true; else { scene.remove(a.mesh); a.mesh.geometry?.dispose?.(); a.mesh.material?.dispose?.(); } } if(alive) requestAnimationFrame(run); };
+    if(id==='classic'){
+      const ring=makeRing(0.6,1.2,col,0.9); const ring2=makeRing(0.4,0.8,0xfff6c8,0.8,0.12);
+      const pillar=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.8,8,24,1,true), new THREE.MeshBasicMaterial({color:0xfff2a8,transparent:true,opacity:0.25,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+      pillar.position.set(x,4,z); scene.add(pillar);
+      pushAnim(ring,0.7,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.9); ring.material.opacity=0.8*t; });
+      pushAnim(ring2,0.5,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.5); ring2.material.opacity=0.7*t; });
+      pushAnim(pillar,0.7,(t,p)=>{ pillar.scale.set(1+p*0.6,1+p*0.2,1+p*0.6); pillar.material.opacity=0.28*t; });
+      burst(x,1.2,z,0xfff0a8,28,9); burst(x,2.2,z,0xffd36a,18,7);
+    } else if(id==='auric'){
+      const ring=makeRing(0.8,1.8,0xff8a3d,0.95); const ring2=makeRing(0.5,1.0,0xffd08a,0.8,0.1);
+      const shards=[]; for(let i=0;i<18;i++){ const m=new THREE.Mesh(new THREE.BoxGeometry(.35,.8+Math.random()*1.2,.35), new THREE.MeshBasicMaterial({color:i%2?0x8a5a35:0xffb06a,transparent:true,opacity:0.9})); const a=Math.random()*Math.PI*2; const r=1+Math.random()*radius*0.45; m.position.set(x+Math.cos(a)*r,0,z+Math.sin(a)*r); m.rotation.set(Math.random(),Math.random(),Math.random()); scene.add(m); shards.push({m,a,r}); }
+      pushAnim(ring,0.8,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.85); ring.material.opacity=0.9*t; });
+      pushAnim(ring2,0.55,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.55); ring2.material.opacity=0.7*t; });
+      for(const s of shards) pushAnim(s.m,0.8,(t,p)=>{ s.m.position.y = Math.sin(p*Math.PI)*(1.2+s.r*0.08); s.m.material.opacity=0.9*t; s.m.rotation.x+=0.08; });
+      burst(x,0.8,z,0xffa04a,30,10); burst(x,1.4,z,0x9a6238,18,6);
+    } else if(id==='auricf'){
+      const ring=makeRing(0.5,1.0,0xb388ff,0.9); const ring2=makeRing(0.3,0.7,0x3b1a5a,0.7,0.1);
+      const slashes=[]; for(let i=0;i<10;i++){ const m=new THREE.Mesh(new THREE.PlaneGeometry(0.35,2.8+Math.random()*2.2), new THREE.MeshBasicMaterial({color:i%2?0xd2b6ff:0x7a3cff,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); const a=(i/10)*Math.PI*2; const r=2+Math.random()*Math.max(2,radius*0.35); m.position.set(x+Math.cos(a)*r,1.2+Math.random()*1.6,z+Math.sin(a)*r); m.rotation.set(Math.random()*0.6,a,Math.random()*0.6-0.3); scene.add(m); slashes.push(m); }
+      pushAnim(ring,0.45,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.75); ring.material.opacity=0.85*t; });
+      pushAnim(ring2,0.35,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.45); ring2.material.opacity=0.6*t; });
+      for(const m of slashes) pushAnim(m,0.35,(t,p)=>{ m.material.opacity=0.9*t; m.scale.y=1+p*0.8; m.position.y+=0.02; });
+      burst(x,1.4,z,0xb388ff,26,11); burst(x,1.0,z,0x4a1f7a,14,7);
+    } else if(id==='scout'){
+      const ring=makeRing(0.8,1.4,0x7dd3fc,0.85);
+      const bolts=[]; for(let i=0;i<22;i++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,2.4,6), new THREE.MeshBasicMaterial({color:i%2?0xd8f4ff:0x7dd3fc,transparent:true,opacity:0.9})); const a=Math.random()*Math.PI*2; const r=Math.random()*radius*0.9; m.position.set(x+Math.cos(a)*r,7+Math.random()*3,z+Math.sin(a)*r); m.rotation.x=Math.PI/2; m.rotation.z=a; scene.add(m); bolts.push({m,r,a}); }
+      pushAnim(ring,0.7,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.95); ring.material.opacity=0.75*t; });
+      for(const b of bolts) pushAnim(b.m,0.55,(t,p)=>{ b.m.position.y = 8 - p*9; b.m.material.opacity=0.9*t; if(p>0.85){ burst(b.m.position.x,0.4,b.m.position.z,0x9fe8ff,2,2); } });
+      burst(x,1.0,z,0xb8efff,20,7);
+    } else if(id==='sentinel'){
+      const ring=makeRing(0.7,1.2,0x7ef2c6,0.9); const sigil=makeRing(1.5,1.7,0xcfffee,0.75,0.1);
+      const beams=[]; for(let i=0;i<10;i++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.35,6,8), new THREE.MeshBasicMaterial({color:i%2?0x9fffe0:0x55d6b0,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); const a=Math.random()*Math.PI*2; const r=Math.random()*radius*0.8; m.position.set(x+Math.cos(a)*r,8,z+Math.sin(a)*r); scene.add(m); beams.push(m); }
+      pushAnim(ring,0.8,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.9); ring.material.opacity=0.8*t; });
+      pushAnim(sigil,0.9,(t,p)=>{ sigil.scale.setScalar(1+p*0.4); sigil.material.opacity=0.7*t; sigil.rotation.z += 0.02; });
+      for(const m of beams) pushAnim(m,0.65,(t,p)=>{ m.position.y = 8-p*8; m.material.opacity=0.55*t; m.scale.x = 1-p*0.5; m.scale.z = 1-p*0.5; });
+      burst(x,1.5,z,0x8ff5d8,24,8); burst(x,2.5,z,0xd8fff3,14,5);
+    }
+    requestAnimationFrame(run);
+  }
+
   function ultimate(){
     if(state.town||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
-    const id=getLoadout().id;
+    const raw=getLoadout().id;
+    const id = ({obsidian:'classic',celestial:'classic',crest:'classic'})[raw] || raw;
     state.charge=0;
     const radius={classic:10,auric:12,auricf:18,scout:25,sentinel:16}[id]||10;
     const targets=enemies.filter(e=>!e.dead&&Math.hypot(e.x-player.x,e.z-player.z)<radius);
@@ -48,18 +118,21 @@ const Lodge=(()=>{
       const d=e=>Math.hypot(e.x-player.x,e.z-player.z);
       targets.sort((a,b)=>d(a)-d(b));targets.splice(5);
     }
+    ultVfx(id, radius);
     const ultScale=state.build?.mastery?6:player.level>=5?4:2.5;
     const power=(currentStats().attackDamage+5*(player.level-1))*ultScale;
     for(const e of targets){
       if(id==='scout')e.chilled=5;
       const mult=id==='auricf'&&e.hp<.5*e.maxHp?2:id==='auric'?1.3:1;
       damageEnemy(e,power*mult,angleTo(player.x,player.z,e.x,e.z),2);
-      burst(e.x,2,e.z,0xffc067,8,5);
+      burst(e.x,2,e.z,({classic:0xfff0a8,auric:0xffa04a,auricf:0xb388ff,scout:0x9fe8ff,sentinel:0x8ff5d8})[id]||0xffc067,10,6);
     }
     state.charge=0;
-    state.hitstop=Math.max(state.hitstop||0,.045);
-    say(path()[1]+'!');AudioSys.levelUp();shake(.38);hud();
+    state.hitstop=Math.max(state.hitstop||0,.06);
+    yell(path()[1]+'!');
+    AudioSys.levelUp();shake(id==='auric'?0.55:0.42);hud();
   }
+
   function counter(dodge){
     if(state.time<state.counter)return;
     state.counter=state.time+.7;

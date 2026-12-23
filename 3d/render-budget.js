@@ -105,16 +105,18 @@ window.GameBudget = (() => {
   function create(renderer,scene,camera,sun,mode='game'){
     const caps=renderer.capabilities;
     const low=!caps.isWebGL2 || caps.maxTextureSize<4096 || window.navigator?.deviceMemory<=4;
+    const mobile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const adaptive=quality(low?1:0);
     const explorer=mode==='explorer', preview=mode==='preview';
-    const pixelLimit=low?1200000:explorer?2300000:2000000;
+    const pixelLimit=low?1200000:explorer?(mobile?1500000:2300000):2000000;
     const frustum=new THREE.Frustum(), projection=new THREE.Matrix4();
     const slope=new THREE.Vector3(), shadow={offset:new Float32Array(6)};
     let width=1,height=1,active=null,backdrop,elapsed=0;
     renderer.shadowMap.autoUpdate=false;
 
     function resolution(){
-      const ratio=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(pixelLimit/(width*height)),
+      const dprCap = explorer && mobile ? 1.25 : 1.5;
+      const ratio=Math.min(window.devicePixelRatio||1,dprCap,Math.sqrt(pixelLimit/(width*height)),
         caps.maxTextureSize/Math.max(width,height))*adaptive.scale;
       renderer.setDrawingBufferSize(width,height,ratio);
       if(!preview&&!explorer){
@@ -125,6 +127,11 @@ window.GameBudget = (() => {
     function resize(w,h){
       width=Math.max(1,w);height=Math.max(1,h);
       adaptive.reset();resolution();
+      renderer.shadowMap.needsUpdate=true;
+    }
+    function restore(){
+      adaptive.reset();
+      resolution();
       renderer.shadowMap.needsUpdate=true;
     }
     function prepare(map,dt){
@@ -162,7 +169,7 @@ window.GameBudget = (() => {
         o.count=farPlane.distanceToPoint(s.center)<-s.radius?0:Math.ceil(o.instanceMatrix.count*density);
       }
     }
-    return {resize,prepare,low,get tier(){return adaptive.tier}};
+    return {resize,prepare,restore,low,get tier(){return adaptive.tier}};
   }
   return {create,quality};
 })();

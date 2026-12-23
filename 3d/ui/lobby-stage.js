@@ -61,7 +61,7 @@ window.LobbyStage = (() => {
     const effects=hostTime?LobbyEffects.create(layout,stage,stageCam,actorsById,hostTime,reduced):null;
     const green=effects?lightMap(renderer,true):null;
     const state={team:[],time:'Sunset',weather:'Local'};
-    let W,H,portrait,world,clock=0,spin=0,lift=0,visible=false,gesture=null,frame=0,previous=0;
+    let W,H,portrait,world,clock=0,spin=0,lift=0,visible=false,gesture=null,frame=0,previous=0,lastMapId,lastWorldTry=0;
     const tall=()=>portrait;
     try {
       const prefs=JSON.parse(localStorage.getItem('dk3_lobby'));
@@ -168,6 +168,22 @@ window.LobbyStage = (() => {
         if(!animate||a.px==null){a.px=x;a.py=y;a.ph=h}
       });
     }
+    function ensureWorld(mapId){
+      if(!mapId||world?.id===mapId) return;
+      disposeLights();
+      try { world=getWorld(mapId); spin=0; }
+      catch (error) { world=null; console.error('LobbyStage: world build failed', error); }
+      if(world&&!world.root.getObjectByName('LobbyLights')){
+        const lights=new T.Group();lights.name='LobbyLights';world.root.add(lights);
+        buildLights(lights);
+        world.villagers?.addPatrols();
+        world.villagers?.patrols.forEach((walker,i)=>{
+          const dir=i?-1:1,z=i?-7:-4.4;
+          walker.route=[{x:-5*dir,z,yaw:dir*1.57,act:'home'},{x:5*dir,z,yaw:-dir*1.57,dwell:1.5}];
+          Object.assign(walker,{home:walker.route[0],x:(i?-.4:-2.7)*dir,z,yaw:dir*1.57,from:0,to:1,dir:1,state:'walk'});
+        });
+      }
+    }
     function update(players,mapId,room){
       // Network ids, not names or classes, identify the individual rigs.
       const next=players.map(p=>p.id);
@@ -192,26 +208,8 @@ window.LobbyStage = (() => {
         a.label.title=p.name+' · '+p.status;
         a.label.replaceChildren(name,detail);
       }
-      if(world?.id!==mapId){
-        disposeLights();
-        try {
-          world=getWorld(mapId);spin=0;
-        } catch (error) {
-          // Keep the lobby alive and retry on the next update instead of going black forever.
-          world=null;
-          console.error('LobbyStage: world build failed', error);
-        }
-        if(world&&!world.root.getObjectByName('LobbyLights')){
-          const lights=new T.Group();lights.name='LobbyLights';world.root.add(lights);
-          buildLights(lights);
-          world.villagers?.addPatrols();
-          world.villagers?.patrols.forEach((walker,i)=>{
-            const dir=i?-1:1,z=i?-7:-4.4;
-            walker.route=[{x:-5*dir,z,yaw:dir*1.57,act:'home'},{x:5*dir,z,yaw:-dir*1.57,dwell:1.5}];
-            Object.assign(walker,{home:walker.route[0],x:(i?-.4:-2.7)*dir,z,yaw:dir*1.57,from:0,to:1,dir:1,state:'walk'});
-          });
-        }
-      }
+      lastMapId = mapId;
+      ensureWorld(mapId);
       if(room?.countdown)gesture=null;
       effects?.update(players,room);
       positionTeam(!reduced);
@@ -297,6 +295,10 @@ window.LobbyStage = (() => {
       if((!W||!H) && visible) resize();
       if(!W||!H||document.hidden||now-previous<1000/32)return;
       const dt=Math.min((now-previous)/1000,.12);previous=now;clock+=dt;
+      if(!world && lastMapId && now-lastWorldTry > 2000){
+        lastWorldTry = now;
+        ensureWorld(lastMapId);
+      }
       try {
         if(world) drawWorld(dt);
         else {
@@ -316,8 +318,8 @@ window.LobbyStage = (() => {
     function setVisible(value){
       if(visible===value)return;
       visible=value;
-      if(value){resize();previous=performance.now();frame=requestAnimationFrame(draw)}
-      else {cancelAnimationFrame(frame);gesture=null;}
+      if(value){window.__dk3RendererOwner='menu'; resize();previous=performance.now();frame=requestAnimationFrame(draw)}
+      else {if(window.__dk3RendererOwner==='menu') window.__dk3RendererOwner='game'; cancelAnimationFrame(frame);gesture=null;}
     }
     const observer=new ResizeObserver(resize);
     observer.observe(home);

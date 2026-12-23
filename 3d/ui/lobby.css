@@ -55,6 +55,7 @@
 .lobby-layout nav button:hover, .lobby-layout .choice:hover, .lobby-layout .surface:hover { border-color:#ffdd9f }
 .lobby-layout #home-count, .lobby-layout .new { position:absolute;right:-4px;top:-5px;min-width:19px;border-radius:15px;padding:2px 5px;background:#a24835;color:#fff7db;font:700 12px LobbyUI;border:1px solid #ffb571 }
 .lobby-layout .new { min-width:11px;height:11px;top:6px;right:8px;background:#ffb943;box-shadow:0 0 9px #ff983499 }
+.lobby-layout .new.armory-new { min-width:18px;height:18px;top:-5px;right:-4px;padding:0 5px;border-radius:999px;background:#25a05a;color:#fff;font:800 11px/18px LobbyUI;text-align:center;box-shadow:0 0 0 2px rgba(20,10,24,.45),0 2px 8px rgba(0,0,0,.35);border:0;display:inline-flex;align-items:center;justify-content:center; }
 .lobby-layout .profile.has-points { position:relative;border-color:#ffd777;box-shadow:0 0 0 1px #ffd77788,0 0 14px #ffb84a55 }
 .lobby-layout .profile.has-points::after { content:"!";position:absolute;top:-5px;right:-4px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:#ffb83b;color:#2b151e;font:800 11px/1 LobbyUI,sans-serif;border:1px solid #fff0c2;box-shadow:0 0 8px #ffa42eaa }
 .lobby-layout .bottom { position:absolute;bottom:23px;left:24px;right:24px;display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:14px;align-items:stretch }
@@ -282,3 +283,17 @@
 
 .lobby-home .portal-cancel{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:8;padding:12px 32px;border-radius:20px;border:1px solid #eac68999;background:#281927;color:#ffedc7;font:700 15px LobbyUI,sans-serif;pointer-events:auto}
 .lobby-layout:not(.co-op)[data-phase="countdown"] .bottom{visibility:hidden}
+
+.inv-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:start}
+.inv-detail{background:rgba(36,22,44,.72);border:1px solid rgba(255,211,140,.22);border-radius:14px;padding:12px;min-height:180px}
+.inv-detail strong{display:block;color:#ffe7bf;font-size:16px;margin-bottom:6px}
+.inv-meta{margin:0 0 10px;color:#d9c4cf;font-size:12px}
+.inv-stats{display:grid;gap:6px;color:#f3e6d2;font-size:13px}
+.inv-empty{color:#d8c6cf;margin:0}
+.inv-list{display:grid;gap:8px;max-height:52vh;overflow:auto;padding-right:2px}
+.inv-item{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:rgba(38,24,48,.78);border:1px solid rgba(255,211,140,.18);border-radius:12px;padding:10px 12px;color:#f4e8d8;cursor:pointer}
+.inv-item.active{border-color:#ffd36a;box-shadow:0 0 0 1px rgba(255,211,106,.25),0 0 16px rgba(255,211,106,.12)}
+.inv-item.worn .inv-item-sub{color:#9fe3a8}
+.inv-item-name{font-weight:700}
+.inv-item-sub{font-size:12px;color:#d6c4cf}
+@media (max-width: 700px){.inv-page{grid-template-columns:1fr}.inv-list{max-height:none}}

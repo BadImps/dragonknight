@@ -357,10 +357,21 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.NoToneMapping;   // flat cel colours
 renderer.toneMappingExposure = 1.0;
 // A lost context (GPU reset, backgrounded tab, driver hiccup) would otherwise leave a black canvas.
-renderer.domElement.addEventListener('webglcontextlost', event => event.preventDefault());
+window.__dk3Errors = window.__dk3Errors || [];
+const __dk3err = (kind, err) => { try { const q = window.__dk3Errors; q.push({ t: Date.now(), kind, msg: String(err && (err.stack || err.message) || err || '') }); while (q.length > 60) q.shift(); } catch {} };
+window.addEventListener('error', e => __dk3err('error', e.error || e.message));
+window.addEventListener('unhandledrejection', e => __dk3err('reject', e.reason));
+const gfxStatus = (msg) => { const el = document.getElementById('gfxStatus'); if (!el) return; el.textContent = msg || ''; el.style.display = msg ? 'block' : 'none'; };
+renderer.domElement.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  gfxStatus('Graphics reloading…');
+  console.warn('[gfx] webglcontextlost');
+});
 renderer.domElement.addEventListener('webglcontextrestored', () => {
   renderer.shadowMap.needsUpdate = true;
+  gfxStatus('');
   window.dispatchEvent(new Event('resize'));
+  console.info('[gfx] webglcontextrestored');
 });
 Toon.init();
 document.body.prepend(renderer.domElement);
@@ -1039,6 +1050,9 @@ function spawnEnemy(type,warden=false) {
     const hit=currentStats().attackDamage+(player.level-1)*5;
     e.maxHp=e.hp=Math.max(e.hp,hit*(e.elite?4:3.5));
   }
+  e.staggerMax = (e.boss ? e.maxHp*0.22 : (e.elite||e.veteran) ? Math.max(40,e.maxHp*0.35) : 0);
+  e.stagger = 0;
+  e.staggered = 0;
   playAction(ch, e.anim.run);
   enemies.push(e);
   return e;
@@ -1119,6 +1133,9 @@ function spawnDragon(kind) {
   e.damage *= DIFFICULTY.dmg * scaling;
   matchHeroLevel(e);
   e.speed *= Math.min(1.65,scaling);
+  e.staggerMax = e.maxHp * 0.18;
+  e.stagger = 0;
+  e.staggered = 0;
   state.bossRef = e;
   currentMap.navigation.place(e);
   dragon.position.set(e.x,.9,e.z);
@@ -1133,23 +1150,68 @@ function spawnDragon(kind) {
 }
 
 /* ---------------- Combat ---------------- */
-function addFloater(x, y, z, text, color, size) {
+function addFloater(x, y, z, text, color, size, kind) {
   const el = document.createElement('div');
-  el.className = 'floater';
+  el.className = 'floater' + (kind ? ' floater-' + kind : (size >= 22 ? ' floater-big' : ''));
   el.textContent = text;
   el.style.color = color || '#fff';
   el.style.fontSize = (size || 16) + 'px';
   ui.floaters.appendChild(el);
-  floaters.push({ el, x, y, z, vy: 2.4, life: 1.25 });
+  floaters.push({ el, x, y, z, vy: 2.8, life: 1.35, big: !!kind || size >= 22 });
+}
+let ultAura=null;
+function ensureUltAura(){
+  if(ultAura) return ultAura;
+  const geo=new THREE.RingGeometry(1.0,1.55,48);
+  const mat=new THREE.MeshBasicMaterial({color:0xffd36a,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+  ultAura=new THREE.Mesh(geo,mat);
+  ultAura.rotation.x=-Math.PI/2;
+  ultAura.position.y=0.08;
+  ultAura.visible=false;
+  ultAura.renderOrder=2;
+  scene.add(ultAura);
+  return ultAura;
+}
+function updateUltAura(){
+  const a=ensureUltAura();
+  const ready=!!state.ultReady && state.screen==='play' && !state.town && !interior.active;
+  a.visible=ready;
+  if(!ready) return;
+  const id = ({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
+  const col = ({classic:0xffd36a,auric:0xffb347,auricf:0xb388ff,scout:0x7dd3fc,sentinel:0x7ef2c6})[id]||0xffd36a;
+  a.material.color.setHex(col);
+  a.material.opacity = 0.28 + Math.sin(state.time*4)*0.12;
+  a.position.set(player.x,0.08,player.z);
+  const s = 1 + Math.sin(state.time*3)*0.05;
+  a.scale.set(s,s,s);
+}
+function updateYell(){
+  const el=$('speech');
+  if(!el) return;
+  if(state.yell && state.yell.until > state.time && state.screen==='play'){
+    el.hidden=false; el.classList.add('yell');
+    if(el.textContent !== state.yell.text) el.textContent = state.yell.text;
+    el.style.setProperty('--ult-color', state.yell.color||'#ffd36a');
+    const v = new THREE.Vector3(player.x, 3.4, player.z).project(camera);
+    const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    el.style.left = sx.toFixed(1)+'px';
+    el.style.top = sy.toFixed(1)+'px';
+  } else if (el.classList.contains('yell')) {
+    el.hidden=true; el.classList.remove('yell'); el.textContent='';
+  }
 }
 function updateFloaters(dt) {
+  updateYell();
+  updateUltAura();
   const v = new THREE.Vector3();
   for (const f of floaters) {
     f.y += f.vy * dt; f.vy *= 0.96; f.life -= dt;
     v.set(f.x, f.y, f.z).project(camera);
     const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
     const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
-    f.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-50%)';
+    const pop = f.big ? (1 + Math.max(0, f.life - 1.05) * 0.9) : 1;
+    f.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-50%) scale(' + pop.toFixed(3) + ')';
     f.el.style.opacity = String(clamp(f.life / 1.25, 0, 1));
   }
   const before = floaters.length;
@@ -1227,15 +1289,29 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   e.hp -= dmg;
   e.hitFlash = 0.12;
   if(state.combo>0) state.comboTimer=Math.max(state.comboTimer,2.6);
-  if (knockAngle !== null && force && (!e.boss || e.focusPhase==='idle')) {
+  if (knockAngle !== null && force && (!e.boss || (e.focusPhase==='idle' && !e.staggered))) {
     const kb = (e.boss ? 1.2 : e.veteran ? 2.4 : 6) * force;
     e.kbX += Math.sin(knockAngle) * kb;
     e.kbZ += Math.cos(knockAngle) * kb;
   }
-  if(preferences.damageNumbers)addFloater(e.x, 2.6, e.z, Math.round(dmg)+(crit?'!':''), riposte?'#86f3ff':crit?'#ff886a':'#ffe08a', riposte?25:crit?23:17);
+  if(preferences.damageNumbers)addFloater(e.x, 2.6, e.z, Math.round(dmg)+(crit?'!':''), riposte?'#86f3ff':crit?'#ff886a':'#ffe08a', riposte?25:crit?23:17, riposte?'parry':(crit?'crit':''));
   if((crit || e.boss) && !fromProc) {
     vibrateHit(crit?22:12);
-    if(crit) state.hitstop=Math.max(state.hitstop||0,.032);
+    if(crit) state.hitstop=Math.max(state.hitstop||0,.04);
+    if(crit) shake(e.boss?0.24:0.14);
+  }
+  if(e.staggerMax>0 && !fromProc){
+    e.stagger = Math.min(e.staggerMax, (e.stagger||0) + dmg * (riposte?1.8:crit?1.4:1) + (force>=3?8:0));
+    if(e.stagger>=e.staggerMax && !e.staggered){
+      e.stagger = 0;
+      e.staggered = e.boss ? 1.2 : 1.6;
+      e.attackCd = Math.max(e.attackCd||0, e.staggered);
+      e.attackTime = 0; e.strikeTime = 0; e.charging = 0;
+      if(e.focusPhase && e.focusPhase!=='idle'){ e.focusPhase='idle'; e.beamWarned=false; }
+      addFloater(e.x,(e.boss?3.6:2.8),e.z,'STAGGER!', '#ffd36a', e.boss?28:24,'big');
+      burst(e.x,(e.boss?2.4:1.2),e.z,0xffe08a,e.boss?18:10,6);
+      shake(e.boss?0.25:0.12);
+    }
   }
   const mesh = e.boss ? e.mesh : e.char.root;
   combat.flash(mesh,riposte?0x86f3ff:0xffe0a4,.14);
@@ -1343,9 +1419,10 @@ function gainXP(amount) {
     player.xpNext = Math.floor(player.xpNext * 1.35) + 15;
     player.maxHp += 18; player.damage += 5;
     player.hp = Math.min(player.maxHp, player.hp + Math.floor(player.maxHp * 0.35));
-    addFloater(player.x, 3.6, player.z, 'LEVEL UP!', '#7dffb0', 26);
+    addFloater(player.x, 3.6, player.z, 'LEVEL UP!', '#7dffb0', 28, 'big');
     burst(player.x, 1.6, player.z, 0x7dffb0, 24, 8);
     AudioSys.levelUp();
+    const lf = $('levelFlash'); if (lf) { lf.classList.remove('on'); void lf.offsetWidth; lf.classList.add('on'); }
   }
 }
 function damagePlayer(dmg) {
@@ -1357,7 +1434,8 @@ function damagePlayer(dmg) {
     player.invuln=.45;player.guard=0;player.guardCd=.7;
     combat.impact(player.x,1.5,player.z,0x82dfff);
     if(!parried){
-      addFloater(player.x,2.7,player.z,'BLOCK','#acf3ff',19);
+      addFloater(player.x,2.7,player.z,'BLOCK','#acf3ff',22,'block');
+    shake(0.12);
       AudioSys.hit();
     }
     return;
@@ -1896,9 +1974,25 @@ function hideJoystick() {
   }
 }
 document.addEventListener('contextmenu', e => e.preventDefault());
+const keysDown = new Set();
+const isTypingTarget = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+if (typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', (e) => {
+    if (isTypingTarget(document.activeElement)) return;
+    const k = e.key.toLowerCase();
+    keysDown.add(k);
+    if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d',' '].includes(k) && state.screen==='play') e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { keysDown.delete(e.key.toLowerCase()); });
+  window.addEventListener('blur', () => keysDown.clear());
+}
 function moveInput() {
   let dx = 0, dz = 0;
   if (touch.joyId !== -1) { dx += touch.joyX; dz += touch.joyY; }
+  if (keysDown.has('a') || keysDown.has('arrowleft')) dx -= 1;
+  if (keysDown.has('d') || keysDown.has('arrowright')) dx += 1;
+  if (keysDown.has('w') || keysDown.has('arrowup')) dz -= 1;
+  if (keysDown.has('s') || keysDown.has('arrowdown')) dz += 1;
   const len = Math.hypot(dx, dz);
   if (len > 1) { dx /= len; dz /= len; }
   return { x: dx, z: dz, active: len > 0.12 };
@@ -1958,7 +2052,7 @@ function guard(){
   player.guard=.38;player.guardCd=2.2*Equipment.factor(state.hero,3);
   combat.flash(player.character.root,0x80ccff,.35);
 }
-$('btnGuard').onclick=guard;
+$('btnGuard').onclick=()=>{ if(state.ultReady) { Lodge.ultimate(); } else { guard(); } };
 function tryDash() {
   if (rush) return;
   if (state.screen !== 'play' || state.shop || player.dashCd > 0) return;
@@ -1998,6 +2092,8 @@ function startGame(town = false, townMap, nextMap) {
   exitInterior(true);
   closeShop();
   AudioSys.unlock();
+  budget.restore();
+  window.__dk3RendererOwner = 'game';
   $('pauseScreen').classList.add('hidden');
   $('btnPause').setAttribute('aria-expanded', 'false');
   for (const corpse of corpses) { scene.remove(corpse.char.wrap); corpse.char.dispose(); }
@@ -2074,7 +2170,7 @@ function showEndScreen(win) {
   FieldFX.end(win);
   cancelCharge();
   ui.endTitle.textContent = win ? 'VICTORY!' : 'YOU HAVE FALLEN';
-  $('ultimate').hidden=true;
+  // ultimate is shown via guard button + ult bar
   ui.endSub.textContent = Chronicle.modes[state.mode][0]+(win?' cleared!':' ended. Gold kept.')+Lodge.finish(win);
   ui.endTitle.style.color = win ? '#ffd76a' : '#ff8a8a';
   ui.statWave.textContent = state.wave + ' / ' + (MAX_WAVE===Infinity?'∞':MAX_WAVE);
@@ -2110,6 +2206,11 @@ function showEndScreen(win) {
     const boonCount = window.Boons && state.runBoons ? Boons.summary(state.runBoons).count : 0;
     if (boonCount > 0) pills.push(`${boonCount} boon${boonCount>1?'s':''}`);
     if (pills.length) lines.push(`<div class="run-pills">${pills.map(p=>`<span>${p}</span>`).join('')}</div>`);
+    const tips = win
+      ? ['Push a harder mode for bigger rewards.','Try a new build in Skills before next run.','Grab the next battlefield and keep the streak.']
+      : ['Use Guard/Parry on heavy hits to stagger elites.','Keep moving after attacks to avoid mob damage.','Spend gold or skill points, then retry for a stronger run.'];
+    const tip = tips[(state.wave + state.kills + (win?1:0)) % tips.length];
+    lines.push(`<div class="goal-line" style="opacity:.92"><div class="goal-row"><span>Try next</span><span style="text-align:right;max-width:62%">${tip}</span></div></div>`);
     goalCard.innerHTML = lines.join('');
     goalCard.hidden = !lines.length;
   }
@@ -2446,8 +2547,14 @@ function update(dt) {
     if(state.comboTimer<=0){state.combo=0;state.comboTimer=0;updateComboUI(false);}
     else updateComboUI(false);
   }
-  $('btnGuard').disabled=player.guardCd>0;
-  $('btnGuard').classList.toggle('ready',player.guard>0);
+  const guardBtn=$('btnGuard');
+  if(state.ultReady){
+    guardBtn.disabled=false;
+    guardBtn.classList.remove('ready');
+  } else {
+    guardBtn.disabled=player.guardCd>0;
+    guardBtn.classList.toggle('ready',player.guard>0);
+  }
   state.time += dt;
   worldSaveClock += dt;
   if (worldSaveClock >= 8) { worldSaveClock = 0; saveWorldCheckpoint(); }
@@ -2609,6 +2716,8 @@ function update(dt) {
     if (e.dead) continue;
     e.animTime = (e.animTime || 0) + dt;
     e.hitFlash = Math.max(0, e.hitFlash - dt);
+    if(e.staggered>0) e.staggered = Math.max(0, e.staggered - dt);
+    if(e.staggerMax>0 && !e.staggered && e.stagger>0) e.stagger = Math.max(0, e.stagger - dt * (e.boss?18:10));
     const nav=currentMap.navigation;
     nav.move(e,e.kbX*dt,e.kbZ*dt);
     e.kbX *= Math.pow(0.001, dt); e.kbZ *= Math.pow(0.001, dt);
@@ -2618,6 +2727,19 @@ function update(dt) {
     const sight=nav.clear(e,player);
     Wilds.enemy(e,dt,d,sight&&!vanishActive);
     const heading=sight?ang:nav.steer(e,player,ang,false);
+    if(e.staggered>0){
+      if(e.boss){
+        e.mesh.position.set(e.x, 0.8 + Math.sin(state.time*1.2+e.bobPhase)*0.15, e.z);
+        e.mesh.rotation.y = ang;
+        e.rig.update(dt,state.time+e.bobPhase);
+      } else {
+        e.char.wrap.position.set(e.x,0,e.z);
+        e.char.wrap.rotation.y = ang;
+        playAction(e.char, e.anim.hit || e.anim.idle, { fade: 0.08 });
+        e.char.mixer.update(dt);
+      }
+      continue;
+    }
     if (e.boss) {
       const dash = e.dash;
       const lastPhase=dash?.phase;
@@ -2767,7 +2889,13 @@ function updateHUD() {
   if (boss) {
     ui.bossWrap.classList.remove('hidden');
     ui.bossFill.style.width = (clamp(boss.hp / boss.maxHp, 0, 1) * 100) + '%';
-    ui.bossName.textContent = boss.name.toUpperCase();
+    ui.bossName.textContent = boss.name.toUpperCase() + (boss.staggered>0 ? '  [STAGGERED]' : '');
+    const stagOuter = $('staggerOuter'), stagFill = $('staggerFill');
+    if (stagOuter && stagFill) {
+      const sv = boss.staggerMax>0 ? clamp((boss.stagger||0)/boss.staggerMax,0,1) : 0;
+      stagFill.style.width = (sv*100)+'%';
+      stagOuter.classList.toggle('ready', sv>=0.999 || boss.staggered>0);
+    }
     ui.focusTrack.hidden = !boss.hasOwnProperty('focus');
     if (!ui.focusTrack.hidden) {
       ui.focusFill.style.width = (clamp(boss.focus || 0, 0, 1) * 100) + '%';
@@ -2776,6 +2904,7 @@ function updateHUD() {
   } else {
     ui.bossWrap.classList.add('hidden');
   }
+  Lodge.hud();
 }
 function updateBanner() {
   if (state.waveBanner > 0) {
@@ -3324,7 +3453,7 @@ window.__dk3.showForge = function () {
 window.__dk3.returnToMenu = function () {
   saveWorldCheckpoint();
   state.town=false;document.body.classList.remove('hometown');Hometown.close();
-  Wilds.clear();$('ultimate').hidden=true;state.mode='campaign';
+  Wilds.clear();state.mode='campaign';
   state.waveBanner=0;
   state.boonOpen=false;boonChoices=[];$('boonOverlay')?.classList.add('hidden');
   state.combo=0;state.comboTimer=0;state.hitstop=0;state.slowMo=0;
@@ -3409,7 +3538,7 @@ $('bagBtn').onclick=inventory;
 $('skillsBtn').onclick=Lodge.skills;
 $('smithBtn').onclick=()=>Lodge.smith();
 $('modesBtn').onclick=Lodge.adventures;
-$('ultimate').onclick=Lodge.ultimate;
+// ultimate trigger is handled by guard button when ready (and U key)
 /* ---------------- Pause menu ---------------- */
 function pauseGame() {
   if (state.screen !== 'play') return;
@@ -3491,18 +3620,31 @@ function updateComboUI(pop){
 }
 const TIPS_KEY='dk3_tips_v1';
 let activeTipId='';
-function readTips(){try{return JSON.parse(localStorage.getItem(TIPS_KEY))||{};}catch{return {};}}
-function maybeShowTip(id,text){
-  const seen=readTips();
-  if(seen[id]||activeTipId||state.screen!=='play')return;
-  const el=$('tipBanner');if(!el)return;
-  activeTipId=id;el.textContent=text;el.hidden=false;
+const LOADING_TIPS=[
+  'Hold Attack to charge a heavy hit.',
+  'Tap Block just before impact to parry and counter.',
+  'Build ultimate charge, then tap the glowing guard button to unleash it.',
+  'Use WASD or Arrow keys to move on desktop.',
+  'Break elite and boss stagger bars for a big opening.',
+  'Dodge rolling has i-frames — use it to escape mob hits.',
+  'Spend gold at shops between waves to heal and buy boons.',
+  'Watch red ground telegraphs and move before the hazard hits.',
+  'Chests and secrets can turn a run around — explore between fights.',
+  'Daily and Nightmare modes give tougher fights and bigger rewards.'
+];
+function pickLoadingTip(){
+  const el=$('loadingTip');
+  if(!el) return;
+  el.textContent = LOADING_TIPS[Math.floor(Math.random()*LOADING_TIPS.length)];
 }
-function dismissTip(id){
-  const target=id||activeTipId;if(!target)return;
-  const seen=readTips();seen[target]=1;
-  try{localStorage.setItem(TIPS_KEY,JSON.stringify(seen));}catch{}
-  if(target===activeTipId){activeTipId='';const el=$('tipBanner');if(el)el.hidden=true;}
+pickLoadingTip();
+function maybeShowTip(_id,_text){
+  // Tips are shown only on loading screens.
+  pickLoadingTip();
+}
+function dismissTip(_id){
+  const el=$('tipBanner');if(el)el.hidden=true;
+  activeTipId='';
 }
 function openBoonPicker(){
   boonChoices=Boons.roll(state.runBoons,3);

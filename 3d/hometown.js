@@ -13,7 +13,7 @@ window.Hometown = (() => {
     .move-right #townTools,.move-right #touch #portalBtn{left:max(16px,env(safe-area-inset-left));right:auto}
     .move-right #townTools{justify-content:flex-start}
     #townTools :is(button,select){font:bold 12px system-ui;color:#ffe3a9;background:#291d30ed;border:1px solid #d5a96a;border-radius:14px;min-height:38px;padding:6px 10px;max-width:100%;box-shadow:0 3px 8px #170c2477;cursor:pointer}
-    #townTools[hidden],body:has(#pauseScreen:not(.hidden)) #townTools{display:none}
+    #townTools[hidden],body:not(.hometown) #townTools,body:has(#pauseScreen:not(.hidden)) #townTools{display:none}
     #labels .player.distant{background:#201729e8;color:#ffdf97;padding:4px 8px;border-radius:12px}
     #labels .player.distant .bar{display:none}
   `;

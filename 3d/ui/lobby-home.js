@@ -28,8 +28,8 @@ window.LobbyHome = (() => {
         <button id="home-status"></button>
         <nav class="left">
           ${tile('btn-new','shield-user','My Heroes')}
-          <button id="btn-armory">${icon('backpack')}Armory<span class="new armory-new" hidden></span></button>
-          ${tile('btn-forge','anvil','Forge')}
+          <button id="btn-inventory">${icon('backpack')}Inventory<span class="new armory-new" hidden>0</span></button>
+          <button id="btn-armory">${icon('anvil')}Armory</button>
         </nav>
         <nav class="right">
           <button id="btn-coop">${icon('users-round')}Party<span id="home-count">+</span></button>
@@ -399,6 +399,60 @@ window.LobbyHome = (() => {
       const me=roster.find(p=>p.self);
       openArmory(Warband.selected()||{name:me?.name||'Knight',loadout:me?.loadout||'classic',look:me?.look,xp:0,bag:[]});
     }
+    function inventoryPage(){
+      const hero=Warband.selected();
+      panel('Inventory');
+      if(!hero){ line('Select a hero first.'); button('My Heroes', () => { dialog.close(); $('btn-new').click(); }); return; }
+      // Mark new items as seen when opening inventory.
+      if(hero.unseenGear){ hero.unseenGear = 0; Warband.save(hero); }
+      const wrap=document.createElement('div');
+      wrap.className='inv-page';
+      wrap.innerHTML='<div class="inv-detail" id="invDetail"><p class="inv-empty">Select an item to inspect.</p></div><div class="inv-list" id="invList"></div>';
+      body.append(wrap);
+      const list=wrap.querySelector('#invList');
+      const detail=wrap.querySelector('#invDetail');
+      const items=(hero.bag||[]);
+      const renderDetail=(item)=>{
+        detail.innerHTML='';
+        if(!item){ detail.innerHTML='<p class="inv-empty">Select an item to inspect.</p>'; return; }
+        const name=document.createElement('strong'); name.textContent=item.name||'Unknown item';
+        const meta=document.createElement('p'); meta.className='inv-meta'; meta.textContent=[item.slot||item.type||'Item', item.rarity?('Rarity '+item.rarity):null, item.level?('Lv '+item.level):null, item.worn?'Equipped':'In bag'].filter(Boolean).join(' · ');
+        const stats=document.createElement('div'); stats.className='inv-stats';
+        const statLines=[];
+        if(item.power) statLines.push('Power +'+item.power);
+        if(item.defence) statLines.push('Defence +'+item.defence);
+        if(item.hp) statLines.push('HP +'+item.hp);
+        if(item.speed) statLines.push('Speed +'+item.speed);
+        if(item.crit) statLines.push('Crit +'+item.crit+'%');
+        if(item.description) statLines.push(item.description);
+        if(!statLines.length) statLines.push('No extra stats.');
+        stats.innerHTML=statLines.map(s=>'<div>'+s.replace(/</g,'&lt;')+'</div>').join('');
+        detail.append(name,meta,stats);
+        if(window.RelicArt && typeof RelicArt.describe==='function'){
+          const art=document.createElement('div'); art.className='inv-art'; detail.append(art);
+          try{ RelicArt.describe(art, hero, item); }catch{}
+        }
+      };
+      if(!items.length){
+        const empty=document.createElement('p'); empty.className='inv-empty'; empty.textContent='Inventory is empty. Loot drops from battles will appear here.';
+        list.append(empty);
+      } else {
+        items.forEach((item, idx)=>{
+          const b=document.createElement('button');
+          b.type='button';
+          b.className='inv-item'+(item.worn?' worn':'');
+          b.innerHTML='<span class="inv-item-name"></span><span class="inv-item-sub"></span>';
+          b.querySelector('.inv-item-name').textContent=item.name||('Item '+(idx+1));
+          b.querySelector('.inv-item-sub').textContent=[item.slot||item.type||'Item', item.worn?'Equipped':'Bag'].filter(Boolean).join(' · ');
+          b.onclick=()=>{ list.querySelectorAll('.inv-item.active').forEach(n=>n.classList.remove('active')); b.classList.add('active'); renderDetail(item); };
+          list.append(b);
+        });
+      }
+      // open first item by default
+      const first=list.querySelector('.inv-item');
+      if(first) first.click(); else renderDetail(null);
+      button('Open Armory', armory).className='forge-link';
+    }
     function forge(){
       panel('Forge');
       const hero=Warband.selected(), wallet=GameProgress.read();
@@ -673,10 +727,10 @@ window.LobbyHome = (() => {
     $('btn-coop').onclick=actions.party;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
+    $('btn-inventory').onclick=inventoryPage;
     $('btn-quests').onclick=()=>quests();
     $('home-rewards').onclick=()=>currency('gold');
     $('home-gems').onclick=()=>currency('shards');
-    $('btn-forge').onclick=forge;
     $('btn-options').onclick=settings;
     $('home-status').onclick=online?actions.party:actions.town;
     $('home-profile').onclick=$('home-inspect').onclick=biography;
@@ -722,7 +776,8 @@ window.LobbyHome = (() => {
       const questReady=QuestBook.ready(hero,id).length+(window.DailyRewards?DailyRewards.readyCount():0);
       home.querySelector('.new').hidden=!questReady;
       const armDot=home.querySelector('.armory-new');
-      if(armDot)armDot.hidden=!(hero?.unseenGear>0);
+      const unseen = hero?.unseenGear||0;
+      if(armDot){ armDot.hidden = !(unseen>0); armDot.textContent = unseen>99 ? '99+' : String(unseen); }
       const skillBudget=hero&&window.Chronicle?Chronicle.budget(hero,rank.level):{attributes:0,talents:0};
       const hasPoints=(skillBudget.attributes+skillBudget.talents)>0;
       $('home-profile').classList.toggle('has-points',hasPoints);
