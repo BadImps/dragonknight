@@ -57,6 +57,15 @@ export function createSettingsScreen() {
           <label class="toggle"><input type="checkbox" id="own-nameplate" checked /><span class="track"></span><span>Show my nameplate</span></label>
           <label class="toggle"><input type="checkbox" id="other-nameplates" checked /><span class="track"></span><span>Show other players’ nameplates</span></label>
         </fieldset>
+        <fieldset class="choice-group">
+          <legend>Save backup</legend>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn ghost" id="export-save-btn">Export save</button>
+            <button type="button" class="btn ghost" id="import-save-btn">Import save</button>
+            <input type="file" id="import-save-file" accept=".json,application/json" hidden />
+          </div>
+          <small id="backup-status" role="status" style="display:block;margin-top:6px;opacity:.85"></small>
+        </fieldset>
         </div>
         </div>
         <button type="button" class="btn ghost wide" id="btn-back">‹ Back to Menu</button>
@@ -96,6 +105,45 @@ export function createSettingsScreen() {
   soundSlider.addEventListener('input', () => {
     showVolume(soundSlider);
     Audio.play('click', Number(soundSlider.value) / 100);
+  });
+
+  const backupStatus = el.querySelector('#backup-status');
+  const importInput = el.querySelector('#import-save-file');
+  el.querySelector('#export-save-btn')?.addEventListener('click', () => {
+    if (!window.SaveBackup) return;
+    const raw = window.SaveBackup.exportData();
+    try {
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dragonknight-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      backupStatus.textContent = 'Backup downloaded.';
+    } catch {
+      navigator.clipboard?.writeText(raw).then(
+        () => { backupStatus.textContent = 'Backup JSON copied to clipboard.'; },
+        () => { backupStatus.textContent = 'Could not export save on this browser.'; },
+      );
+    }
+  });
+  el.querySelector('#import-save-btn')?.addEventListener('click', () => importInput?.click());
+  importInput?.addEventListener('change', async () => {
+    const file = importInput.files?.[0];
+    importInput.value = '';
+    if (!file || !window.SaveBackup) return;
+    try {
+      const text = await file.text();
+      const result = window.SaveBackup.importData(text);
+      if (!result.ok) { backupStatus.textContent = result.error; return; }
+      backupStatus.textContent = `Restored ${result.count} entries. Reloading…`;
+      setTimeout(() => location.reload(), 650);
+    } catch {
+      backupStatus.textContent = 'Could not read backup file.';
+    }
   });
 
   el.querySelector('#btn-back').addEventListener('click', () => {

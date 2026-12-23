@@ -210,19 +210,81 @@ const AudioSys = (() => {
         volume: musicBuffer ? musicBuffer.gain.gain.value : musicEl?.volume,
       };
     },
-    slash()    { tone(720, 0.09, 'square', 0.1, 220); noise(0.05, 0.06); },
-    hit()      { tone(180, 0.12, 'triangle', 0.18, 90); },
-    enemyDie() { tone(320, 0.18, 'sawtooth', 0.12, 60); noise(0.12, 0.1); },
-    hurt()     { tone(140, 0.25, 'sawtooth', 0.2, 70); },
-    coin()     { tone(1250, 0.07, 'sine', 0.12); tone(1750, 0.12, 'sine', 0.1, null, 0.06); },
-    door()     { tone(190, 0.1, 'triangle', 0.09, 150); tone(95, 0.14, 'sine', 0.06, null, 0.07); },
-    potion()   { tone(520, 0.14, 'sine', 0.14, 880); tone(880, 0.18, 'sine', 0.1, 1320, 0.12); },
-    levelUp()  { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.14, null, i * 0.09)); },
-    dash()     { noise(0.08, 0.08); },
-    fireball() { tone(220, 0.3, 'sawtooth', 0.12, 440); },
-    roar()     { tone(90, 0.7, 'sawtooth', 0.25, 45); noise(0.5, 0.15); },
-    victory()  { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.16, null, i * 0.14)); },
-    gameOver() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'sawtooth', 0.14, null, i * 0.18)); },
+    slash() {
+      const pitch = 0.9 + Math.random() * 0.22;
+      tone(760 * pitch, 0.08, 'triangle', 0.075, 210 * pitch);
+      noise(0.065, 0.085);
+    },
+    hit(crit) {
+      const pitch = 0.92 + Math.random() * 0.16;
+      tone(165 * pitch, 0.11, 'triangle', 0.2, 62 * pitch);
+      noise(0.038, 0.09);
+      if (crit) {
+        tone(880 * pitch, 0.14, 'sine', 0.11, 1320 * pitch, 0.01);
+        tone(1320 * pitch, 0.16, 'triangle', 0.08, 1760 * pitch, 0.04);
+      }
+    },
+    parry() {
+      tone(1046, 0.22, 'sine', 0.16, 987);
+      tone(1568, 0.28, 'triangle', 0.11, 1480, 0.01);
+      tone(2093, 0.18, 'sine', 0.07, null, 0.02);
+      noise(0.05, 0.1);
+    },
+    enemyDie() {
+      const pitch = 0.88 + Math.random() * 0.24;
+      tone(210 * pitch, 0.17, 'triangle', 0.16, 52 * pitch);
+      tone(110 * pitch, 0.22, 'sawtooth', 0.08, 40, 0.02);
+      noise(0.14, 0.12);
+    },
+    hurt() {
+      tone(145, 0.22, 'sawtooth', 0.18, 58);
+      noise(0.08, 0.09);
+    },
+    coin() {
+      const p = 0.96 + Math.random() * 0.08;
+      tone(1245 * p, 0.07, 'sine', 0.11);
+      tone(1760 * p, 0.13, 'sine', 0.095, null, 0.055);
+    },
+    loot(tier = 0) {
+      const notes = tier >= 4 ? [523, 659, 784, 1047, 1319]
+        : tier >= 3 ? [523, 659, 784, 1047]
+        : tier >= 2 ? [587, 784, 988]
+        : [659, 880];
+      notes.forEach((f, i) => tone(f, tier >= 4 ? 0.28 : 0.18, i % 2 ? 'sine' : 'triangle', 0.11 + tier * 0.01, null, i * 0.065));
+    },
+    boon() {
+      [440, 554, 659, 880].forEach((f, i) => tone(f, 0.22, 'sine', 0.11, null, i * 0.055));
+    },
+    combo() {
+      tone(740, 0.09, 'sine', 0.085, 988);
+      tone(988, 0.13, 'triangle', 0.075, null, 0.05);
+    },
+    chargeReady() {
+      tone(880, 0.1, 'sine', 0.1, 1320);
+      tone(1320, 0.15, 'triangle', 0.09, null, 0.05);
+    },
+    bossWarn() {
+      tone(110, 0.36, 'sawtooth', 0.14, 78);
+      tone(165, 0.34, 'triangle', 0.1, 110, 0.04);
+      noise(0.22, 0.07);
+    },
+    door() { tone(190, 0.1, 'triangle', 0.09, 150); tone(95, 0.14, 'sine', 0.06, null, 0.07); },
+    potion() { tone(520, 0.14, 'sine', 0.13, 880); tone(880, 0.2, 'sine', 0.1, 1320, 0.11); },
+    levelUp() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.13, null, i * 0.08)); },
+    dash() { noise(0.085, 0.09); tone(320, 0.09, 'sine', 0.06, 160); },
+    fireball() { tone(210, 0.28, 'sawtooth', 0.1, 440); noise(0.18, 0.07); },
+    roar() {
+      tone(92, 0.72, 'sawtooth', 0.22, 44);
+      tone(138, 0.58, 'triangle', 0.14, 58, 0.04);
+      noise(0.55, 0.16);
+    },
+    victory() {
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, 'triangle', 0.13, null, i * 0.12));
+      [659, 1047, 1319].forEach(f => tone(f, 0.55, 'sine', 0.08, null, 0.48));
+    },
+    gameOver() {
+      [392, 349, 294, 220].forEach((f, i) => tone(f, 0.38, 'triangle', 0.14, f * 0.96, i * 0.18));
+    },
   };
 })();
 
@@ -255,7 +317,10 @@ renderer.toneMapping = THREE.NoToneMapping;   // flat cel colours
 renderer.toneMappingExposure = 1.0;
 // A lost context (GPU reset, backgrounded tab, driver hiccup) would otherwise leave a black canvas.
 renderer.domElement.addEventListener('webglcontextlost', event => event.preventDefault());
-renderer.domElement.addEventListener('webglcontextrestored', () => window.dispatchEvent(new Event('resize')));
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  renderer.shadowMap.needsUpdate = true;
+  window.dispatchEvent(new Event('resize'));
+});
 Toon.init();
 document.body.prepend(renderer.domElement);
 
@@ -822,6 +887,8 @@ function waveComposition(w) {
 function startWave(w) {
   state.spawnNumber=0;
   state.wave = w;
+  if(w>=5)window.DailyRewards?.record('wave5',w);
+  if(w===1&&!state.town)maybeShowTip('charge','Tip: Hold Attack 3s to unleash a Charged Attack');
   if(state.mode==='daily'&&state.hero){
     state.hero.dailyRun={day:state.day,count:Math.min(2,w-1)};
     Warband.save(state.hero);
@@ -852,7 +919,10 @@ function waveCleared() {
     saveBest();
     showEndScreen(true);
     AudioSys.victory();
+  } else if (window.Boons && Boons.shouldOffer(state.wave, state.mode)) {
+    openBoonPicker();
   } else {
+    if (state.wave === 2) maybeShowTip('shop', 'Tip: Walk to shop doors between waves to heal & buy boons');
     state.nextWaveIn = 1.6;
   }
 }
@@ -1090,34 +1160,54 @@ function clearCombat(){
   for(const e of fallenDragons){scene.remove(e.mesh);e.rig.dispose()}
   fallenDragons.length=0;
 }
-function damageEnemy(e, dmg, knockAngle, force = 1) {
+function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   if(e.dead)return;
+  const boon=window.Boons&&state.runBoons?Boons.summary(state.runBoons):null;
   Lodge.charge((e.boss?5:3)*(player.level>=20?2:1));
   dmg*=state.build.multiplier;
+  if(boon && (e.boss||e.elite)) dmg*=boon.bossMult;
   const weapon = Equipment.equipped(state.hero, 0);
-  const crit = state.hero && Math.random() < .04 + state.build.crit + Equipment.power(Equipment.equipped(state.hero,2)) / 100;
-  if (crit) dmg *= 1.5;
-  if (weapon && Math.random() < Equipment.procPercent(state.hero)/100) {
+  const riposte=player.riposte>0;
+  if(riposte && !fromProc) player.riposte=0;
+  const critChance=.04 + state.build.crit + Equipment.power(Equipment.equipped(state.hero,2))/100 + (boon?boon.critChance:0);
+  const crit = riposte || (state.hero && Math.random() < critChance) || (!state.hero && boon && Math.random() < boon.critChance);
+  if (crit) dmg *= (riposte ? 1.6 : 1.5) + (boon ? boon.critMult : 0);
+  if (weapon && !fromProc && Math.random() < Equipment.procPercent(state.hero)/100) {
     combat.impact(e.x,1.5,e.z,parseInt(Equipment.sparks[weapon.element].slice(1),16));
     if (weapon.element===0) dmg += 6;
     if (weapon.element===1) e.chilled = 1.6;
     if (weapon.element===2) { dmg += 3; force *= 1.6; }
   }
+  if(boon && !fromProc){
+    if(boon.burnDmg>0) e.burn={dmg:boon.burnDmg,ticks:2,next:1};
+    if(boon.slowSec>0) e.chilled=Math.max(e.chilled||0,boon.slowSec);
+  }
   if (e.exposed > 0) dmg *= 1.05;
   e.hp -= dmg;
   e.hitFlash = 0.12;
+  if(state.combo>0) state.comboTimer=Math.max(state.comboTimer,2.6);
   if (knockAngle !== null && force && (!e.boss || e.focusPhase==='idle')) {
     const kb = (e.boss ? 1.2 : e.veteran ? 2.4 : 6) * force;
     e.kbX += Math.sin(knockAngle) * kb;
     e.kbZ += Math.cos(knockAngle) * kb;
   }
-  if(preferences.damageNumbers)addFloater(e.x, 2.6, e.z, Math.round(dmg)+(crit?'!':''), crit?'#ff886a':'#ffe08a', crit?23:17);
-  if(crit || e.boss) vibrateHit(crit?22:12);
+  if(preferences.damageNumbers)addFloater(e.x, 2.6, e.z, Math.round(dmg)+(crit?'!':''), riposte?'#86f3ff':crit?'#ff886a':'#ffe08a', riposte?25:crit?23:17);
+  if((crit || e.boss) && !fromProc) {
+    vibrateHit(crit?22:12);
+    if(crit) state.hitstop=Math.max(state.hitstop||0,.032);
+  }
   const mesh = e.boss ? e.mesh : e.char.root;
-  combat.flash(mesh,0xffe0a4,.14);
-  combat.impact(e.x,e.boss?2.5:1.25,e.z,e.boss?CombatFX.element(e.type):0xffcb58,!!crit);
-  if (e.hp <= 0) killEnemy(e); else if (knockAngle !== null) {
-     AudioSys.hit();
+  combat.flash(mesh,riposte?0x86f3ff:0xffe0a4,.14);
+  combat.impact(e.x,e.boss?2.5:1.25,e.z,riposte?0x86f3ff:e.boss?CombatFX.element(e.type):0xffcb58,!!crit);
+  if(boon && !fromProc && boon.chainChance>0 && Math.random()<boon.chainChance){
+    const near=enemies.find(o=>o!==e && !o.dead && Math.hypot(o.x-e.x,o.z-e.z)<9);
+    if(near){
+      combat.impact(near.x,1.5,near.z,0x82d8ff,false);
+      damageEnemy(near,dmg*boon.chainDmg,angleTo(e.x,e.z,near.x,near.z),0.4,true);
+    }
+  }
+  if (e.hp <= 0) killEnemy(e); else if (knockAngle !== null && !fromProc) {
+     AudioSys.hit(crit);
      if(e.boss)e.rig.react?.('hit',.26);
      if (e.char && e.char.hurt) e.char.hurt();
      if (e.char && !e.char.update && !e.veteran) {
@@ -1130,24 +1220,49 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   state.kills++;
+  const boon=window.Boons&&state.runBoons?Boons.summary(state.runBoons):null;
+  // Kill-streak combo meter rewards aggressive pacing with bonus gold and score.
+  state.combo=(state.combo||0)+1;
+  state.comboTimer=4.5;
+  state.bestCombo=Math.max(state.bestCombo||0,state.combo);
+  if([5,10,20,35,50].includes(state.combo))AudioSys.combo();
+  window.DailyRewards?.record('slay',1);
+  if(e.elite)window.DailyRewards?.record('elites',1);
+  if(e.boss)window.DailyRewards?.record('boss',1);
+  window.DailyRewards?.record('combo',state.combo);
+  updateComboUI(true);
+  const comboBonus=1+Math.min(.5,Math.floor(state.combo/5)*.05);
   if(Expedition.quest&&!Expedition.quest.done&&state.kills-Expedition.quest.start<=8)Expedition.saveQuest();
-  state.score += e.boss ? 1000 : 50 + state.wave * 5;
-  const gold=e.gold*(state.mode==='nightmare'?2:1);
+  state.score += Math.round((e.boss ? 1000 : 50 + state.wave * 5) * comboBonus);
+  const gold=Math.round(e.gold*(state.mode==='nightmare'?2:1)*(boon?boon.goldMult:1)*comboBonus);
   state.gold += gold;
   Lodge.track(e);
-  // Only elites and dragon bosses carry equipment; ordinary kills drop gold and XP.
-  if (state.hero && (e.elite || e.boss)) {
-    const item=Equipment.enemyDrop(e.boss ? e.type : 'elite');
-    if(item)awardGear(item,e.x,e.z);
+  if(boon && boon.lifestealPct>0){
+    const heal=Math.max(1,Math.round(player.maxHp*boon.lifestealPct));
+    player.hp=Math.min(player.maxHp,player.hp+heal);
   }
-  gainXP(e.xp);
+  // Rewarding loot system: dragons always drop trophies, elites frequently drop gear,
+  // and ordinary foes feed a pity counter so dry streaks always pay out.
+  if (state.hero) {
+    const item=Equipment.combatDrop(e.boss ? e.type : e.elite ? 'elite' : e.type, state.hero);
+    if(item){
+      awardGear(item,e.x,e.z);
+      state.runDrops=(state.runDrops||0)+1;
+      AudioSys.loot(item.tier);
+      const hue=Equipment.hues[item.tier]||'#ffe08a';
+      burst(e.x,1.9,e.z,parseInt(hue.slice(1),16),item.tier>=3?26:14,item.tier>=3?10:6);
+      addFloater(e.x,3.3,e.z,`${Equipment.tiers[item.tier]} drop!`,hue,item.tier>=3?22:18);
+    } else Warband.save(state.hero);
+  }
+  gainXP(Math.round(e.xp*(boon?boon.xpMult:1)));
   if (ability && ability.id === 'scout') {
     // Hunter & Prey: each kill the wolves make restores 2 health to the hero.
     player.hp = Math.min(player.maxHp, player.hp + 2);
     addFloater(player.x, 2.6, player.z, '+2', '#7dffb0', 15);
   }
   if(!e.boss)burst(e.x,1.6,e.z,0xffad51,12,8);
-  shake(e.boss ? 0.5 : 0.18);
+  else state.hitstop=Math.max(state.hitstop||0,.11);
+  shake(e.boss ? 0.55 : 0.18);
   AudioSys.enemyDie();
   addFloater(e.x, 2.2, e.z, '+' + gold + 'g', '#ffd700', 15);
   // remove from scene after death anim
@@ -1196,11 +1311,15 @@ function damagePlayer(dmg) {
   if(player.dashTime>.08)Lodge.counter(true);
   if (player.invuln > 0 || player.dashTime > 0) return;
   if (player.guard>0) {
-    if(player.guard>.22)Lodge.counter(false);
+    const parried = player.guard>.22;
+    if(parried)Lodge.counter(false);
     player.invuln=.45;player.guard=0;player.guardCd=.7;
     combat.impact(player.x,1.5,player.z,0x82dfff);
-    addFloater(player.x,2.7,player.z,'BLOCK','#acf3ff',19);
-    AudioSys.hit();return;
+    if(!parried){
+      addFloater(player.x,2.7,player.z,'BLOCK','#acf3ff',19);
+      AudioSys.hit();
+    }
+    return;
   }
   if (ability && ability.id === 'classic') return; // Divine Shield: no damage while active
   if (ability && ability.id === 'auricf') return; // Vanish: enemies cannot see or reach the hero
@@ -1505,7 +1624,10 @@ function drawCharge() {
     delete attackControl.dataset.phase;
     attackControl.style.removeProperty('--sweep');
   } else {
-    if (attackControl.dataset.phase !== phase) attackControl.dataset.phase = phase;
+    if (attackControl.dataset.phase !== phase) {
+      if (phase === 'ready') AudioSys.chargeReady();
+      attackControl.dataset.phase = phase;
+    }
     attackControl.style.setProperty('--sweep', `${progress * 360}deg`);
   }
   const text = charging ? charge.skill.name : chargeCooldown ? `${Math.ceil(chargeCooldown)}s` : '';
@@ -1540,6 +1662,7 @@ function releaseCharge(id, cancelled) {
     return tryAttack();
   }
   chargeCooldown = RECOVERY;
+  dismissTip('charge');
   cancelCharge();
   player.facing = angle ?? player.facing;
   player.dashTime = 0;
@@ -1573,6 +1696,7 @@ function resolveRush(x, z) {
   for (const e of enemies) {
     if (e.dead || hits.has(e) || !inSweep(e, x, z, player.x, player.z, spin ? 1.55 : player.r)) continue;
     hits.add(e);
+    state.hitstop = Math.max(state.hitstop || 0, 0.045);
     damageEnemy(e, skill.damage, angle, spin ? 0 : 4);
   }
   const turn = spin ? Math.PI * 2 * (1 - left / skill.duration) : 0;
@@ -1582,13 +1706,23 @@ function resolveRush(x, z) {
 }
 function tickAfflictions(e, dt) {
   if (e.exposed > 0) e.exposed = Math.max(0, e.exposed - dt);
+  if (e.burn) {
+    e.burn.next -= dt;
+    while (e.burn && e.burn.next <= 1e-9) {
+      e.burn.next += 1;
+      const dmg = e.burn.dmg;
+      if (--e.burn.ticks <= 0) e.burn = null;
+      damageEnemy(e, dmg, null, 0, true);
+      if (e.dead) return;
+    }
+  }
   if (!e.bleed) return;
   e.bleed.next -= dt;
   while (e.bleed && e.bleed.next <= 1e-9) {
     e.bleed.next += 1;
     if (--e.bleed.ticks === 0) e.bleed = null;
     // Bleed ticks award kills normally without interrupting an enemy's attack.
-    damageEnemy(e, 5, null);
+    damageEnemy(e, 5, null, 0, true);
     if (e.dead) break;
   }
 }
@@ -1783,7 +1917,7 @@ function tryDash() {
   if (mv.active) dir = Math.atan2(mv.x, mv.z);
   player.dashDir = dir;
   player.dashTime = 0.17;
-  player.dashCd = 1.15 * Equipment.factor(state.hero,7);
+  player.dashCd = 1.15 * Equipment.factor(state.hero,7) * (window.Boons&&state.runBoons?Boons.summary(state.runBoons).dashCd:1);
   AudioSys.dash();
   const ch = player.character;
   if (ch && player.anim) {
@@ -1833,6 +1967,12 @@ function startGame(town = false, townMap, nextMap) {
   state.wave = 0; state.waveState = 'idle'; state.spawnQueue = []; state.spawnTimer = 0; state.waveBanner = 0; state.bossRef = null;
   state.score = 0; state.wallet = GameProgress.read(); state.kills = 0;
   state.boons = {}; state.bought = {};
+  state.runBoons = {}; state.runDrops = 0; state.boonOpen = false;
+  state.hitstop = 0; state.slowMo = 0;
+  state.combo = 0; state.comboTimer = 0; state.bestCombo = 0;
+  $('boonOverlay')?.classList.add('hidden');
+  updateComboUI(false);
+  player.riposte = 0;
   Expedition.reset();
   FieldFX.reset();
   const restored = window.WorldState?.restore(selectedMap, currentMap?.navigation, townKey());
@@ -1874,6 +2014,10 @@ function startGame(town = false, townMap, nextMap) {
 }
 function showEndScreen(win) {
   state.waveBanner=0;
+  state.boonOpen=false;boonChoices=[];$('boonOverlay')?.classList.add('hidden');
+  state.combo=0;state.comboTimer=0;state.hitstop=0;state.slowMo=0;
+  updateComboUI(false);
+  if(activeTipId){activeTipId='';const tip=$('tipBanner');if(tip)tip.hidden=true;}
   updateBanner();
   setPrompt('');
   state.intro=0;$('bossIntro').hidden=true;
@@ -1888,6 +2032,47 @@ function showEndScreen(win) {
   ui.statGold.textContent = String(state.gold);
   ui.statKills.textContent = String(state.kills);
   ui.statBest.textContent = String(bestScore);
+  const goalCard = $('endGoalCard'), upgBtn = $('endUpgradeBtn');
+  if (goalCard) {
+    const lines = [];
+    if (!win && (state.wave === 5 || state.wave === 10)) {
+      const aliveBoss = enemies.find(e => e.boss && !e.dead);
+      if (aliveBoss) {
+        const pct = Math.max(1, Math.ceil((aliveBoss.hp / aliveBoss.maxHp) * 100));
+        lines.push(`<div class="goal-line"><div class="goal-row"><span>Boss remaining</span><span>${pct}% HP left</span></div><progress max="100" value="${100-pct}"></progress></div>`);
+      }
+    }
+    const wallet = GameProgress.read();
+    const curIdx = GameProgress.STAGES.findIndex(s => s.id === selectedMap);
+    const targetStage = curIdx >= 0 && curIdx < GameProgress.STAGES.length - 1 ? GameProgress.STAGES[curIdx + 1] : null;
+    if (targetStage && !GameProgress.isUnlocked(wallet, targetStage.id)) {
+      const need = Math.max(0, targetStage.coins - wallet.earned);
+      const label = need > 0 ? `${need.toLocaleString()}g to unlock ${targetStage.name}` : `Clear wave 10 to unlock ${targetStage.name}`;
+      lines.push(`<div class="goal-line"><div class="goal-row"><span>Next battlefield</span><span>${label}</span></div><progress max="${targetStage.coins}" value="${Math.min(targetStage.coins, wallet.earned)}"></progress></div>`);
+    }
+    if (state.hero) {
+      const r = Warband.rank(state.hero.xp);
+      lines.push(`<div class="goal-line"><div class="goal-row"><span>Level ${r.level} progress</span><span>${r.xpNext - r.xp} XP to Lv ${r.level + 1}</span></div><progress max="${r.xpNext}" value="${r.xp}"></progress></div>`);
+    }
+    const pills = [];
+    if (state.bestCombo >= 2) pills.push(`Best streak ${state.bestCombo}×`);
+    if (state.runDrops > 0) pills.push(`${state.runDrops} gear drop${state.runDrops>1?'s':''}`);
+    const boonCount = window.Boons && state.runBoons ? Boons.summary(state.runBoons).count : 0;
+    if (boonCount > 0) pills.push(`${boonCount} boon${boonCount>1?'s':''}`);
+    if (pills.length) lines.push(`<div class="run-pills">${pills.map(p=>`<span>${p}</span>`).join('')}</div>`);
+    goalCard.innerHTML = lines.join('');
+    goalCard.hidden = !lines.length;
+  }
+  if (upgBtn) {
+    const budget = state.hero && window.Chronicle ? Chronicle.budget(state.hero, Warband.rank(state.hero.xp).level) : { attributes: 0, talents: 0 };
+    const pts = budget.attributes + budget.talents;
+    const newGear = state.hero?.unseenGear || 0;
+    upgBtn.hidden = !(pts > 0 || newGear > 0);
+    if (!upgBtn.hidden) {
+      upgBtn.dataset.target = newGear > 0 ? 'armory' : 'skills';
+      upgBtn.textContent = newGear > 0 ? `INSPECT ${newGear} NEW DROP${newGear>1?'S':''}` : `SPEND ${pts} SKILL POINT${pts>1?'S':''}`;
+    }
+  }
   QuestBook.results(state,selectedMap,ui.endSub);
   const next = win && state.mode === 'campaign' ? GameProgress.nextStage(GameProgress.read(), selectedMap) : null;
   ui.nextBtn.hidden = !next;
@@ -1918,11 +2103,17 @@ const abilityState = {
 
 function currentStats() {
   const s = { ...getLoadout().stats };
+  const boon=typeof Boons!=='undefined'&&state.runBoons?Boons.summary(state.runBoons):null;
   if(state.build){
     const b=state.build;
     s.attackDamage+=b.damage;s.attackRange+=b.reach;
     s.defence=Math.min(.75,s.defence+b.defence);
     s.moveSpeed*=b.speed;s.attackCooldown*=b.interval;
+  }
+  if(boon){
+    s.attackCooldown*=boon.attackInterval;
+    s.moveSpeed*=boon.moveSpeed;
+    s.defence=Math.min(.75,s.defence+boon.defence);
   }
   if (state.hero?.bag) {
     s.attackDamage += Equipment.power(Equipment.equipped(state.hero,0));
@@ -2021,7 +2212,7 @@ function endAbility() {
   if (a && a.id === 'auricf') endVanish();
   clearWolves();
   ability = null;
-  if (a) abilityCd = a.def.cooldown * Equipment.factor(state.hero,5)*state.build.cooldown;
+  if (a) abilityCd = a.def.cooldown * Equipment.factor(state.hero,5)*state.build.cooldown*(window.Boons&&state.runBoons?Boons.summary(state.runBoons).abilityCd:1);
 }
 function breakVanish() {
   if (!ability || ability.id !== 'auricf') return false;
@@ -2184,6 +2375,7 @@ function refreshAbilityButton() {
 
 /* ---------------- Update ---------------- */
 function update(dt) {
+  if(state.boonOpen) return;
   if(state.intro>0 && state.bossRef){
     const boss=state.bossRef;
     state.intro=Math.max(0,state.intro-dt);
@@ -2198,6 +2390,12 @@ function update(dt) {
   }
   player.guard=Math.max(0,player.guard-dt);
   player.guardCd=Math.max(0,player.guardCd-dt);
+  player.riposte=Math.max(0,(player.riposte||0)-dt);
+  if(state.combo>0){
+    state.comboTimer-=dt;
+    if(state.comboTimer<=0){state.combo=0;state.comboTimer=0;updateComboUI(false);}
+    else updateComboUI(false);
+  }
   $('btnGuard').disabled=player.guardCd>0;
   $('btnGuard').classList.toggle('ready',player.guard>0);
   state.time += dt;
@@ -2375,6 +2573,7 @@ function update(dt) {
       const lastPhase=dash?.phase;
       const focusHold=e.focusPhase!=='idle';
       if (dash && !vanishActive && !focusHold) GameProgress.tickDragonDash(dash, dt, player.x, player.z);
+      if(lastPhase==='waiting' && dash.phase==='warning' && !focusHold) AudioSys.bossWarn();
       if(lastPhase==='warning' && dash.phase==='dashing' && !focusHold)e.rig.react?.('dash',.38);
       const want = 9;
       const dir = focusHold || vanishActive ? 0 : dash && dash.phase !== 'waiting' ? 0 : d > want + 2 ? 1 : d < want - 2 ? -0.7 : 0;
@@ -2399,6 +2598,8 @@ function update(dt) {
         ? angleTo(e.x,e.z,dash.targetX,dash.targetZ) : ang;
       e.rig.update(dt,state.time+e.bobPhase);
       if(GameProgress.tickFocus(e,dt))fireFocusBeam(e);
+      if(e.focusPhase==='charge'&&!e.beamWarned){e.beamWarned=true;AudioSys.bossWarn();}
+      if(e.focusPhase==='idle')e.beamWarned=false;
       e.fireCd -= dt;
       e.canShoot=sight && d<40 && !vanishActive && !focusHold && (!dash||dash.phase==='waiting');
       if(!e.canShoot){e.fireCd=Math.max(.55,e.fireCd);e.charging=false;}
@@ -2421,6 +2622,7 @@ function update(dt) {
           if (sight && e.strikeTime <= 0 && d < e.r + player.r + 0.9 && !vanishActive) damagePlayer(e.damage);
         }
         if (sight && d < e.r + player.r + 0.65 && e.attackCd <= 0 && (e.veteran || e.hitFlash <= 0) && !vanishActive) {
+          maybeShowTip('parry','Tip: Tap Shield (B) just before impact to PARRY & counter');
           e.attackCd = 1.05; e.attackTime = 0.65; e.strikeTime = 0.26;
           const action = e.char.actions[e.anim.attack];
           if (action) playAction(e.char, e.anim.attack, { loop: false, restart: true,
@@ -2622,6 +2824,7 @@ function enterInterior(door) {
   }
   snapCamera();
   AudioSys.door();
+  dismissTip('shop');
   setPrompt('');
   return true;
 }
@@ -2790,7 +2993,20 @@ function frame(ts) {
     corpses = corpses.filter(corpse => corpse.life > 0);
   }
   document.body.classList.toggle('inGame', state.screen === 'play' || state.screen === 'paused');
-  if (state.screen === 'play') update(dt);
+  if (state.screen === 'play') {
+    if (state.hitstop > 0) {
+      state.hitstop = Math.max(0, state.hitstop - dt);
+      if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 1.4);
+      updateFloaters(dt);
+    } else {
+      let simDt = dt;
+      if (state.slowMo > 0) {
+        state.slowMo = Math.max(0, state.slowMo - dt);
+        simDt = dt * 0.45;
+      }
+      update(simDt);
+    }
+  }
   else if (state.screen !== 'paused') {
     state.time += dt; updateFloaters(dt);
     if (state.screen === 'menu') {
@@ -2830,7 +3046,7 @@ function frame(ts) {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  budget.resize(innerWidth,innerHeight);
+  if (!(state.screen === 'menu' && window.__dk3menu?.visible)) budget.resize(innerWidth, innerHeight);
   pausedFrame=false;
 });
 
@@ -3060,6 +3276,10 @@ window.__dk3.returnToMenu = function () {
   state.town=false;document.body.classList.remove('hometown');Hometown.close();
   Wilds.clear();$('ultimate').hidden=true;state.mode='campaign';
   state.waveBanner=0;
+  state.boonOpen=false;boonChoices=[];$('boonOverlay')?.classList.add('hidden');
+  state.combo=0;state.comboTimer=0;state.hitstop=0;state.slowMo=0;
+  updateComboUI(false);
+  if(activeTipId){activeTipId='';const tip=$('tipBanner');if(tip)tip.hidden=true;}
   updateBanner();
   setPrompt('');
   ui.hurtVin.style.opacity='0';
@@ -3111,6 +3331,7 @@ function awardGear(item,x,z) {
     addFloater(x,3.4,z,'Bag full · +10g','#ffcf71',14);
     return;
   }
+  hero.unseenGear=(hero.unseenGear||0)+1;
   Lodge.refresh();
   Armory.pickup(hero,hero.bag.at(-1));
   $('bagBtn').textContent='Inventory & Inspect · '+hero.bag.length;
@@ -3206,7 +3427,73 @@ $('returnMenuBtn').onclick = () => {
   document.body.classList.remove('inGame');
   $('compassWrap').hidden = true;
 };
+let boonChoices=[];
+function updateComboUI(pop){
+  const el=$('comboBadge');
+  if(!el)return;
+  if(state.combo<2||state.screen!=='play'){el.hidden=true;return;}
+  el.hidden=false;
+  const maxT=4.5;
+  $('comboNum').textContent=`${state.combo}×`;
+  $('comboRank').textContent=state.combo>=35?'DRAGONBANE':state.combo>=20?'UNSTOPPABLE':state.combo>=10?'RELENTLESS':state.combo>=5?'FIERCE':'STREAK';
+  $('comboBar').style.transform=`scaleX(${clamp(state.comboTimer/maxT,0,1)})`;
+  if(pop){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),140);}
+}
+const TIPS_KEY='dk3_tips_v1';
+let activeTipId='';
+function readTips(){try{return JSON.parse(localStorage.getItem(TIPS_KEY))||{};}catch{return {};}}
+function maybeShowTip(id,text){
+  const seen=readTips();
+  if(seen[id]||activeTipId||state.screen!=='play')return;
+  const el=$('tipBanner');if(!el)return;
+  activeTipId=id;el.textContent=text;el.hidden=false;
+}
+function dismissTip(id){
+  const target=id||activeTipId;if(!target)return;
+  const seen=readTips();seen[target]=1;
+  try{localStorage.setItem(TIPS_KEY,JSON.stringify(seen));}catch{}
+  if(target===activeTipId){activeTipId='';const el=$('tipBanner');if(el)el.hidden=true;}
+}
+function openBoonPicker(){
+  boonChoices=Boons.roll(state.runBoons,3);
+  if(!boonChoices.length){state.nextWaveIn=1.6;return;}
+  state.boonOpen=true;
+  cancelCharge();
+  touch.joyId=-1;touch.joyX=0;touch.joyY=0;hideJoystick();
+  const host=$('boonCards');host.replaceChildren();
+  boonChoices.forEach((b,i)=>{
+    const cur=(state.runBoons?.[b.id]||0);
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='boon-card';btn.dataset.rarity=b.rarity;
+    btn.innerHTML=`<span class="boon-icon">${b.icon}</span><div class="boon-body"><small>${b.rarity} · Key ${i+1}</small><strong>${b.name}</strong><span>${b.desc}</span><em>Rank ${cur+1} / ${b.max}</em></div>`;
+    btn.onclick=()=>chooseBoon(i);
+    host.append(btn);
+  });
+  $('boonSub').textContent=`Wave ${state.wave} cleared — pick 1 boon for this run`;
+  $('boonOverlay').classList.remove('hidden');
+  AudioSys.boon();
+  host.firstChild?.focus();
+}
+function chooseBoon(index){
+  const b=boonChoices[index];
+  if(!state.boonOpen||!b)return;
+  const next=Boons.pick(state.runBoons,b.id);
+  if(next)state.runBoons=next;
+  if(b.id==='iron'){player.maxHp+=25;player.hp=Math.min(player.maxHp,player.hp+25);}
+  if(b.id==='flask'){player.maxPotions+=1;player.potions=player.maxPotions;player.hp=player.maxHp;}
+  state.boonOpen=false;boonChoices=[];
+  $('boonOverlay').classList.add('hidden');
+  window.DailyRewards?.record('boons',1);
+  addFloater(player.x,3.2,player.z,b.name+'!','#ffe08a',22);
+  burst(player.x,1.6,player.z,0xffd068,18,7);
+  AudioSys.levelUp();
+  state.nextWaveIn=1.1;
+}
 document.addEventListener('keydown', event => {
+  if (state.boonOpen) {
+    if (['1','2','3'].includes(event.key) && !event.repeat) chooseBoon(Number(event.key)-1);
+    return;
+  }
   if (journal.open) return;
   if (event.code==='KeyM' && !event.repeat)Atlas.open();
   if (event.code==='KeyB' && !event.repeat)guard();
@@ -3222,5 +3509,5 @@ document.addEventListener('keydown', event => {
     if (id && id === getLoadout().id) tryAbility(id);
   }
 });
-Object.assign(window.__dk3, { pauseGame, resumeGame, showPauseOptions });
+Object.assign(window.__dk3, { pauseGame, resumeGame, showPauseOptions, openBoonPicker, chooseBoon, dismissTip, openSkillsFromEnd: () => { resumeAfterJournal = false; Lodge.skills(); } });
 AudioSys.music('menu');

@@ -163,3 +163,30 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .home-dialog[open]:has(.forge-workshop) .home-body:has(.forge-workshop){grid-template-columns:minmax(0,1fr);align-content:start}
  .home-dialog[open]:has(.forge-workshop) .forge-workshop{grid-row:auto;align-self:start;min-width:0}
 }
+
+.home-dialog[open]:has(.daily-hub) .home-body{grid-template-rows:auto minmax(0,1fr)}
+.daily-hub{grid-column:1/-1;background:linear-gradient(150deg,#3d2a42f0,#1a1224f5);border:1px solid #d5a96a99;border-radius:14px;padding:10px 12px;display:grid;gap:8px;max-height:38dvh;overflow-y:auto}
+.daily-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.daily-head strong{color:#ffdf9c;font:700 15px LobbyDisplay,sans-serif}
+.daily-head small{color:#a8efc6;font-size:12px}
+.streak-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.streak-cell{background:#24192e;border:1px solid #8a6a8c66;border-radius:9px;padding:5px 2px;text-align:center;font-size:11px;line-height:1.25}
+.streak-cell b{display:block;color:#ffdc93;font-size:11px}
+.streak-cell span{color:#e6d5ef;font-size:10px}
+.streak-cell.done{opacity:.58;border-color:#7be6b0aa;background:#193129}
+.streak-cell.today{border-color:#ffd066;box-shadow:0 0 10px #ffb84466;background:#452c36}
+.daily-claim{width:100%;font-weight:700}
+.bounty-list{display:grid;gap:5px}
+.bounty-list>strong{color:#ffd891;font-size:12px;letter-spacing:.3px;text-transform:uppercase}
+.bounty-row{display:flex;align-items:center;gap:8px;background:#23182d;border:1px solid #966b8555;border-radius:10px;padding:6px 8px;font-size:12px}
+.bounty-row>span{flex:1;min-width:0}
+.bounty-row b{display:block;color:#fff0d6}
+.bounty-row small{color:#c9b4d6;font-size:11px}
+.bounty-row progress{display:block;width:100%;height:5px;margin-top:3px;accent-color:#ffca68}
+.bounty-row.claimed{opacity:.6}
+.bounty-row em{color:#86efb6;font-style:normal;font-size:11px;font-weight:700}
+.home-dialog[open] .bounty-row button{min-height:30px;padding:4px 10px;background:linear-gradient(#ffe7a1,#e69842);color:#381b20;font-weight:700}
+@media(orientation:portrait){
+ .home-dialog[open]:has(.daily-hub) .home-body{grid-template-rows:auto auto minmax(0,1fr)}
+ .daily-hub{max-height:42dvh}
+}

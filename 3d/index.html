@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
 <link rel="stylesheet" href="ui/menu.css?v=15">
-<link rel="stylesheet" href="ui/lobby.css?v=317">
+<link rel="stylesheet" href="ui/lobby.css?v=318">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -518,6 +518,36 @@
   @keyframes reveal{from{opacity:0}to{opacity:1}}
   @media(max-height:510px){#endScreen{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-content:safe center;justify-items:center}#endTitle,#endSub{grid-column:1/-1}#endTitle{font-size:29px}#endScreen .statGrid{grid-row:3/5;padding:10px 18px;gap:4px 14px;font-size:13px}#endScreen button{max-width:100%}}
   @media(max-height:540px) { #menu { justify-content:safe center; gap:4px; padding-block:8px; } #gameTitle{width:min(64vw,380px)} #loadingMark{width:min(52vw,280px)} #menu .hint{margin:0} .loaf{padding:3px} .loaf-swatch{width:25px;height:25px} }
+  #comboBadge{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));z-index:8;pointer-events:none;background:linear-gradient(145deg,#432032ee,#1c1022ee);border:1px solid #ffb95c;border-radius:14px;padding:6px 12px;color:#ffe6b5;box-shadow:0 4px 14px #120618aa;min-width:112px;transition:transform .12s ease}
+  #comboBadge.pop{transform:scale(1.12)}
+  #comboBadge strong{display:block;font:800 20px/1 "Segoe UI",system-ui,sans-serif;color:#ffcf66;letter-spacing:.4px}
+  #comboBadge small{display:block;font:700 10px/1.2 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.1px;color:#ff9e7d;margin-top:2px}
+  #comboBadge i{display:block;height:4px;margin-top:4px;border-radius:4px;background:linear-gradient(90deg,#ff8c42,#ffd766);transform-origin:left center}
+  #tipBanner{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;max-width:min(90vw,420px);background:#251730f0;border:1px solid #e6b771;border-radius:999px;padding:8px 16px;color:#ffebbf;font:600 13px "Segoe UI",system-ui,sans-serif;box-shadow:0 6px 18px #0d0514aa;text-align:center;cursor:pointer}
+  #tipBanner[hidden]{display:none}
+  #boonOverlay{position:fixed;inset:0;z-index:26;background:radial-gradient(circle at 50% 30%,#391e3cd9,#110818f2);display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:18px;gap:14px;overflow-y:auto}
+  #boonOverlay.hidden{display:none}
+  #boonOverlay h2{margin:0;color:#ffe29c;font:800 clamp(22px,4vw,30px) "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.4px;text-shadow:0 3px 12px #0009}
+  #boonOverlay>p{margin:0;color:#dec9e8;font:600 13px "Segoe UI",system-ui,sans-serif}
+  #boonCards{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:12px;width:min(100%,700px);justify-content:center}
+  .boon-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 14px;border-radius:18px;background:linear-gradient(160deg,#3d2846f7,#1c1324fa);border:2px solid #9f84b8;color:#fff2dc;box-shadow:0 10px 26px #09030eaa;cursor:pointer;font:inherit;transition:transform .14s,border-color .14s,filter .14s}
+  .boon-card:hover,.boon-card:focus-visible{transform:translateY(-4px);filter:brightness(1.15);outline:none}
+  .boon-card[data-rarity="rare"]{border-color:#68b8ff;box-shadow:0 10px 26px #183a6b88}
+  .boon-card[data-rarity="epic"]{border-color:#cf8bff;box-shadow:0 10px 26px #4a1e6c99}
+  .boon-card .boon-icon{font-size:32px;line-height:1}
+  .boon-card strong{font:800 17px/1.2 "Segoe UI",system-ui,sans-serif;color:#ffe5a8}
+  .boon-card small{font:700 10px/1 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.2px;color:#c9b2db}
+  .boon-card span{font:600 13px/1.35 "Segoe UI",system-ui,sans-serif;color:#f4e8fb}
+  .boon-card em{font:700 11px/1 "Segoe UI",system-ui,sans-serif;font-style:normal;color:#93e5ff}
+  @media(max-width:600px){#boonCards{grid-template-columns:1fr;max-width:340px}.boon-card{flex-direction:row;text-align:left;padding:12px 14px}.boon-card .boon-body{flex:1;min-width:0}}
+  #endGoalCard{width:min(92vw,360px);background:#251830ea;border:1px solid #d5a96a88;border-radius:14px;padding:10px 14px;display:grid;gap:6px;font:600 12px "Segoe UI",system-ui,sans-serif;color:#f2dfbe;text-align:left}
+  #endGoalCard[hidden]{display:none}
+  #endGoalCard .goal-line{display:grid;gap:3px}
+  #endGoalCard .goal-row{display:flex;justify-content:space-between;gap:8px}
+  #endGoalCard progress{width:100%;height:6px;accent-color:#ffca64}
+  #endGoalCard .run-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+  #endGoalCard .run-pills span{background:#3a2442;border:1px solid #a87b9e66;border-radius:999px;padding:2px 9px;font-size:11px;color:#ffe2a6}
+  #endUpgradeBtn{background:linear-gradient(#7de6b7,#2fa483)!important;color:#102924!important;border-color:#b2ffe0!important}
 </style>
 </head>
 <body>
@@ -608,6 +638,8 @@
 </div>
 
 <div id="banner" class="hidden">WAVE 1</div>
+<div id="comboBadge" hidden aria-live="polite"><strong id="comboNum">2×</strong><small id="comboRank">STREAK</small><i id="comboBar"></i></div>
+<button id="tipBanner" type="button" hidden aria-live="polite"></button>
 <div id="hurtVin"></div>
 <div id="floaters"></div>
 <div id="heroNameplate" dir="auto" hidden></div>
@@ -656,9 +688,17 @@
     <span>Enemies slain</span><span id="statKills">0</span>
     <span>Best score</span><span id="statBest">0</span>
   </div>
+  <div id="endGoalCard" hidden></div>
+  <button id="endUpgradeBtn" hidden>UPGRADE HERO</button>
   <button id="nextBtn" hidden>NEXT BATTLEFIELD</button>
   <button id="retryBtn">PLAY AGAIN</button>
   <button id="menuBtn">MENU</button>
+</div>
+
+<div id="boonOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="boonTitle">
+  <h2 id="boonTitle">Choose a Blessing</h2>
+  <p id="boonSub">Wave cleared — pick 1 boon for this run (keys 1–3)</p>
+  <div id="boonCards"></div>
 </div>
 
 <!-- pause overlay -->
@@ -711,10 +751,10 @@
 <script src="lib/SkeletonUtils.js"></script>
 <script src="ui/lobby-assets/icons.js?v=28"></script>
 <script src="ui/lobby-effects.js?v=308"></script>
-<script src="ui/lobby-stage.js?v=308"></script>
-<link rel="stylesheet" href="ui/panels.css?v=313">
+<script src="ui/lobby-stage.js?v=311"></script>
+<link rel="stylesheet" href="ui/panels.css?v=314">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=322"></script>
+<script src="ui/lobby-home.js?v=323"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -729,7 +769,7 @@
 <script src="maps.js?v=38"></script>
 <script src="regional.js?v=306"></script>
 <script src="interiors.js?v=3"></script>
-<script src="render-budget.js?v=2"></script>
+<script src="render-budget.js?v=3"></script>
 <script src="creatures.js?v=2"></script>
 <script src="progression.js?v=7"></script>
 <script src="combat-fx.js?v=5"></script>
@@ -737,12 +777,15 @@
 <script src="controls.js"></script>
 <dialog id="journal" aria-labelledby="journalTitle"><h2 id="journalTitle"></h2><div id="journalBody"></div><button id="journalClose" class="btn ghost wide">Close</button></dialog>
 <script src="warband.js?v=311"></script>
-<script src="equipment.js?v=5"></script>
+<script src="equipment.js?v=6"></script>
+<script src="boons.js?v=1"></script>
+<script src="daily.js?v=1"></script>
+<script src="backup.js?v=1"></script>
 <script src="chronicle.js"></script>
 <script src="elite-art.js?v=1"></script>
 <script src="wilds.js?v=2"></script>
-<script src="lodge.js?v=308"></script>
-<script src="expeditions.js?v=306"></script>
+<script src="lodge.js?v=309"></script>
+<script src="expeditions.js?v=307"></script>
 <script src="appearance.js?v=312"></script>
 <div hidden id="stageDock"><div id="modelStage">
   <canvas id="heroCanvas" aria-label="Rotate your hero"></canvas>
@@ -751,7 +794,7 @@
 <link rel="stylesheet" href="armory.css?v=3">
 <script src="character-preview.js?v=11"></script>
 <script src="relic-art.js?v=307"></script>
-<script src="armory.js?v=4"></script>
+<script src="armory.js?v=5"></script>
 <script src="atlas.js?v=306"></script>
 <link rel="stylesheet" href="threats.css">
 <script src="threats.js"></script>
@@ -767,8 +810,8 @@
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=308"></script>
-<script src="game.js?v=319"></script>
-<script type="module" src="ui/main.js?v=312"></script>
+<script src="game.js?v=320"></script>
+<script type="module" src="ui/main.js?v=313"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
   document.getElementById('startBtn').addEventListener('click', () => window.__dk3 && window.__dk3.startGame());
@@ -777,6 +820,23 @@
     if (window.__dk3 && id) window.__dk3.startGame(false, undefined, id);
   });
   document.getElementById('retryBtn').addEventListener('click', () => window.__dk3 && window.__dk3.startGame());
+  document.getElementById('endUpgradeBtn')?.addEventListener('click', () => {
+    const mode = document.getElementById('endUpgradeBtn').dataset.target || 'armory';
+    document.getElementById('endScreen').classList.add('hidden');
+    if (window.__dk3) window.__dk3.returnToMenu();
+    if (window.__dk3menu) {
+      window.__dk3menu.show();
+      document.getElementById('menu').classList.add('hidden');
+    }
+    if (window.__dk3 && window.__dk3forge) {
+      window.__dk3.player.x = 0; window.__dk3.player.z = 0;
+      window.__dk3forge.buildPlayerCharacter();
+      window.__dk3.state.screen = 'menu';
+    }
+    if (mode === 'skills') window.__dk3?.openSkillsFromEnd?.();
+    else document.getElementById('btn-armory')?.click();
+  });
+  document.getElementById('tipBanner')?.addEventListener('click', () => window.__dk3?.dismissTip?.());
   document.getElementById('menuBtn').addEventListener('click', () => {
     document.getElementById('endScreen').classList.add('hidden');
     if (window.__dk3) window.__dk3.returnToMenu();

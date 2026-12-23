@@ -294,13 +294,24 @@ window.LobbyStage = (() => {
     function draw(now){
       if(!visible)return;
       frame=requestAnimationFrame(draw);
-      if(!W||document.hidden||now-previous<1000/32)return;
+      if((!W||!H) && visible) resize();
+      if(!W||!H||document.hidden||now-previous<1000/32)return;
       const dt=Math.min((now-previous)/1000,.12);previous=now;clock+=dt;
-      if(world)drawWorld(dt);
-      else { renderer.setClearColor(0x140d19,1); renderer.clear(); }
+      try {
+        if(world) drawWorld(dt);
+        else {
+          renderer.setClearColor(0x140d19,1);
+          renderer.clear();
+        }
+      } catch (error) {
+        console.error('LobbyStage: world draw failed', error);
+        world=null;
+        try { renderer.setClearColor(0x140d19,1); renderer.clear(); } catch {}
+      }
       renderer.autoClear=false;
       renderer.clearDepth();
-      try { drawTeam(dt); } finally { renderer.autoClear=true; }
+      try { drawTeam(dt); } catch (error) { console.error('LobbyStage: team draw failed', error); }
+      finally { renderer.autoClear=true; }
     }
     function setVisible(value){
       if(visible===value)return;
@@ -310,6 +321,7 @@ window.LobbyStage = (() => {
     }
     const observer=new ResizeObserver(resize);
     observer.observe(home);
+    window.addEventListener('resize', resize);
     const point=e=>{
       const bounds=layout.getBoundingClientRect();
       return [(e.clientX-bounds.left)*W/bounds.width,(e.clientY-bounds.top)*H/bounds.height];
@@ -334,6 +346,7 @@ window.LobbyStage = (() => {
     layout.onpointercancel=()=>gesture=null;
     return {update,setVisible,atmosphere,state,emote:effects?.emote,dispose(){
       setVisible(false);observer.disconnect();
+      window.removeEventListener('resize', resize);
       for(const a of actorsById.values())drop(a);
       actorsById.clear();glow.dispose();green?.dispose();effects?.dispose();
       disposeLights();

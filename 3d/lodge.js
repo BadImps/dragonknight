@@ -23,31 +23,33 @@ const Lodge=(()=>{
   }
   function hud(){
     const btn=$('ultimate');
-    btn.hidden=player.level<5 || state.screen!=='play' || !!interior.active || !!state.intro;
+    btn.hidden=state.town || state.screen!=='play' || !!interior.active || !!state.intro;
     if(btn.hidden)return;
     btn.disabled=state.charge<100;
     const label=btn.disabled?'Ult '+Math.floor(state.charge)+'%':path()[1];
     if(btn.textContent!==label)btn.textContent=label;
-    btn.title=path()[2]+' (U)';
+    btn.title=(player.level<5?'Starter ':'')+path()[2]+' (U)';
   }
   function charge(points){
-    if(player.level>=5)state.charge=Math.min(100,state.charge+points);
+    const mult=window.Boons&&state.runBoons?Boons.summary(state.runBoons).chargeMult:1;
+    state.charge=Math.min(100,state.charge+points*mult);
   }
   function ultimate(){
-    if(player.level<5||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
+    if(state.town||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
     const id=getLoadout().id;
     state.charge=0;
     const radius={classic:10,auric:12,auricf:18,scout:25,sentinel:16}[id]||10;
     const targets=enemies.filter(e=>!e.dead&&Math.hypot(e.x-player.x,e.z-player.z)<radius);
-    if(id==='classic')player.invuln=4;
+    if(id==='classic')player.invuln=player.level>=5?4:2;
     if(player.level>=25)player.invuln=Math.max(2,player.invuln);
-    if(id==='auric')player.hp=Math.min(player.maxHp,player.hp+.3*player.maxHp);
+    if(id==='auric')player.hp=Math.min(player.maxHp,player.hp+(player.level>=5?.3:.18)*player.maxHp);
     if(id==='sentinel'){if(ability)endAbility();abilityCd=0;}
     if(id==='auricf'){
       const d=e=>Math.hypot(e.x-player.x,e.z-player.z);
       targets.sort((a,b)=>d(a)-d(b));targets.splice(5);
     }
-    const power=(currentStats().attackDamage+5*(player.level-1))*(state.build.mastery?6:4);
+    const ultScale=state.build?.mastery?6:player.level>=5?4:2.5;
+    const power=(currentStats().attackDamage+5*(player.level-1))*ultScale;
     for(const e of targets){
       if(id==='scout')e.chilled=5;
       const mult=id==='auricf'&&e.hp<.5*e.maxHp?2:id==='auric'?1.3:1;
@@ -55,22 +57,32 @@ const Lodge=(()=>{
       burst(e.x,2,e.z,0xffc067,8,5);
     }
     state.charge=0;
-    say(path()[1]);AudioSys.levelUp();shake(.35);hud();
+    state.hitstop=Math.max(state.hitstop||0,.045);
+    say(path()[1]+'!');AudioSys.levelUp();shake(.38);hud();
   }
   function counter(dodge){
     if(state.time<state.counter)return;
     state.counter=state.time+.7;
     charge(20);
-    say(dodge?'Perfect dodge':'Parry','#9deaff');
+    if(typeof dismissTip==='function')dismissTip('parry');
     if(dodge){
+      say('Perfect dodge!','#9deaff');
       player.dashCd=.25;
       if(player.level>=10)player.hp=Math.min(player.maxHp,player.hp+Math.floor(player.maxHp*.05));
       return;
     }
+    window.DailyRewards?.record('parry',1);
+    player.riposte=2.5;
+    state.hitstop=Math.max(state.hitstop||0,.055);
+    state.slowMo=Math.max(state.slowMo||0,.25);
+    AudioSys.parry?.();
+    shake(.28);
+    say('PARRY! RIPOSTE!','#86f3ff');
+    burst(player.x,1.5,player.z,0x86f3ff,16,7);
     for(const e of enemies){
-      if(!e.dead && Math.hypot(player.x-e.x,player.z-e.z)<5){
+      if(!e.dead && Math.hypot(player.x-e.x,player.z-e.z)<5.5){
         if(player.level>=15)e.chilled=3;
-        damageEnemy(e,currentStats().attackDamage+5*(player.level-1),angleTo(player.x,player.z,e.x,e.z),2);
+        damageEnemy(e,currentStats().attackDamage+5*(player.level-1),angleTo(player.x,player.z,e.x,e.z),2.6);
       }
     }
   }
@@ -116,7 +128,7 @@ const Lodge=(()=>{
       const n=h.talents?.[key]||0;
       row(b,`${title} ${n}/5 · ${desc}`,()=>learn(key),!free.talents||n>=5);
     }
-    journalText(b,`Lv 5 · ${data[1]} — ${data[2]} Charge by hitting enemies, parrying or dodging. Tap the full meter or press U.`);
+    journalText(b,`Lv 1 · Starter ${data[1]} unlocked early! Lv 5 upgrades it to full power — ${data[2]} Charge by hitting enemies, parrying or dodging. Tap the full meter or press U.`);
     for(const [lv,skill] of [[10,'Second wind · perfect dodges restore 5% HP'],[15,'Reprisal · parries chill attackers'],[20,'Overcharge · double charge from hits'],[25,'Sanctuary · casting an ultimate shields you for 2 seconds']])
       journalText(b,`Lv ${lv} · ${skill} · ${level>=lv?'Active':'Locked'}`);
     journalText(b,`Lv 30 · ${data[0]} — +15% damage and stronger ultimate. ${level>=30?'Active':'Locked'}`);

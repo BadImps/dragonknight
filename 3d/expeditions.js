@@ -126,6 +126,7 @@ const Expedition = (() => {
       nearby.chest.visible=false;state.gold+=25;
       Wilds.cache();
       FieldFX.breakChest(nearby);
+      window.DailyRewards?.record('chests',1);
       awardGear(Equipment.roll(false),nearby.x,nearby.z);AudioSys.coin();
       addFloater(nearby.x,2,nearby.z,'+25g','#ffcf71',17);
       nearby=null;return true;

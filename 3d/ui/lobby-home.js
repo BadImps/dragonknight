@@ -28,7 +28,7 @@ window.LobbyHome = (() => {
         <button id="home-status"></button>
         <nav class="left">
           ${tile('btn-new','shield-user','My Heroes')}
-          ${tile('btn-armory','backpack','Armory')}
+          <button id="btn-armory">${icon('backpack')}Armory<span class="new armory-new" hidden></span></button>
           ${tile('btn-forge','anvil','Forge')}
         </nav>
         <nav class="right">
@@ -488,9 +488,60 @@ window.LobbyHome = (() => {
     function quests(tab=0){
       const h=Warband.selected(),w=GameProgress.read(),q=h?.contracts?.[mapId],stage=w.shieldStage||0;
       panel('Quests');
+      if(window.DailyRewards && h){
+        const streak=DailyRewards.streakStatus();
+        const dailyBox=document.createElement('section');
+        dailyBox.className='daily-hub';
+        dailyBox.innerHTML=`<div class="daily-head"><strong>7-Day Login Streak · Day ${streak.currentDay}</strong><small>${streak.claimedToday?'Claimed today':'Today: '+streak.reward.label}</small></div><div class="streak-grid"></div>`;
+        const grid=dailyBox.querySelector('.streak-grid');
+        DailyRewards.STREAK.forEach(s=>{
+          const cell=document.createElement('div');
+          const done=s.day<streak.currentDay||(s.day===streak.currentDay&&streak.claimedToday);
+          cell.className='streak-cell'+(done?' done':'')+(s.day===streak.currentDay&&streak.canClaim?' today':'');
+          cell.innerHTML=`<b>D${s.day}</b><span>${s.tier!==null?(s.tier>=3?'Epic':'Rare'):s.shards?s.shards+' Sh':s.coins+'g'}</span>`;
+          grid.append(cell);
+        });
+        if(streak.canClaim){
+          const claimBtn=document.createElement('button');
+          claimBtn.className='done daily-claim';
+          claimBtn.textContent='Claim Day '+streak.currentDay+' · '+streak.reward.label;
+          claimBtn.onclick=()=>{
+            const res=DailyRewards.claimStreak(h);
+            if(!res.ok){claimBtn.textContent=res.error;return;}
+            if(!online)actions.refresh?.();
+            quests(tab);
+          };
+          dailyBox.append(claimBtn);
+        }
+        const bounties=DailyRewards.listBounties();
+        const bWrap=document.createElement('div');bWrap.className='bounty-list';
+        bWrap.innerHTML='<strong>Today’s Bounties</strong>';
+        for(const bItem of bounties){
+          const row=document.createElement('div');row.className='bounty-row'+(bItem.claimed?' claimed':'');
+          row.innerHTML=`<span><b></b><small></small><progress max="${bItem.goal}" value="${bItem.value}"></progress></span>`;
+          row.querySelector('b').textContent=bItem.title;
+          row.querySelector('small').textContent=`${bItem.value}/${bItem.goal} · ${bItem.coins}g + ${bItem.shards} shard${bItem.shards>1?'s':''}`;
+          if(bItem.ready){
+            const cb=document.createElement('button');cb.textContent='Claim';
+            cb.onclick=()=>{
+              const res=DailyRewards.claimBounty(bItem.id,h);
+              if(!res.ok){cb.textContent=res.error;return;}
+              if(!online)actions.refresh?.();
+              quests(tab);
+            };
+            row.append(cb);
+          }else if(bItem.claimed){
+            const done=document.createElement('em');done.textContent='Done';row.append(done);
+          }
+          bWrap.append(row);
+        }
+        dailyBox.append(bWrap);
+        body.append(dailyBox);
+      }
       const ready=QuestBook.ready(h,mapId,w);
-      body.innerHTML='<nav class="categories"></nav><section class="journal-list"></section>';
-      const nav=body.firstChild,list=body.lastChild;
+      const nav=document.createElement('nav');nav.className='categories';
+      const list=document.createElement('section');list.className='journal-list';
+      body.append(nav,list);
       [['shield-check','Roadwatch','road'],['swords','Daily Dungeon','daily'],['scroll-text','Available Quests','shield']].forEach(([symbol,title,key],i)=>{
         const b=document.createElement('button');
         b.innerHTML=icon(symbol)+title+(ready.includes(key)?' ◆':'');
@@ -668,7 +719,13 @@ window.LobbyHome = (() => {
         }
       }
 
-      home.querySelector('.new').hidden=!QuestBook.ready(hero,id).length;
+      const questReady=QuestBook.ready(hero,id).length+(window.DailyRewards?DailyRewards.readyCount():0);
+      home.querySelector('.new').hidden=!questReady;
+      const armDot=home.querySelector('.armory-new');
+      if(armDot)armDot.hidden=!(hero?.unseenGear>0);
+      const skillBudget=hero&&window.Chronicle?Chronicle.budget(hero,rank.level):{attributes:0,talents:0};
+      const hasPoints=(skillBudget.attributes+skillBudget.talents)>0;
+      $('home-profile').classList.toggle('has-points',hasPoints);
       stage.setVisible(true);
       stage.update(players,id,room || {mode:"solo"});
     }
@@ -704,7 +761,7 @@ window.LobbyHome = (() => {
         launch();
       },6500)};
     }
-    return {update,enterPortal,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
+    return {update,enterPortal,openArmory:armory,openQuests:()=>quests(0),emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
   }
   return {markup,mount};
 })();

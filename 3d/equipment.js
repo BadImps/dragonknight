@@ -58,6 +58,29 @@ window.Equipment = (() => {
     if(dragon)item.source=source;
     return item;
   }
+  // Rewarding combat loot with guaranteed dragon trophies, boosted elite odds,
+  // and a pity counter so dry streaks never last an entire run.
+  function combatDrop(source,hero,random=Math.random) {
+    const dragon=Object.hasOwn(trophies,source);
+    const r=random();
+    if(dragon){
+      const tier=source==='dragon'?(r<.07?4:r<.45?3:2):(r<.25?4:3);
+      if(hero)hero.lootPity=0;
+      return {slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3),source};
+    }
+    const pity=hero&&Number.isInteger(hero.lootPity)?hero.lootPity:0;
+    const isElite=source==='elite';
+    const chance=isElite?.20:(pity>=18?1:pity>=10?.015+(pity-9)*.03:.015);
+    if(random()>=chance){
+      if(hero)hero.lootPity=pity+1;
+      return null;
+    }
+    const tier=isElite
+      ?(r<.10?3:r<.35?2:r<.70?1:0)
+      :(pity>=18?(r<.15?2:r<.55?1:0):(r<.08?2:r<.35?1:0));
+    if(hero)hero.lootPity=0;
+    return {slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3)};
+  }
   function collect(hero,item) {
     const bag = hero.bag ||= [];
     if (bag.length >= CAPACITY) return false;
@@ -96,5 +119,5 @@ window.Equipment = (() => {
       }
     });
   }
-  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,CAPACITY };
+  return { tiers,hues,elements,sparks,slots,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,combatDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,CAPACITY };
 })();

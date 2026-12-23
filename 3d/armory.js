@@ -20,6 +20,7 @@ window.Armory = (() => {
     const dialog=body.closest('dialog');
     dialog.classList.add('inspecting');
     const bag=hero.bag ||= [];
+    if(!options.readOnly && hero.unseenGear){hero.unseenGear=0;Warband.save(hero);}
     const stage=document.getElementById('modelStage');
     const home=stage.parentNode, next=stage.nextSibling;
     const sheet=node(body,'div','armory');
@@ -77,7 +78,7 @@ window.Armory = (() => {
       detail.replaceChildren();
       if(!selected){
         node(detail,'strong','arm-title',gear.slots[empty]+' · Empty');
-        node(detail,'div','arm-copy','Elites can drop Common, Rare or Epic gear. Dragons can drop Epic or Legendary trophies. Your first piece in each slot equips automatically.');
+        node(detail,'div','arm-copy','Dragons always drop trophy gear. Elites drop gear often, and a pity counter guarantees steady finds even on tough waves. Your first piece in each slot equips automatically.');
       } else {
         const item=selected, old=gear.equipped(hero,item.slot);
         const line=node(detail,'div','arm-line');

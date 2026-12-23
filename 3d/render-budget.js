@@ -6,7 +6,7 @@ window.GameBudget = (() => {
 
   function quality(initial) {
     let tier=initial, frames=0, seconds=0, recovery=0, dips=0;
-    function reset() { frames=seconds=recovery=dips=0; }
+    function reset() { tier=initial; frames=seconds=recovery=dips=0; }
     function sample(dt) {
       if (!(dt>0) || dt>.25) { reset(); return false; }
       frames++;
@@ -133,7 +133,7 @@ window.GameBudget = (() => {
         active=map;backdrop=collect(map.root);
         renderer.shadowMap.needsUpdate=true;
         adaptive.reset();
-      }else if(dt>0 && adaptive.sample(dt))resolution();
+      }else if(dt>0 && !explorer && adaptive.sample(dt))resolution();
       const tier=adaptive.tier;
       map.root.userData.renderTier=tier;
       // In the explorer the climate clock requests full shadow rebakes.
