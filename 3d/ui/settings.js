@@ -118,6 +118,9 @@ export function createSettingsScreen() {
       musicVolume: Number(musicSlider.value) / 100,
     });
     GamePreferences.save(config);
+    // Apply the audio toggles immediately, not just on the next launch.
+    window.__dk3?.audio?.setMusicEnabled?.(config.music);
+    window.__dk3?.audio?.setMuted?.(!config.sound);
     try { localStorage.setItem('dk3_orientation', config.orientation); } catch (e) {}
     if (window.DragonknightNative) window.DragonknightNative.setOrientation(config.orientation.toLowerCase());
     Audio.play('click');

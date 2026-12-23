@@ -41,8 +41,8 @@ function saveBest() {
 const AudioSys = (() => {
   let ac = null, muted = false;
   const tracks = { menu:['audio/music/menu.ogg','audio/music/menu-2.ogg','audio/music/menu-3.ogg','audio/music/menu-4.ogg'], town:'audio/music/town.ogg', battle:'audio/music/battle.mp3', boss:'audio/music/boss.ogg', winter:'audio/music/winter.ogg' };
-  const pick = value => Array.isArray(value) ? value[Math.floor(Math.random() * value.length)] : value;
-  let musicEl = null, musicSrc = '', musicWant = null, retryBound = false;
+  let musicEl = null, musicSrc = '', musicWant = null, retryBound = false, musicBuffer = null;
+  const bufferCache = new Map();
   const picks = {};
   const pickTrack = name => {
     const value = tracks[name];
@@ -56,19 +56,60 @@ const AudioSys = (() => {
   const volumeOf = key => { const v = prefs()[key]; return typeof v === 'number' ? Math.min(1, Math.max(0, v)) : 1; };
   const musicVolume = () => volumeOf('musicVolume');
   const sfxVolume = () => volumeOf('soundVolume');
-  function stopMusic() { if (musicEl) { musicEl.pause(); musicEl.src = ''; } musicEl = null; musicSrc = ''; }
+  function stopBuffer() {
+    if (!musicBuffer) return;
+    try { musicBuffer.source.stop(); } catch (e) {}
+    try { musicBuffer.source.disconnect(); } catch (e) {}
+    try { musicBuffer.gain.disconnect(); } catch (e) {}
+    musicBuffer = null;
+  }
+  function stopMusic() {
+    stopBuffer();
+    if (musicEl) { musicEl.pause(); musicEl.src = ''; }
+    musicEl = null; musicSrc = '';
+  }
+  function bufferFor(src) {
+    if (!bufferCache.has(src)) {
+      bufferCache.set(src, fetch(src)
+        .then(response => response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status))))
+        .then(data => new Promise((resolve, reject) => ac.decodeAudioData(data, resolve, reject)))
+        .catch(() => null));
+    }
+    return bufferCache.get(src);
+  }
+  // WebAudio buffer playback: honours the volume slider even in WebViews that
+  // ignore HTMLMediaElement.volume, and loops gaplessly.
+  async function playBuffer() {
+    if (!ac || ac.state !== 'running' || !musicSrc || !musicWant || musicBuffer || muted || !musicEnabled()) return;
+    const src = musicSrc;
+    const offset = musicEl ? musicEl.currentTime || 0 : 0;
+    const buffer = await bufferFor(src);
+    if (!buffer || musicSrc !== src || !musicWant || musicBuffer || muted || !musicEnabled()) return;
+    if (musicEl) musicEl.pause();
+    const gain = ac.createGain();
+    gain.gain.value = musicVolume();
+    gain.connect(ac.destination);
+    const source = ac.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(gain);
+    source.start(0, buffer.duration ? offset % buffer.duration : 0);
+    musicBuffer = { source, gain };
+  }
   // Play may be rejected outside a gesture (autoplay policy): retry once the user taps again.
   function resumeOnGesture() {
     if (retryBound || typeof document === 'undefined') return;
     retryBound = true;
+    const events = ['pointerdown', 'touchend', 'click', 'keydown'];
     const retry = () => {
-      document.removeEventListener('pointerdown', retry, true);
-      document.removeEventListener('keydown', retry, true);
+      for (const type of events) document.removeEventListener(type, retry, true);
       retryBound = false;
-      if (musicWant && musicEl && musicEl.paused && !muted && musicEnabled()) musicEl.play().catch(() => {});
+      if (!musicWant || muted || !musicEnabled()) return;
+      if (ac && ac.state !== 'running') ac.resume().then(playBuffer).catch(() => {});
+      else if (ac) playBuffer();
+      else if (musicEl && musicEl.paused) musicEl.play().catch(() => {});
     };
-    document.addEventListener('pointerdown', retry, true);
-    document.addEventListener('keydown', retry, true);
+    for (const type of events) document.addEventListener(type, retry, true);
   }
   function playElement() {
     if (musicEl) musicEl.play().catch(resumeOnGesture);
@@ -77,25 +118,34 @@ const AudioSys = (() => {
     musicWant = name || null;
     const src = musicWant && pickTrack(musicWant);
     if (!src || muted || !musicEnabled()) { stopMusic(); return; }
-    if (musicSrc === src && musicEl) { if (musicEl.paused) playElement(); return; }
+    if (musicSrc === src && (musicEl || musicBuffer)) {
+      if (musicBuffer) return;
+      if (ac && ac.state === 'running') playBuffer();
+      else if (musicEl.paused) playElement();
+      return;
+    }
     stopMusic();
     musicSrc = src;
     musicEl = new Audio(src);
-    musicEl.loop = true; musicEl.volume = .32 * musicVolume();
+    musicEl.loop = true; musicEl.volume = musicVolume();
     playElement();
+    playBuffer();
   }
   function setMusicVolume(v) {
-    if (musicEl) musicEl.volume = .32 * Math.min(1, Math.max(0, v));
+    v = Math.min(1, Math.max(0, v));
+    if (musicBuffer) musicBuffer.gain.gain.value = v;
+    if (musicEl) musicEl.volume = v;
   }
   function setMusicEnabled(on) {
-    if (!on) { if (musicEl) musicEl.pause(); return; }
+    if (!on) { if (musicEl) musicEl.pause(); stopBuffer(); return; }
     if (musicWant) playMusic(musicWant);
   }
   const ensure = () => {
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-    if (ac && ac.state === 'suspended') ac.resume();
+    if (ac && ac.state !== 'running') ac.resume().then(playBuffer).catch(() => {});
+    else if (ac) playBuffer();
     // Autoplay is blocked until a gesture; retry the wanted track then.
-    if (musicWant && musicEl && musicEl.paused && !muted && musicEnabled()) playElement();
+    if (musicWant && musicEl && musicEl.paused && !musicBuffer && !muted && musicEnabled()) playElement();
     return ac;
   };
   function tone(freq, dur, type, vol, slideTo, delay) {
@@ -128,9 +178,17 @@ const AudioSys = (() => {
     music: playMusic,
     setMusicEnabled,
     setMusicVolume,
-    setMuted(v) { muted = !!v; if (muted) { if (musicEl) musicEl.pause(); } else if (musicWant) playMusic(musicWant); },
+    setMuted(v) { muted = !!v; if (!muted && musicWant && musicEnabled()) playMusic(musicWant); },
     get muted() { return muted; },
-    get current() { return musicEl ? { want: musicWant, src: musicSrc, paused: musicEl.paused, volume: musicEl.volume } : null; },
+    get current() {
+      if (!musicSrc) return null;
+      return {
+        want: musicWant, src: musicSrc,
+        mode: musicBuffer ? 'buffer' : 'element',
+        paused: musicBuffer ? false : !musicEl || musicEl.paused,
+        volume: musicBuffer ? musicBuffer.gain.gain.value : musicEl?.volume,
+      };
+    },
     slash()    { tone(720, 0.09, 'square', 0.1, 220); noise(0.05, 0.06); },
     hit()      { tone(180, 0.12, 'triangle', 0.18, 90); },
     enemyDie() { tone(320, 0.18, 'sawtooth', 0.12, 60); noise(0.12, 0.1); },
