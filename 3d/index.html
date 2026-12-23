@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
 <link rel="stylesheet" href="ui/menu.css?v=15">
-<link rel="stylesheet" href="ui/lobby.css?v=331">
+<link rel="stylesheet" href="ui/lobby.css?v=332">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -406,13 +406,17 @@
   #pauseScreen {
     overflow-y: auto;
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-    background: radial-gradient(ellipse at 50% 35%, rgba(255,138,61,.13), rgba(14,5,13,.92));
+    background: rgba(14,5,13,.22);
+    align-items: flex-start;
+    justify-content: flex-end;
   }
   .pause-card {
     box-sizing: border-box;
-    width: min(360px, 100%);
-    max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
-    overflow-y: auto; margin: auto;
+    width: min(340px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto; margin: 0;
+    margin-top: max(4px, env(safe-area-inset-top));
+    margin-right: max(4px, env(safe-area-inset-right));
     padding: clamp(16px, 4vw, 28px) clamp(16px, 5vw, 24px);
   }
   .pause-title { font: 300 clamp(25px, 7vw, 42px)/1.1 'Segoe UI', system-ui, sans-serif; color: #ffe9f2; margin: 0; letter-spacing: .08em; }
@@ -445,7 +449,7 @@
     #optionsDone,#updateStatus{grid-column:1/-1}
   }
   #updateStatus:empty { display: none; }
-  #journal { box-sizing:border-box; width:min(94vw,480px);max-height:92dvh;overflow:auto;touch-action:pan-y;padding:20px;color:var(--dk-ivory);background:linear-gradient(150deg,#421f36,#1a0b18);border:1px solid var(--dk-line);border-radius:20px }
+  #journal { box-sizing:border-box; width:min(94vw,480px);max-height:92dvh;overflow:auto;touch-action:pan-y;padding:20px;color:var(--dk-ivory);background:linear-gradient(150deg,#421f36,#1a0b18);border:1px solid var(--dk-line);border-radius:20px;margin:auto }
   #journal::backdrop {background:#100813bb}
   #speech,#journal.conversation{background:#301429f5;color:#fff0e1;border:1px solid #f7b576;border-radius:17px;box-shadow:0 6px 18px #16081566}
   #speech{position:fixed;z-index:25;max-width:min(220px,54vw);padding:10px 14px;transform:translate(-50%,calc(-100% - 12px));font:600 13px/1.4 'Segoe UI',sans-serif;text-align:center;pointer-events:none}
@@ -571,7 +575,9 @@
   .boon-card small{font:700 10px/1 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1.2px;color:#c9b2db}
   .boon-card span{font:600 13px/1.35 "Segoe UI",system-ui,sans-serif;color:#f4e8fb}
   .boon-card em{font:700 11px/1 "Segoe UI",system-ui,sans-serif;font-style:normal;color:#93e5ff}
-  @media(max-width:600px){#boonCards{grid-template-columns:1fr;max-width:340px}.boon-card{flex-direction:row;text-align:left;padding:12px 14px}.boon-card .boon-body{flex:1;min-width:0}}
+  .boon-body{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+  .boon-body small,.boon-body strong,.boon-body span,.boon-body em{display:block}
+  @media(max-width:600px){#boonCards{grid-template-columns:1fr;max-width:340px}.boon-card{flex-direction:row;text-align:left;padding:12px 14px;align-items:flex-start}.boon-card .boon-body{flex:1;min-width:0;align-items:flex-start}}
   #endGoalCard{width:min(92vw,360px);background:#251830ea;border:1px solid #d5a96a88;border-radius:14px;padding:10px 14px;display:grid;gap:6px;font:600 12px "Segoe UI",system-ui,sans-serif;color:#f2dfbe;text-align:left}
   #endGoalCard[hidden]{display:none}
   #endGoalCard .goal-line{display:grid;gap:3px}
@@ -856,7 +862,7 @@
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=309"></script>
-<script src="game.js?v=335"></script>
+<script src="game.js?v=336"></script>
 <script type="module" src="ui/main.js?v=313"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)

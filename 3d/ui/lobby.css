@@ -134,7 +134,8 @@
 .lobby-layout .map small {line-height:1.12}
 .lobby-home #menu-hint:not(:empty) {position:absolute;top:20%;left:50%;transform:translateX(-50%);color:#fff;background:#211726ed;border:1px solid #ae8044;padding:10px 15px;border-radius:12px;text-align:center;z-index:3}
 .home-dialog {background:linear-gradient(145deg,#392838,#191522 90%);padding:20px;width:min(94vw,468px);max-height:90dvh;
-  border:1px solid #b68d63;box-shadow:0 15px 65px #09040bd6;border-radius:20px;color:#fff2da;font:600 16px/1.35 LobbyUI,sans-serif;overflow:auto;touch-action:pan-y;animation:menu-fade .26s cubic-bezier(.16,1,.3,1)}
+  border:1px solid #b68d63;box-shadow:0 15px 65px #09040bd6;border-radius:20px;color:#fff2da;font:600 16px/1.35 LobbyUI,sans-serif;overflow:auto;touch-action:pan-y;animation:menu-fade .26s cubic-bezier(.16,1,.3,1);margin:auto}
+.home-dialog.inv-dialog{width:min(96vw,980px)}
 .home-dialog::backdrop {background:#100a1888;backdrop-filter:blur(5px)}
 .home-dialog .home-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .home-dialog h2 {font:800 22px LobbyDisplay,serif;margin:0;color:#ffdc9c}

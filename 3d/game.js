@@ -1378,9 +1378,8 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
       e.attackCd = Math.max(e.attackCd||0, e.staggered);
       e.attackTime = 0; e.strikeTime = 0; e.charging = 0;
       if(e.focusPhase && e.focusPhase!=='idle'){ e.focusPhase='idle'; e.beamWarned=false; }
-      addFloater(e.x,(e.boss?3.6:2.8),e.z,'STAGGER!', '#ffd36a', e.boss?28:24,'big');
-      burst(e.x,(e.boss?2.4:1.2),e.z,0xffe08a,e.boss?18:10,6);
-      shake(e.boss?0.25:0.12);
+      if(!e._staggerFloatCd || state.time>=e._staggerFloatCd){ addFloater(e.x,(e.boss?3.6:2.8),e.z,'STAGGER!', '#ffd36a', e.boss?24:20,'big'); e._staggerFloatCd = state.time + 0.8; }
+      shake(e.boss?0.18:0.1);
     }
   }
   const mesh = e.boss ? e.mesh : e.char.root;
