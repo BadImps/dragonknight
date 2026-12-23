@@ -40,7 +40,33 @@ function saveBest() {
 /* ---------------- Audio synth ---------------- */
 const AudioSys = (() => {
   let ac = null, muted = false;
-  const ensure = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+  const tracks = { menu:['audio/music/menu.ogg','audio/music/menu-2.ogg','audio/music/menu-3.ogg','audio/music/menu-4.ogg'], town:'audio/music/town.ogg', battle:'audio/music/battle.mp3', boss:'audio/music/boss.ogg', winter:'audio/music/winter.ogg' };
+  const pick = value => Array.isArray(value) ? value[Math.floor(Math.random() * value.length)] : value;
+  let musicEl = null, musicSrc = '', musicWant = null;
+  const musicEnabled = () => { try { return GamePreferences.read().music !== false; } catch (e) { return true; } };
+  function stopMusic() { if (musicEl) { musicEl.pause(); musicEl.src = ''; } musicEl = null; musicSrc = ''; }
+  function playMusic(name) {
+    musicWant = name || null;
+    const src = musicWant && pick(tracks[musicWant]);
+    if (!src || muted || !musicEnabled()) { stopMusic(); return; }
+    if (musicSrc === src && musicEl) { if (musicEl.paused) musicEl.play().catch(() => {}); return; }
+    stopMusic();
+    musicSrc = src;
+    musicEl = new Audio(src);
+    musicEl.loop = true; musicEl.volume = .32;
+    musicEl.play().catch(() => {});
+  }
+  function setMusicEnabled(on) {
+    if (!on) { if (musicEl) musicEl.pause(); return; }
+    if (musicWant) playMusic(musicWant);
+  }
+  const ensure = () => {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (ac && ac.state === 'suspended') ac.resume();
+    // Autoplay is blocked until a gesture; retry the wanted track then.
+    if (musicWant && musicEl && musicEl.paused && !muted && musicEnabled()) musicEl.play().catch(() => {});
+    return ac;
+  };
   function tone(freq, dur, type, vol, slideTo, delay) {
     if (muted) return;
     const a = ensure(); if (!a) return;
@@ -68,7 +94,9 @@ const AudioSys = (() => {
   }
   return {
     unlock: ensure,
-    setMuted(v) { muted = !!v; },
+    music: playMusic,
+    setMusicEnabled,
+    setMuted(v) { muted = !!v; if (muted) { if (musicEl) musicEl.pause(); } else if (musicWant) playMusic(musicWant); },
     get muted() { return muted; },
     slash()    { tone(720, 0.09, 'square', 0.1, 220); noise(0.05, 0.06); },
     hit()      { tone(180, 0.12, 'triangle', 0.18, 90); },
@@ -697,6 +725,7 @@ function waveCleared() {
   state.score += bonus;
   addFloater(player.x, 3.2, player.z, 'WAVE ' + state.wave + ' CLEARED  +' + bonus, '#ffd76a', 26);
   updateBanner();
+  AudioSys.music(selectedMap === 'winterfell' ? 'winter' : 'battle');
   if (state.wave >= MAX_WAVE) {
     state.screen = 'win';
     if (state.mode==='campaign' && state.wave >= 10) {
@@ -836,6 +865,7 @@ function createDragonModel(kind) {
   return {group:ch.wrap,update,react,head:ch.root.getObjectByName('Head'),dispose:ch.dispose,imported:true};
 }
 function spawnDragon(kind) {
+  AudioSys.music('boss');
   const rig = createDragonModel(kind);
   const dragon = rig.group;
   Toon.applyToObject(dragon);
@@ -1724,6 +1754,7 @@ function startGame(town = false, townMap, nextMap) {
     updateBanner();
   } else startWave(1);
   if (restored) addFloater(player.x, 2.5, player.z, 'Checkpoint restored', '#9ef1c6', 16);
+  AudioSys.music(state.town ? 'town' : selectedMap === 'winterfell' ? 'winter' : 'battle');
   saveWorldCheckpoint();
 }
 function showEndScreen(win) {
@@ -2876,6 +2907,7 @@ window.__dk3.applySettings = function (cfg) {
   AudioSys.setMuted(cfg.sound === false);
   state.playerName = cfg.playerName || 'Knight';
   state.musicOn = cfg.music !== false;
+  AudioSys.setMusicEnabled(state.musicOn);
   return { difficulty: DIFFICULTY.name, maxWave: MAX_WAVE,
     loadout: getLoadout().label, playerName: state.playerName, sound: !AudioSys.muted, music: state.musicOn };
 };
@@ -2891,6 +2923,7 @@ window.__dk3.bootMenu = function () {
   ui.menu.classList.add('hidden');
   ui.endScreen.classList.add('hidden');
   state.screen = 'menu';
+  AudioSys.music('menu');
 };
 window.__dk3.showForge = function () {
   ui.endScreen.classList.add('hidden');
@@ -2928,6 +2961,7 @@ window.__dk3.returnToMenu = function () {
   const next = LobbyStage.selectedMap(Warband.selected());
   if (currentMap.id !== next) setMap(next);
   ui.endScreen.classList.add('hidden');
+  AudioSys.music('menu');
 };
 
 /* Journal panels share the pause clock, including when opened in town. */
@@ -3074,3 +3108,4 @@ document.addEventListener('keydown', event => {
   }
 });
 Object.assign(window.__dk3, { pauseGame, resumeGame, showPauseOptions });
+AudioSys.music('menu');
