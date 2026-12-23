@@ -268,6 +268,47 @@ const AudioSys = (() => {
       tone(165, 0.34, 'triangle', 0.1, 110, 0.04);
       noise(0.22, 0.07);
     },
+    hazardWarn(kind) {
+      const s = String(kind || '');
+      if (/Lightning/i.test(s)) { tone(1280, 0.18, 'sine', 0.055, 620); noise(0.12, 0.04); }
+      else if (/Lava|Molten|Ashfall|Inferno/i.test(s)) { tone(84, 0.32, 'sawtooth', 0.07, 56); }
+      else if (/Ice|Frost/i.test(s)) { tone(1520, 0.22, 'triangle', 0.05, 940); }
+      else if (/Soul/i.test(s)) { tone(240, 0.38, 'sine', 0.06, 360); }
+      else if (/Briar/i.test(s)) { noise(0.14, 0.05); tone(190, 0.16, 'triangle', 0.04, 120); }
+      else if (/Quicksand/i.test(s)) { noise(0.24, 0.055); }
+      else { tone(160, 0.22, 'triangle', 0.05, 110); }
+    },
+    hazardHit(kind) {
+      const s = String(kind || '');
+      if (/Lightning/i.test(s)) {
+        // Sharp crack followed by a rolling thunder rumble.
+        noise(0.12, 0.24);
+        tone(1900, 0.06, 'sawtooth', 0.09, 240);
+        noise(0.58, 0.18);
+        tone(76, 0.52, 'triangle', 0.2, 34, 0.04);
+      } else if (/Lava|Molten|Ashfall|Inferno/i.test(s)) {
+        tone(96, 0.42, 'sawtooth', 0.18, 38);
+        noise(0.36, 0.17);
+      } else if (/Ice|Frost/i.test(s)) {
+        noise(0.14, 0.16);
+        [1760, 2349, 1480].forEach((f, i) => tone(f, 0.14, 'triangle', 0.08, f * 0.65, i * 0.025));
+      } else if (/Soul/i.test(s)) {
+        tone(392, 0.44, 'sine', 0.1, 196);
+        tone(294, 0.48, 'triangle', 0.08, 146, 0.04);
+      } else if (/Briar/i.test(s)) {
+        noise(0.16, 0.15);
+        tone(240, 0.14, 'sawtooth', 0.09, 92);
+      } else if (/Quicksand/i.test(s)) {
+        noise(0.42, 0.15);
+        tone(110, 0.34, 'sine', 0.09, 64);
+      } else if (/Tidal/i.test(s)) {
+        noise(0.34, 0.18);
+        tone(260, 0.22, 'sine', 0.09, 95);
+      } else {
+        noise(0.2, 0.12);
+        tone(180, 0.18, 'triangle', 0.08, 82);
+      }
+    },
     door() { tone(190, 0.1, 'triangle', 0.09, 150); tone(95, 0.14, 'sine', 0.06, null, 0.07); },
     potion() { tone(520, 0.14, 'sine', 0.13, 880); tone(880, 0.2, 'sine', 0.1, 1320, 0.11); },
     levelUp() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.13, null, i * 0.08)); },
@@ -1368,6 +1409,15 @@ function usePotion() {
   AudioSys.potion();
 }
 function shake(mag) { if (!state.reduceMotion) state.shake = Math.max(state.shake, mag); }
+window.hazardFlash = function (color) {
+  if (state.reduceMotion) return;
+  const el = $('hazardFlash');
+  if (!el) return;
+  el.style.background = color;
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+};
 
 /* ---------------- Pickups ---------------- */
 const coinGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16);

@@ -44,8 +44,13 @@ const Wilds=(()=>{
     art.instanceMatrix.needsUpdate=true;
   }
   const spike=new THREE.OctahedronGeometry(1);
-  const zones=[],props=[],marks=[],trail=[];
-  const light=new THREE.PointLight(0xff7733,0,8);
+  const zones=[],props=[],marks=[],trail=[],ambientBolts=[];
+  let vfx=null,ambientClock=6;
+  const light=new THREE.PointLight(0xff7733,0,18);
+  function getVFX(){
+    if(!vfx && typeof HazardVFX!=='undefined') vfx=HazardVFX.createRuntime(THREE);
+    return vfx;
+  }
   // The cloak and ascension feathers live with the hero, not the shared GLB.
   function dress(){
     const ch=player.character;
@@ -120,13 +125,16 @@ const Wilds=(()=>{
   function clear(){
     group.remove(light);
     for(const mark of marks)mark.art?.dispose();
+    for(const z of zones){if(z.fx){group.remove(z.fx.group);z.fx.dispose();}}
+    for(const b of ambientBolts){group.remove(b.group);b.dispose();}
     for(const m of [...group.children])release(m);
     group.parent?.remove(group);
-    zones.length=props.length=marks.length=trail.length=0;
+    zones.length=props.length=marks.length=trail.length=ambientBolts.length=0;
     light.intensity=0;
   }
   function reset(){
     clear();
+    ambientClock=5+Math.random()*4;
     scene.add(group);group.add(light);
     state.field={next:12,poison:0,tick:0,slow:0,freeze:0,found:0,night:false,trail:0};
     // Crystal outcrops appear off the initial spawn, only on navigable ground.
@@ -176,6 +184,15 @@ const Wilds=(()=>{
   }
   function zone(x,z,r,delay,kind,amount,color,life=.32){
     if(zones.length>=24)return;
+    const runtime=getVFX();
+    if(runtime){
+      const fx=runtime.create(x,z,r,delay,kind,color,life);
+      const a={x,z,r,delay,windup:delay,kind,amount,color,life,fx};
+      group.add(fx.group);zones.push(a);
+      fx.update(a,state.reduceMotion,state.time);
+      AudioSys.hazardWarn?.(kind);
+      return;
+    }
     const bubbles=/Venom|Soul|Quicksand/.test(kind);
     const art=new THREE.InstancedMesh(bubbles?droplet:shard,
       new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}),64);
@@ -218,27 +235,62 @@ const Wilds=(()=>{
     if(state.waveState==='fighting'&&state.time>=f.next){
       const [kind,,,color]=land();
       f.next=state.time+(state.mode==='nightmare'?7:14);
-      const r=kind==='Lightning'?2.25:kind==='Quicksand'?4:3;
-      zone(player.x,player.z,r,1.55,kind,9+player.level*2,color,kind==='Lava vent'?3:.5);
+      const r=kind==='Lightning'?2.6:kind==='Quicksand'?4.2:3.2;
+      const dur={Lightning:.72,'Lava vent':3,'Briar snare':1.4,Quicksand:2.2,'Ice fracture':1.25,'Soul drain':1.55}[kind]||.85;
+      zone(player.x,player.z,r,1.55,kind,9+player.level*2,color,dur);
       addFloater(player.x,3,player.z,kind+'!','#ffe39e',16);
+    }
+    // Harmless background sky lightning for Stormwall City ambience.
+    if(selectedMap==='stormwall' && !state.reduceMotion){
+      ambientClock-=dt;
+      if(ambientClock<=0){
+        ambientClock=5.5+Math.random()*6.5;
+        const runtime=getVFX();
+        if(runtime && ambientBolts.length<2){
+          const a=Math.random()*Math.PI*2, dist=34+Math.random()*18;
+          const b=runtime.createAmbientBolt(player.x+Math.cos(a)*dist,player.z+Math.sin(a)*dist);
+          group.add(b.group);ambientBolts.push(b);
+          window.hazardFlash?.('rgba(185, 238, 255, 0.16)');
+        }
+      }
+      for(let i=ambientBolts.length-1;i>=0;i--){
+        if(!ambientBolts[i].update(dt)){
+          group.remove(ambientBolts[i].group);ambientBolts[i].dispose();ambientBolts.splice(i,1);
+        }
+      }
     }
     light.intensity=0;
     for(let i=zones.length-1;i>=0;i--){
       const a=zones[i];
       if(a.delay>0){
-        a.delay-=dt;animateZone(a);
-        if(a.delay<=0)burst(a.x,.3,a.z,a.color,10,5);
+        a.delay-=dt;
+        if(a.fx)a.fx.update(a,state.reduceMotion,state.time);else animateZone(a);
+        if(a.delay<=0){
+          burst(a.x,.3,a.z,a.color,a.fx?14:10,a.fx?7:5);
+          AudioSys.hazardHit?.(a.kind);
+          if(a.fx){
+            const prof=a.fx.prof;
+            shake(prof.shake);
+            if(prof.flash)window.hazardFlash?.(prof.flash);
+            if(!state.reduceMotion){
+              light.position.set(a.x,3.2,a.z);light.color.setHex(a.color);light.intensity=prof.light;
+            }
+          }
+        }
         continue;
       }
-      animateZone(a);
+      if(a.fx)a.fx.update(a,state.reduceMotion,state.time);else animateZone(a);
       if(!state.reduceMotion && !light.intensity){
-        light.position.set(a.x,1.5,a.z);light.color.setHex(a.color);light.intensity=1.35;
+        light.position.set(a.x,1.5,a.z);light.color.setHex(a.color);light.intensity=a.fx?a.fx.prof.light*.35:1.35;
       }
       if(!a.hit && distance(a,player)<a.r && ability?.id!=='auricf'){
         a.hit=true;apply(a);
         if(state.screen!=='play')return;
       }
-      if((a.life-=dt)<=0){release(a.art);zones.splice(i,1);}
+      if((a.life-=dt)<=0){
+        if(a.fx){group.remove(a.fx.group);a.fx.dispose();}else release(a.art);
+        zones.splice(i,1);
+      }
     }
     for(let i=marks.length-1;i>=0;i--){
       const {e,halo,crest,plates,motes,art}=marks[i];
