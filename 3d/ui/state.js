@@ -9,6 +9,8 @@ const DEFAULT_CONFIG = Object.freeze({
   mapSize: 'Medium',
   sound: true,
   music: true,
+  soundVolume: 1,
+  musicVolume: 0.4,
 });
 
 export const GameState = {

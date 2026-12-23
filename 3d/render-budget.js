@@ -5,8 +5,8 @@ window.GameBudget = (() => {
   const scales = [1, .88, .76, .65, .56];
 
   function quality(initial) {
-    let tier=initial, frames=0, seconds=0, recovery=0;
-    function reset() { frames=seconds=recovery=0; }
+    let tier=initial, frames=0, seconds=0, recovery=0, dips=0;
+    function reset() { frames=seconds=recovery=dips=0; }
     function sample(dt) {
       if (!(dt>0) || dt>.25) { reset(); return false; }
       frames++;
@@ -16,11 +16,18 @@ window.GameBudget = (() => {
       frames=seconds=0;
       const previous=tier;
       if (fps<55) {
-        tier=Math.min(scales.length-1,tier+(fps<32?2:1));
+        // One slow window can be a wave spawn or a shadow bake; only a sustained
+        // dip (or a badly slow one) costs resolution, so the image doesn't flicker.
+        dips++;
         recovery=0;
+        if (dips>=2 || fps<26) {
+          tier=Math.min(scales.length-1,tier+(fps<32?2:1));
+          dips=0;
+        }
       } else if (fps>58 && tier>0) {
+        dips=0;
         if (++recovery>=4) { tier--; recovery=0; }
-      } else recovery=0;
+      } else { dips=0; recovery=0; }
       return previous!==tier;
     }
     return {sample,reset,get tier(){return tier},get scale(){return scales[tier]}};

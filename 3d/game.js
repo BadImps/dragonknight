@@ -42,19 +42,50 @@ const AudioSys = (() => {
   let ac = null, muted = false;
   const tracks = { menu:['audio/music/menu.ogg','audio/music/menu-2.ogg','audio/music/menu-3.ogg','audio/music/menu-4.ogg'], town:'audio/music/town.ogg', battle:'audio/music/battle.mp3', boss:'audio/music/boss.ogg', winter:'audio/music/winter.ogg' };
   const pick = value => Array.isArray(value) ? value[Math.floor(Math.random() * value.length)] : value;
-  let musicEl = null, musicSrc = '', musicWant = null;
-  const musicEnabled = () => { try { return GamePreferences.read().music !== false; } catch (e) { return true; } };
+  let musicEl = null, musicSrc = '', musicWant = null, retryBound = false;
+  const picks = {};
+  const pickTrack = name => {
+    const value = tracks[name];
+    if (!Array.isArray(value)) return value;
+    // one track per name for the page lifetime, so re-entering the menu never restarts or swaps it
+    if (!picks[name]) picks[name] = value[Math.floor(Math.random() * value.length)];
+    return picks[name];
+  };
+  const prefs = () => { try { return GamePreferences.read(); } catch (e) { return {}; } };
+  const musicEnabled = () => prefs().music !== false;
+  const volumeOf = key => { const v = prefs()[key]; return typeof v === 'number' ? Math.min(1, Math.max(0, v)) : 1; };
+  const musicVolume = () => volumeOf('musicVolume');
+  const sfxVolume = () => volumeOf('soundVolume');
   function stopMusic() { if (musicEl) { musicEl.pause(); musicEl.src = ''; } musicEl = null; musicSrc = ''; }
+  // Play may be rejected outside a gesture (autoplay policy): retry once the user taps again.
+  function resumeOnGesture() {
+    if (retryBound || typeof document === 'undefined') return;
+    retryBound = true;
+    const retry = () => {
+      document.removeEventListener('pointerdown', retry, true);
+      document.removeEventListener('keydown', retry, true);
+      retryBound = false;
+      if (musicWant && musicEl && musicEl.paused && !muted && musicEnabled()) musicEl.play().catch(() => {});
+    };
+    document.addEventListener('pointerdown', retry, true);
+    document.addEventListener('keydown', retry, true);
+  }
+  function playElement() {
+    if (musicEl) musicEl.play().catch(resumeOnGesture);
+  }
   function playMusic(name) {
     musicWant = name || null;
-    const src = musicWant && pick(tracks[musicWant]);
+    const src = musicWant && pickTrack(musicWant);
     if (!src || muted || !musicEnabled()) { stopMusic(); return; }
-    if (musicSrc === src && musicEl) { if (musicEl.paused) musicEl.play().catch(() => {}); return; }
+    if (musicSrc === src && musicEl) { if (musicEl.paused) playElement(); return; }
     stopMusic();
     musicSrc = src;
     musicEl = new Audio(src);
-    musicEl.loop = true; musicEl.volume = .32;
-    musicEl.play().catch(() => {});
+    musicEl.loop = true; musicEl.volume = .32 * musicVolume();
+    playElement();
+  }
+  function setMusicVolume(v) {
+    if (musicEl) musicEl.volume = .32 * Math.min(1, Math.max(0, v));
   }
   function setMusicEnabled(on) {
     if (!on) { if (musicEl) musicEl.pause(); return; }
@@ -64,19 +95,19 @@ const AudioSys = (() => {
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
     if (ac && ac.state === 'suspended') ac.resume();
     // Autoplay is blocked until a gesture; retry the wanted track then.
-    if (musicWant && musicEl && musicEl.paused && !muted && musicEnabled()) musicEl.play().catch(() => {});
+    if (musicWant && musicEl && musicEl.paused && !muted && musicEnabled()) playElement();
     return ac;
   };
   function tone(freq, dur, type, vol, slideTo, delay) {
     if (muted) return;
     const a = ensure(); if (!a) return;
-    type = type || 'square'; vol = vol || 0.15; delay = delay || 0;
+    type = type || 'square'; vol = (vol || 0.15) * sfxVolume(); delay = delay || 0;
     const t0 = a.currentTime + delay;
     const o = a.createOscillator(), g = a.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t0);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.02);
   }
@@ -88,7 +119,7 @@ const AudioSys = (() => {
     const d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = a.createBufferSource(); src.buffer = buf;
-    const g = a.createGain(); g.gain.setValueAtTime(vol || 0.2, a.currentTime);
+    const g = a.createGain(); g.gain.setValueAtTime(Math.max(0.0002, (vol || 0.2) * sfxVolume()), a.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
     src.connect(g); g.connect(a.destination); src.start();
   }
@@ -96,8 +127,10 @@ const AudioSys = (() => {
     unlock: ensure,
     music: playMusic,
     setMusicEnabled,
+    setMusicVolume,
     setMuted(v) { muted = !!v; if (muted) { if (musicEl) musicEl.pause(); } else if (musicWant) playMusic(musicWant); },
     get muted() { return muted; },
+    get current() { return musicEl ? { want: musicWant, src: musicSrc, paused: musicEl.paused, volume: musicEl.volume } : null; },
     slash()    { tone(720, 0.09, 'square', 0.1, 220); noise(0.05, 0.06); },
     hit()      { tone(180, 0.12, 'triangle', 0.18, 90); },
     enemyDie() { tone(320, 0.18, 'sawtooth', 0.12, 60); noise(0.12, 0.1); },
@@ -141,6 +174,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.NoToneMapping;   // flat cel colours
 renderer.toneMappingExposure = 1.0;
+// A lost context (GPU reset, backgrounded tab, driver hiccup) would otherwise leave a black canvas.
+renderer.domElement.addEventListener('webglcontextlost', event => event.preventDefault());
+renderer.domElement.addEventListener('webglcontextrestored', () => window.dispatchEvent(new Event('resize')));
 Toon.init();
 document.body.prepend(renderer.domElement);
 
@@ -2877,7 +2913,7 @@ Promise.all([loadAllModels(),mapAssetsReady]).then(() => {
 /* debug/testing handle */
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveWorldCheckpoint(); });
 window.addEventListener('pagehide', saveWorldCheckpoint);
-window.__dk3 = { state, player, get enemies() { return enemies; }, get projectiles() { return projectiles; }, get beams() { return beams; }, fireFocusBeam, startGame, tryAttack, tryDash, usePotion, tryAbility, update, damageEnemy, damagePlayer, abilityState, get ability() { return ability; }, startWave,
+window.__dk3 = { state, player, audio: AudioSys, get enemies() { return enemies; }, get projectiles() { return projectiles; }, get beams() { return beams; }, fireFocusBeam, startGame, tryAttack, tryDash, usePotion, tryAbility, update, damageEnemy, damagePlayer, abilityState, get ability() { return ability; }, startWave,
   interior, interact, enterInterior, exitInterior, openShop, closeShop };
 window.__dk3maps = { MAPS: GameMaps.MAPS, get current() { return currentMap; }, get id() { return selectedMap; }, set: setMap };
 window.__dk3.lobbyContext = {

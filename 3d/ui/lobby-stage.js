@@ -40,6 +40,12 @@ window.LobbyStage = (() => {
    for(const [r,color] of [[0,'#fffad6'],[.11,'#ffb935cc'],[.32,'#ff6c2466'],[1,'#fd5e0000']])g.addColorStop(r,color);
    c.fillStyle=g;c.fillRect(0,0,128,128);return new T.CanvasTexture(image);
   }
+  function contactShadow(){
+    const image=document.createElement('canvas');image.width=image.height=128;
+    const c=image.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);
+    for(const [r,color] of [[0,'#000000b8'],[.55,'#00000059'],[1,'#00000000']])g.addColorStop(r,color);
+    c.fillStyle=g;c.fillRect(0,0,128,128);return new T.CanvasTexture(image);
+  }
 
   function create(home,{renderer,scene,sun,models,getWorld,hostTime},inspect) {
     const layout=home.querySelector('.lobby-layout'), names=home.querySelector('.lobby-stage-names');
@@ -108,7 +114,11 @@ window.LobbyStage = (() => {
       Equipment.paint(root,player);
       Toon.addOutlines(root,.011);
       const group=new T.Group(),disc=new T.Mesh(new T.PlaneGeometry(1.22,1.22),new T.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false}));
-      disc.rotation.x=-Math.PI/2;disc.position.y=-.003;group.add(root,disc);
+      disc.rotation.x=-Math.PI/2;disc.position.y=-.003;
+      // soft contact shadow under the hero so it sits on the ground instead of floating
+      const contact=new T.Mesh(new T.PlaneGeometry(1.6,1.6),new T.MeshBasicMaterial({map:contactShadow(),transparent:true,depthWrite:false}));
+      contact.rotation.x=-Math.PI/2;contact.position.y=-.006;
+      group.add(root,contact,disc);
       const mixer=new T.AnimationMixer(root);
       const clip=name=>mixer.clipAction(data.animations.find(a=>a.name===name));
       const idle=clip('Idle'),walk=clip('Walking_A'),cheer=clip('Cheer');
@@ -117,7 +127,7 @@ window.LobbyStage = (() => {
       label.className='hero-tag';label.dataset.player=id;label.dataset.loadout=loadout;
       label.onclick=()=>inspect(id);
       names.append(label);stage.add(group);
-      const actor={id,root,disc,group,mixer,idle,walk,cheer,label,turn:0};
+      const actor={id,root,disc,contact,group,mixer,idle,walk,cheer,label,turn:0};
       effects?.prepare(actor);
       return actor;
     }
@@ -129,6 +139,7 @@ window.LobbyStage = (() => {
         if(o.name==='WarbandPortrait')o.geometry.dispose();
       });
       a.disc.geometry.dispose();
+      a.contact?.geometry.dispose();
     }
     function formation(index){
      const count=state.team.length;
@@ -183,8 +194,14 @@ window.LobbyStage = (() => {
       }
       if(world?.id!==mapId){
         disposeLights();
-        world=getWorld(mapId);spin=0;
-        if(!world.root.getObjectByName('LobbyLights')){
+        try {
+          world=getWorld(mapId);spin=0;
+        } catch (error) {
+          // Keep the lobby alive and retry on the next update instead of going black forever.
+          world=null;
+          console.error('LobbyStage: world build failed', error);
+        }
+        if(world&&!world.root.getObjectByName('LobbyLights')){
           const lights=new T.Group();lights.name='LobbyLights';world.root.add(lights);
           buildLights(lights);
           world.villagers?.addPatrols();
@@ -277,9 +294,10 @@ window.LobbyStage = (() => {
     function draw(now){
       if(!visible)return;
       frame=requestAnimationFrame(draw);
-      if(!world||!W||document.hidden||now-previous<1000/32)return;
+      if(!W||document.hidden||now-previous<1000/32)return;
       const dt=Math.min((now-previous)/1000,.12);previous=now;clock+=dt;
-      drawWorld(dt);
+      if(world)drawWorld(dt);
+      else { renderer.setClearColor(0x140d19,1); renderer.clear(); }
       renderer.autoClear=false;
       renderer.clearDepth();
       try { drawTeam(dt); } finally { renderer.autoClear=true; }

@@ -17,9 +17,24 @@
 .lobby-layout .profile b { font-size:18px }
 .lobby-layout .profile small, .lobby-layout .map small, .lobby-layout .rank small { display:block;color:#ddc8b3;font-size:13px;margin-top:2px }
 .lobby-layout .logo { position:absolute;left:50%;transform:translateX(-50%);width:260px;animation:dk-logo-in 3s ease-out both }
-.lobby-layout .logo img { display:block;width:100%;height:auto;filter:drop-shadow(0 6px 16px #230c13cc) }
+.lobby-layout .logo::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 42%,#fff6 48%,#ffff 50%,#fff6 52%,transparent 58%);
+  -webkit-mask:url(lobby-assets/dragonknight-wordmark-wide.webp) center/100% auto no-repeat;
+  mask:url(lobby-assets/dragonknight-wordmark-wide.webp) center/100% auto no-repeat;
+  mix-blend-mode:screen;transform:translateX(-130%);opacity:0;
+  animation:dk-glint 8s ease-in-out infinite;
+}
+.lobby-layout .logo img { display:block;width:100%;height:auto;
+  filter:drop-shadow(0 2px 0 #1c0a12e6) drop-shadow(0 8px 18px #230c13cc) drop-shadow(0 18px 34px #12060acc) }
 @keyframes dk-logo-in { from { opacity:0;transform:translateX(-50%) translateY(8px) scale(.97) } to { opacity:1;transform:translateX(-50%) } }
-@media (prefers-reduced-motion: reduce) { .lobby-layout .logo { animation:none } }
+@keyframes dk-glint {
+  0%,58% { transform:translateX(-130%);opacity:0 }
+  60% { opacity:1 }
+  72% { transform:translateX(130%);opacity:1 }
+  76%,100% { transform:translateX(130%);opacity:0 }
+}
+@media (prefers-reduced-motion: reduce) { .lobby-layout .logo { animation:none } .lobby-layout .logo::after { animation:none } }
 .lobby-layout .wallet { gap:9px }
 .lobby-layout .profile{min-width:0;max-width:min(34vw,260px)}
 .lobby-layout .wallet{min-width:0;max-width:min(40vw,390px)}

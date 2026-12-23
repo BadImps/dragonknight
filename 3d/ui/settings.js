@@ -32,6 +32,18 @@ export function createSettingsScreen() {
           <label class="toggle"><input type="checkbox" id="sound-toggle" checked /><span class="track"></span><span>Sound</span></label>
           <label class="toggle"><input type="checkbox" id="music-toggle" checked /><span class="track"></span><span>Music</span></label>
         </div>
+        <div class="volume-rows">
+          <label class="volume" for="music-volume">
+            <span>Music volume</span>
+            <input type="range" id="music-volume" min="0" max="100" step="5" value="40" />
+            <output id="music-volume-out" for="music-volume">40%</output>
+          </label>
+          <label class="volume" for="sound-volume">
+            <span>Sound volume</span>
+            <input type="range" id="sound-volume" min="0" max="100" step="5" value="100" />
+            <output id="sound-volume-out" for="sound-volume">100%</output>
+          </label>
+        </div>
         </div>
         <div class="settings-group">
         <fieldset class="choice-group">
@@ -72,6 +84,20 @@ export function createSettingsScreen() {
     });
   }
 
+  const musicSlider = el.querySelector('#music-volume');
+  const soundSlider = el.querySelector('#sound-volume');
+  const showVolume = slider => {
+    el.querySelector(`#${slider.id}-out`).textContent = `${slider.value}%`;
+  };
+  musicSlider.addEventListener('input', () => {
+    showVolume(musicSlider);
+    window.__dk3?.audio?.setMusicVolume?.(Number(musicSlider.value) / 100);
+  });
+  soundSlider.addEventListener('input', () => {
+    showVolume(soundSlider);
+    Audio.play('click', Number(soundSlider.value) / 100);
+  });
+
   el.querySelector('#btn-back').addEventListener('click', () => {
     Audio.play('click');
     Router.show(SCREENS.MENU);
@@ -88,6 +114,8 @@ export function createSettingsScreen() {
       otherNameplates: el.querySelector('#other-nameplates').checked,
       sound: el.querySelector('#sound-toggle').checked,
       music: el.querySelector('#music-toggle').checked,
+      soundVolume: Number(soundSlider.value) / 100,
+      musicVolume: Number(musicSlider.value) / 100,
     });
     GamePreferences.save(config);
     try { localStorage.setItem('dk3_orientation', config.orientation); } catch (e) {}
@@ -106,6 +134,10 @@ export function createSettingsScreen() {
     el.querySelector('#other-nameplates').checked = selection.otherNameplates;
     el.querySelector('#sound-toggle').checked = GameState.config.sound;
     el.querySelector('#music-toggle').checked = GameState.config.music;
+    musicSlider.value = Math.round((GameState.config.musicVolume ?? 1) * 100);
+    soundSlider.value = Math.round((GameState.config.soundVolume ?? 1) * 100);
+    showVolume(musicSlider);
+    showVolume(soundSlider);
     for (const key of Object.keys(CHOICES)) reflect(key, selection[key]);
   });
 

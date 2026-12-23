@@ -2,7 +2,7 @@
 import { Router } from './router.js';
 import { GameState, SCREENS } from './state.js';
 import { createMenuScreen } from './menu.js?v=307';
-import { createSettingsScreen } from './settings.js?v=8';
+import { createSettingsScreen } from './settings.js?v=9';
 import { createGameScreen } from './game.js?v=2';
 import { createForgeScreen } from './forge.js?v=8';
 

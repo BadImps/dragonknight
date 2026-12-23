@@ -8,6 +8,7 @@ window.LobbyEffects = (() => {
  let sound, resuming=null, pending=[];
  const AudioCtor=()=>window.AudioContext||window.webkitAudioContext;
  const soundOn=()=>typeof GamePreferences==='undefined'||GamePreferences.read().sound;
+  const soundLevel=()=>{try{const v=GamePreferences.read().soundVolume;return typeof v==='number'?v:1}catch(e){return 1}};
  const gestures=['pointerdown','keydown','touchstart'];
  let gestureBound=false;
  function bindGestures(){
@@ -22,7 +23,7 @@ window.LobbyEffects = (() => {
   notes.forEach((frequency,i)=>{
    const t=start+i*.085, osc=sound.createOscillator(), gain=sound.createGain();
    osc.frequency.value=frequency;
-   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.05,t+.017);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,.05*soundLevel()),t+.017);
    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
    osc.connect(gain).connect(sound.destination);osc.start(t);osc.stop(t+duration+.03);
   });

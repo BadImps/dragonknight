@@ -19,6 +19,22 @@ test('sustained load lowers quality; a pause or brief fast streak cannot raise i
   assert.equal(q.scale, 1);
 });
 
+test('a single slow window does not cost resolution; a second one does', () => {
+  const q = window.GameBudget.quality(0);
+  // one 0.8 s window at 40 fps: a spawn burst, not sustained load
+  for (let i = 0; i < 32; i++) q.sample(1 / 40);
+  assert.equal(q.scale, 1, 'one dip keeps full resolution');
+  // a second consecutive slow window is sustained load
+  for (let i = 0; i < 32; i++) q.sample(1 / 40);
+  assert.ok(q.scale < 1, 'sustained slowness drops quality');
+});
+
+test('a badly slow window still drops immediately', () => {
+  const q = window.GameBudget.quality(0);
+  for (let i = 0; i < 14; i++) q.sample(1 / 15);
+  assert.ok(q.scale < 1, '15 fps is not a hitch, it is load');
+});
+
 test('rotating restores matching geometry and tints, including wide fog corners and shadow casters', () => {
   const scene = new THREE.Scene(), sun = new THREE.DirectionalLight();
   const camera = new THREE.PerspectiveCamera(60, 3, .1, 200);
