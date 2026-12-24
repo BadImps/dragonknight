@@ -72,3 +72,38 @@ test('endless repeats bounded rosters, daily rotates and boss rush has no adds',
   assert.equal(roster('daily',3).at(-1),'ice');
   assert.deepEqual([1,2,3].flatMap(w=>roster('rush',w)),['dragon','wyrm','ice']);
 });
+
+test('all five classes have two distinct specializations with dual-spec memory and signature bonuses',()=>{
+  const classIds=Object.keys(C.classes);
+  assert.deepEqual(classIds,['classic','auric','auricf','scout','sentinel']);
+  for(const cid of classIds){
+    const list=C.classSpecs(cid);
+    assert.equal(list.length,2,`${cid} should have 2 specs`);
+    assert.notEqual(list[0].id,list[1].id);
+    assert.notEqual(list[0].ultName,list[1].ultName);
+  }
+  const knight={loadout:'classic'};
+  assert.equal(C.specOf(knight).id,'paladin');
+  assert.ok(C.train(knight,5,'class'));
+  assert.equal(C.bonuses(knight,5).defence,.02);
+  assert.equal(C.setSpec(knight,'darkknight'),true);
+  assert.equal(knight.spec,'darkknight');
+  assert.equal(C.bonuses(knight,5).defence,0);
+  assert.equal(C.budget(knight,5).talents,1);
+  assert.ok(C.train(knight,5,'class'));
+  assert.equal(C.bonuses(knight,5).lifesteal,.03);
+  assert.equal(C.setSpec(knight,'darkknight'),false);
+  assert.equal(C.setSpec(knight,'pyromancer'),false);
+  assert.equal(C.setSpec(knight,'paladin'),true);
+  assert.equal(knight.talents.class,1);
+  assert.equal(C.bonuses(knight,5).defence,.02);
+
+  assert.equal(C.bonuses({loadout:'auric',spec:'berserker',talents:{class:2}},10).interval,0.86);
+  assert.equal(C.bonuses({loadout:'auricf',spec:'venomblade',talents:{class:2}},10).burn,8);
+  const sharp=C.bonuses({loadout:'scout',spec:'sharpshooter',talents:{class:2}},10);
+  assert.equal(sharp.crit,.1);
+  assert.equal(sharp.reach,1.2);
+  const pyro=C.bonuses({loadout:'sentinel',spec:'pyromancer',talents:{class:2}},10);
+  assert.equal(pyro.multiplier,1.1);
+  assert.equal(pyro.burn,6);
+});

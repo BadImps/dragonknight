@@ -29,6 +29,7 @@ window.Armory = (() => {
       newIds.delete(item);
       hero.unseenGear = Math.max(0, (hero.unseenGear||0) - 1);
       Warband.save(hero);
+      options.onSeen?.(hero.unseenGear);
     };
     const stage=document.getElementById('modelStage');
     const home=stage.parentNode, next=stage.nextSibling;
@@ -309,6 +310,7 @@ window.Armory = (() => {
           hero.shards=shards;status.textContent='Could not save gold. Salvage cancelled.';return;
         }
       }
+      markSeen(item);
       if(remove)bag.splice(index,1);
       else gear.equip(hero,item);
       if(!Warband.save(hero)){
@@ -344,6 +346,7 @@ window.Armory = (() => {
         for(const item of items.slice()){
           const index=bag.indexOf(item);
           if(index<0 || item.worn) continue;
+          markSeen(item);
           bag.splice(index,1);
           if(options.sell && options.sell()===false){ bag.splice(index,0,item); status.textContent='Could not sell an item. Stopped.'; break; }
           removed++;
@@ -366,7 +369,7 @@ window.Armory = (() => {
         if(totalCost && !GameProgress.save({...wallet, coins: (wallet.coins||0) - totalCost})){
           hero.shards = prevShards; status.textContent='Could not save gold. Salvage cancelled.'; return;
         }
-        for(const {item} of quotes){ const idx=bag.indexOf(item); if(idx>=0 && !item.worn) bag.splice(idx,1); }
+        for(const {item} of quotes){ const idx=bag.indexOf(item); if(idx>=0 && !item.worn){ markSeen(item); bag.splice(idx,1); } }
         if(!Warband.save(hero)){
           hero.bag.splice(0, hero.bag.length, ...prevBag);
           hero.shards = prevShards;
@@ -380,7 +383,7 @@ window.Armory = (() => {
       }
       // discard
       const prevBag = bag.slice();
-      for(const item of items){ const idx=bag.indexOf(item); if(idx>=0 && !item.worn) bag.splice(idx,1); }
+      for(const item of items){ const idx=bag.indexOf(item); if(idx>=0 && !item.worn){ markSeen(item); bag.splice(idx,1); } }
       const removed = prevBag.length - bag.length;
       if(!removed){ draw(); return; }
       if(!Warband.save(hero)){

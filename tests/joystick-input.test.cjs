@@ -86,3 +86,15 @@ test('touch input remains on its original touch path without double-handling poi
   canvasEvents.touchend(event(82, 530));
   assert.equal(context.readMovement().active, false);
 });
+
+test('touchSensitivity scales joystick movement speed and clamps magnitude to 1', () => {
+  const { canvasEvents, context } = inputHarness();
+  context.GamePreferences = { read: () => ({ touchSensitivity: 2.0 }) };
+  const ev = y => ({ preventDefault() {}, changedTouches: [{ identifier: 2, clientX: 82, clientY: y }] });
+  canvasEvents.touchstart(ev(580));
+  canvasEvents.touchmove(ev(564.5)); // 15.5px = 0.25 * JOY_R -> * 2.0 = 0.5
+  assert.equal(context.readMovement().z, -0.5);
+  canvasEvents.touchmove(ev(520)); // 60px -> * 2.0 > 1 -> clamped to -1
+  assert.equal(context.readMovement().z, -1);
+  canvasEvents.touchend(ev(520));
+});

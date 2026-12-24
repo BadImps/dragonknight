@@ -11,6 +11,7 @@ const DEFAULT_CONFIG = Object.freeze({
   music: true,
   soundVolume: 1,
   musicVolume: 0.4,
+  touchSensitivity: 1.5,
 });
 
 export const GameState = {

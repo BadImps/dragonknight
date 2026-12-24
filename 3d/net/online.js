@@ -1416,8 +1416,12 @@
     const length = Math.hypot(dx, dz);
     if (length > radius) { dx = dx / length * radius; dz = dz / length * radius; }
     ui.nub.style.transform = 'translate(' + dx + 'px,' + dz + 'px)';
-    input.joyX = dx / radius;
-    input.joyZ = dz / radius;
+    const sens = typeof GamePreferences !== 'undefined' ? (GamePreferences.read().touchSensitivity ?? 1.5) : 1;
+    let jx = (dx / radius) * sens, jz = (dz / radius) * sens;
+    const jlen = Math.hypot(jx, jz);
+    if (jlen > 1) { jx /= jlen; jz /= jlen; }
+    input.joyX = jx;
+    input.joyZ = jz;
   }
   function joyReset() {
     joyPointer = null;

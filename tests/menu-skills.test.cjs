@@ -180,7 +180,33 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   // Trigger #btn-skills click handler from the main menu!
   btnSkills.onclick();
   assert.equal(dialog.open, true);
-  assert.match(makeId('home-heading').textContent, /Skills & Attributes/);
+  assert.match(makeId('home-heading').textContent, /Talent Tree/);
+
+  // Circular Talent Wheel renders on Page 1 with 10 radial nodes + SVG spokes.
+  const wheelEl = findAll(body, '.talent-wheel')[0];
+  assert.ok(wheelEl, 'renders .talent-wheel container');
+  const wheelSvgWrap = findAll(body, '.wheel-svg-wrap')[0];
+  assert.ok(wheelSvgWrap && wheelSvgWrap.innerHTML.includes('<svg'), 'renders wheel SVG spokes');
+  const wheelNodes = findAll(body, 'button').filter(b => b.dataset.wheelNode);
+  assert.equal(wheelNodes.length, 10, 'wheel renders 1 center + 3 inner + 6 outer = 10 nodes');
+
+  // Switch across all 3 zero-scroll pages (Talent Wheel, Attributes, Build & Set) and verify visibility toggles.
+  const wheelPage = findAll(body, '.skills-page-wheel')[0];
+  const attrsPage = findAll(body, '.skills-page-attrs')[0];
+  const buildPage = findAll(body, '.skills-page-build')[0];
+  assert.equal(wheelPage.hidden, false);
+  assert.equal(attrsPage.hidden, true);
+  assert.equal(buildPage.hidden, true);
+  const pageTabs = findAll(body, 'button').filter(b => b.dataset.skillsPage);
+  assert.deepEqual(pageTabs.map(p => p.dataset.skillsPage), ['wheel', 'attributes', 'build']);
+  pageTabs.find(p => p.dataset.skillsPage === 'build').onclick();
+  assert.equal(wheelPage.hidden, true);
+  assert.equal(attrsPage.hidden, true);
+  assert.equal(buildPage.hidden, false);
+  pageTabs.find(p => p.dataset.skillsPage === 'attributes').onclick();
+  assert.equal(wheelPage.hidden, true);
+  assert.equal(attrsPage.hidden, false);
+  assert.equal(buildPage.hidden, true);
 
   const strBtn = findAll(body, 'button').find(b => b.dataset.stat === 'strength');
   assert.ok(strBtn && !strBtn.disabled, 'strength button should be enabled');
@@ -189,9 +215,46 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.equal(skDot.textContent, '5');
   assert.ok(refreshed >= 1);
 
+  // Switch back to Talent Wheel page and train class talent directly from the wheel.
+  const pageTabsAfter = findAll(body, 'button').filter(b => b.dataset.skillsPage);
+  pageTabsAfter.find(p => p.dataset.skillsPage === 'wheel').onclick();
+  assert.equal(findAll(body, '.skills-page-wheel')[0].hidden, false);
+
   const classBtn = findAll(body, 'button').find(b => b.dataset.talent === 'class');
   assert.ok(classBtn && !classBtn.disabled, 'class skill branch should be enabled');
   classBtn.onclick();
   assert.equal(ctx.Warband.selected().talents.class, 1);
   assert.equal(skDot.textContent, '4');
+
+  // Switch Knight from Paladin to Dark Knight and verify dual-spec memory + distinct tree labels.
+  const specTabs = findAll(findAll(body, '.skills-page-wheel')[0], 'button').filter(b => b.dataset.specTab);
+  assert.deepEqual(specTabs.map(s => s.dataset.specTab), ['paladin', 'darkknight']);
+  specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
+  assert.equal(ctx.Warband.selected().spec, 'darkknight');
+  assert.equal(ctx.Warband.selected().specTalents.paladin.class, 1);
+  assert.match(makeId('home-heading').textContent, /Dark Knight · Talent Tree/);
+  const dkTalentBtn = findAll(findAll(body, '.skills-page-wheel')[0], 'button').find(b => b.dataset.talent === 'class');
+  assert.ok(dkTalentBtn.innerHTML.includes('Soul Siphon'), 'Dark Knight shows Soul Siphon talent');
+  assert.equal(dkTalentBtn.disabled, false, 'Dark Knight gets its own 1 unspent skill point');
+
+  // Verify all 5 class tabs render their distinct class talent trees and preview mode disables spending.
+  const tabs = findAll(body, 'button').filter(b => b.dataset.classTab);
+  assert.deepEqual(tabs.map(t => t.dataset.classTab), ['classic', 'auric', 'auricf', 'scout', 'sentinel']);
+  const archmageTab = tabs.find(t => t.dataset.classTab === 'sentinel');
+  archmageTab.onclick();
+  assert.match(makeId('home-heading').textContent, /Archmage/);
+  const previewStr = findAll(body, 'button').find(b => b.dataset.stat === 'strength');
+  const previewTal = findAll(body, 'button').find(b => b.dataset.talent === 'class');
+  assert.equal(previewStr.disabled, true, 'cannot spend attribute points while previewing another class');
+  assert.equal(previewTal.getAttribute('aria-disabled'), 'true', 'cannot spend skill points while previewing another class');
+  previewTal.onclick();
+  assert.equal(findAll(body, '.insp-train-btn').length, 0, 'preview inspector hides spend button');
+  assert.ok(previewStr.innerHTML.includes('<svg'), 'attribute cell renders an SVG symbol');
+
+  // Preview Mage's second specialization (Pyromancer) without mutating the hero.
+  const mageSpecTabs = findAll(findAll(body, '.skills-page-wheel')[0], 'button').filter(b => b.dataset.specTab);
+  assert.deepEqual(mageSpecTabs.map(s => s.dataset.specTab), ['archmage', 'pyromancer']);
+  mageSpecTabs.find(s => s.dataset.specTab === 'pyromancer').onclick();
+  assert.match(makeId('home-heading').textContent, /Pyromancer/);
+  assert.equal(ctx.Warband.selected().spec, 'darkknight', 'previewing another class spec does not mutate hero');
 });

@@ -1,0 +1,38 @@
+All RPG & UI Icons from https://game-icons.net/
+Licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Authors & icons included in icons.js (30 total):
+- shield: lorc/checked-shield.svg (https://game-icons.net/)
+- skull: lorc/crowned-skull.svg (https://game-icons.net/)
+- swords: lorc/crossed-swords.svg (https://game-icons.net/)
+- flame: lorc/fire-wave.svg (https://game-icons.net/)
+- zap: lorc/lightning-trio.svg (https://game-icons.net/)
+- droplet: lorc/poison-bottle.svg (https://game-icons.net/)
+- star: lorc/wolf-howl.svg (https://game-icons.net/)
+- crosshair: lorc/crosshair-arrow.svg (https://game-icons.net/)
+- book-open: delapouite/spell-book.svg (https://game-icons.net/)
+- heart: lorc/crowned-heart.svg (https://game-icons.net/)
+- sparkles: lorc/aura.svg (https://game-icons.net/)
+- crown: lorc/crown.svg (https://game-icons.net/)
+- guild: delapouite/castle.svg (https://game-icons.net/)
+- coins: delapouite/coins.svg (https://game-icons.net/)
+- gem: lorc/crystal-shine.svg (https://game-icons.net/)
+- shield-user: lorc/visored-helm.svg (https://game-icons.net/)
+- backpack: lorc/knapsack.svg (https://game-icons.net/)
+- anvil: lorc/anvil-impact.svg (https://game-icons.net/)
+- users-round: delapouite/three-friends.svg (https://game-icons.net/)
+- scroll-text: lorc/scroll-unfurled.svg (https://game-icons.net/)
+- settings: lorc/cog.svg (https://game-icons.net/)
+- trees: delapouite/forest.svg (https://game-icons.net/)
+- chevron-right: delapouite/fast-forward-button.svg (https://game-icons.net/)
+- check: delapouite/check-mark.svg (https://game-icons.net/)
+- hand: lorc/hand.svg (https://game-icons.net/)
+- music-2: delapouite/musical-notes.svg (https://game-icons.net/)
+- shield-check: lorc/bordered-shield.svg (https://game-icons.net/)
+- party-popper: delapouite/party-popper.svg (https://game-icons.net/)
+- volume-x: delapouite/sound-off.svg (https://game-icons.net/)
+- volume-2: delapouite/sound-on.svg (https://game-icons.net/)
+
+Authors: Lorc (https://lorcblog.blogspot.com/), Delapouite (https://delapouite.com/).
+Modifications: removed background canvas rect and changed fill to currentColor.

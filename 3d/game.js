@@ -1408,6 +1408,8 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   }
   if (e.exposed > 0) dmg *= 1.05;
   e.hp -= dmg;
+  if(!fromProc && state.build?.lifesteal>0) player.hp=Math.min(player.maxHp,player.hp+dmg*state.build.lifesteal);
+  if(!fromProc && state.build?.burn>0) e.burn={dmg:Math.max(e.burn?.dmg||0,state.build.burn),ticks:Math.max(e.burn?.ticks||0,3),next:1};
   e.hitFlash = 0.12;
   if(state.combo>0) state.comboTimer=Math.max(state.comboTimer,2.6);
   if (knockAngle !== null && force && (!e.boss || (e.focusPhase==='idle' && !e.staggered))) {
@@ -1992,6 +1994,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cance
 
 const touch = { joyId: -1, joyBaseX: 0, joyBaseY: 0, joyX: 0, joyY: 0 };
 const JOY_R = 62;
+const getTouchSensitivity = () => (typeof GamePreferences !== 'undefined' ? (GamePreferences.read().touchSensitivity ?? 1.5) : 1);
+function applyJoystick(dx, dy) {
+  let vx = (dx / JOY_R) * getTouchSensitivity();
+  let vy = (dy / JOY_R) * getTouchSensitivity();
+  const mag = Math.hypot(vx, vy);
+  if (mag > 1) { vx /= mag; vy /= mag; }
+  touch.joyX = vx; touch.joyY = vy;
+}
 const JOYSTICK_ZONE = 0.45;
 function inMovementZone(x) {
   const distance=window.TouchLayout?.moveRight ? window.innerWidth-x : x;
@@ -2031,7 +2041,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   let dx = p.x - touch.joyBaseX, dy = p.y - touch.joyBaseY;
   const len = Math.hypot(dx, dy);
   if (len > JOY_R) { dx = dx / len * JOY_R; dy = dy / len * JOY_R; }
-  touch.joyX = dx / JOY_R; touch.joyY = dy / JOY_R;
+  applyJoystick(dx, dy);
   showJoystick(touch.joyBaseX, touch.joyBaseY, touch.joyBaseX + dx, touch.joyBaseY + dy);
 });
 const endPointerMove = e => {
@@ -2067,7 +2077,7 @@ function onTouchMove(e) {
       let dx = p.x - touch.joyBaseX, dy = p.y - touch.joyBaseY;
       const len = Math.hypot(dx, dy);
       if (len > JOY_R) { dx = dx / len * JOY_R; dy = dy / len * JOY_R; }
-      touch.joyX = dx / JOY_R; touch.joyY = dy / JOY_R;
+      applyJoystick(dx, dy);
       showJoystick(touch.joyBaseX, touch.joyBaseY, touch.joyBaseX + dx, touch.joyBaseY + dy);
     }
   }
@@ -2238,7 +2248,7 @@ function startGame(town = false, townMap, nextMap) {
   state.combo = 0; state.comboTimer = 0; state.bestCombo = 0;
   $('boonOverlay')?.classList.add('hidden');
   updateComboUI(false);
-  player.riposte = 0;
+  player.riposte = 0; player.frenzy = 0;
   Expedition.reset();
   FieldFX.reset();
   const restored = window.WorldState?.restore(selectedMap, currentMap?.navigation, townKey());
@@ -2393,6 +2403,7 @@ function currentStats() {
     s.attackCooldown *= Equipment.factor(state.hero,6);
   }
   if (ability && ability.id === 'auric') { s.attackCooldown *= 1.15; s.attackDamage *= 1.15; }
+  if (typeof player !== 'undefined' && player.frenzy > 0) { s.attackCooldown *= 0.65; s.moveSpeed *= 1.25; }
   // Shop boons last for this run only; the base loadout is never mutated.
   const boons = state.boons || {};
   if (boons.damage) s.attackDamage *= 1 + boons.damage;
@@ -2662,6 +2673,7 @@ function update(dt) {
   player.guard=Math.max(0,player.guard-dt);
   player.guardCd=Math.max(0,player.guardCd-dt);
   player.riposte=Math.max(0,(player.riposte||0)-dt);
+  player.frenzy=Math.max(0,(player.frenzy||0)-dt);
   if(state.combo>0){
     state.comboTimer-=dt;
     if(state.comboTimer<=0){state.combo=0;state.comboTimer=0;updateComboUI(false);}
@@ -3686,6 +3698,11 @@ function pauseGame() {
   $('btnPause').setAttribute('aria-expanded', 'true');
   $('optionSound').checked = !AudioSys.muted;
   $('optionShake').checked = !state.reduceMotion;
+  const tsEl = $('optionTouchSensitivity'), tsOut = $('optionTouchSensitivityOut');
+  if (tsEl) {
+    tsEl.value = String(Math.round((preferences.touchSensitivity ?? 1.5) * 100));
+    if (tsOut) tsOut.textContent = tsEl.value + '%';
+  }
   $('optionOrientation').value=window.GameState?.config.orientation||'Landscape';
   try{const savedOrientation=localStorage.getItem('dk3_orientation');if(savedOrientation==='Portrait'||savedOrientation==='Landscape')$('optionOrientation').value=savedOrientation;}catch{}
   $('optionOwnPlate').checked = preferences.ownNameplate;
@@ -3719,6 +3736,17 @@ $('optionOrientation').onchange=event=>{
   window.DragonknightNative?.setOrientation(orientation.toLowerCase());
 };
 $('optionShake').onchange = () => { state.reduceMotion = !$('optionShake').checked; };
+if ($('optionTouchSensitivity')) {
+  const saveTs = () => {
+    const val = Number($('optionTouchSensitivity').value) / 100;
+    if ($('optionTouchSensitivityOut')) $('optionTouchSensitivityOut').textContent = $('optionTouchSensitivity').value + '%';
+    preferences.touchSensitivity = GamePreferences.sensitivity ? GamePreferences.sensitivity(val) : val;
+    GamePreferences.save(preferences);
+    if (window.GameState) Object.assign(window.GameState.config, preferences);
+  };
+  $('optionTouchSensitivity').oninput = saveTs;
+  $('optionTouchSensitivity').onchange = saveTs;
+}
 for(const id of ['optionSound','optionOwnPlate','optionOtherPlates',...feedbackKeys])$(id).onchange = () => {
   for(const key of feedbackKeys)preferences[key]=$(key).checked;
   preferences.sound = $('optionSound').checked;

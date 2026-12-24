@@ -45,3 +45,14 @@ test('volume preferences round-trip through save', () => {
   assert.equal(read.musicVolume, 0.4);
   assert.equal(read.soundVolume, 0.65);
 });
+
+test('touchSensitivity defaults to 1.5, clamps to 0.5..2.5, and round-trips through save', () => {
+  assert.equal(load().prefs.read().touchSensitivity, 1.5);
+  assert.equal(load({ touchSensitivity: 9 }).prefs.read().touchSensitivity, 2.5);
+  assert.equal(load({ touchSensitivity: 0.1 }).prefs.read().touchSensitivity, 0.5);
+  assert.equal(load({ touchSensitivity: 'fast' }).prefs.read().touchSensitivity, 1.5);
+  const { prefs, store } = load();
+  prefs.save({ ...prefs.read(), touchSensitivity: 1.85 });
+  assert.equal(JSON.parse(store.get('dk3_options')).touchSensitivity, 1.85);
+  assert.equal(prefs.read().touchSensitivity, 1.85);
+});

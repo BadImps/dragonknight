@@ -43,6 +43,11 @@ export function createSettingsScreen() {
             <input type="range" id="sound-volume" min="0" max="100" step="1" value="100" />
             <output id="sound-volume-out" for="sound-volume">100%</output>
           </label>
+          <label class="volume" for="touch-sensitivity">
+            <span>Touch sensitivity</span>
+            <input type="range" id="touch-sensitivity" min="50" max="250" step="5" value="150" />
+            <output id="touch-sensitivity-out" for="touch-sensitivity">150%</output>
+          </label>
         </div>
         </div>
         <div class="settings-group">
@@ -95,6 +100,7 @@ export function createSettingsScreen() {
 
   const musicSlider = el.querySelector('#music-volume');
   const soundSlider = el.querySelector('#sound-volume');
+  const touchSlider = el.querySelector('#touch-sensitivity');
   const showVolume = slider => {
     el.querySelector(`#${slider.id}-out`).textContent = `${slider.value}%`;
   };
@@ -105,6 +111,9 @@ export function createSettingsScreen() {
   soundSlider.addEventListener('input', () => {
     showVolume(soundSlider);
     Audio.play('click', Number(soundSlider.value) / 100);
+  });
+  touchSlider.addEventListener('input', () => {
+    showVolume(touchSlider);
   });
 
   const backupStatus = el.querySelector('#backup-status');
@@ -164,6 +173,7 @@ export function createSettingsScreen() {
       music: el.querySelector('#music-toggle').checked,
       soundVolume: Number(soundSlider.value) / 100,
       musicVolume: Number(musicSlider.value) / 100,
+      touchSensitivity: Number(touchSlider.value) / 100,
     });
     GamePreferences.save(config);
     // Apply the audio toggles immediately, not just on the next launch.
@@ -187,8 +197,10 @@ export function createSettingsScreen() {
     el.querySelector('#music-toggle').checked = GameState.config.music;
     musicSlider.value = Math.round((GameState.config.musicVolume ?? 1) * 100);
     soundSlider.value = Math.round((GameState.config.soundVolume ?? 1) * 100);
+    touchSlider.value = Math.round((GameState.config.touchSensitivity ?? 1.5) * 100);
     showVolume(musicSlider);
     showVolume(soundSlider);
+    showVolume(touchSlider);
     for (const key of Object.keys(CHOICES)) reflect(key, selection[key]);
   });
 

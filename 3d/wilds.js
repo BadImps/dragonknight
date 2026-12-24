@@ -137,28 +137,10 @@ const Wilds=(()=>{
     ambientClock=5+Math.random()*4;
     scene.add(group);group.add(light);
     state.field={next:12,poison:0,tick:0,slow:0,freeze:0,found:0,night:false,trail:0};
-    // Crystal outcrops appear off the initial spawn, only on navigable ground.
-    for(let i=0;i<48&&props.length<8;i++){
-      const angle=i*2.4,r=11+i%24,x=Math.sin(angle)*r,z=Math.cos(angle)*r;
-      if(!currentMap.navigation.reachable(x,z)||inPond(x,z))continue;
-      const m=mesh(spike,land()[3]);
-      m.scale.set(.49,1.1,.49);m.position.set(x,.83,z);m.rotation.z=.23;
-      m.castShadow=true;
-      props.push({m,x,z});
-    }
+    // Ground shard crystals removed: shards now drop directly from defeated enemies.
   }
   function smash(){
-    for(let i=props.length-1;i>=0;i--){
-      const p=props[i];
-      if(distance(p,player)>4 || !currentMap.navigation.clear(player,p))continue;
-      burst(p.x,1,p.z,land()[3],12,5);
-      release(p.m);props.splice(i,1);
-      if(state.hero){
-        state.hero.shards=(state.hero.shards||0)+1;
-        Warband.save(state.hero);
-      }
-      addFloater(p.x,2,p.z,'+1 shard','#ffde95',16);
-    }
+    // Kept as a no-op for caller compatibility; shards now drop on enemy kills.
   }
   function mark(e){
     const art=window.EliteArt?.create(e);
