@@ -20,7 +20,16 @@ window.Armory = (() => {
     const dialog=body.closest('dialog');
     dialog.classList.add('inspecting');
     const bag=hero.bag ||= [];
-    if(!options.readOnly && hero.unseenGear){hero.unseenGear=0;Warband.save(hero);}
+    // unseen indicators (clear per-item when viewed/selected)
+    let newCount = Math.max(0, hero.unseenGear||0);
+    const newIds = new Set();
+    for(let i=bag.length-1; i>=0 && newIds.size<newCount; i--){ if(!bag[i].worn) newIds.add(bag[i]); }
+    const markSeen = (item)=>{
+      if(!item || !newIds.has(item)) return;
+      newIds.delete(item);
+      hero.unseenGear = Math.max(0, (hero.unseenGear||0) - 1);
+      Warband.save(hero);
+    };
     const stage=document.getElementById('modelStage');
     const home=stage.parentNode, next=stage.nextSibling;
     const sheet=node(body,'div','armory');
@@ -36,9 +45,39 @@ window.Armory = (() => {
     const summary=node(left,'div','arm-summary');
     const right=node(sheet,'div','arm-pack');
     const heading=node(right,'div','arm-head');
+    const controls=node(right,'div','inv-controls arm-controls');
+    controls.innerHTML = '<input id="armSearch" class="inv-search" type="search" placeholder="Search items..." aria-label="Search items"><select id="armFilter" class="inv-filter" aria-label="Filter items"><option value="all">All items</option><option value="weapon">Weapons</option><option value="armor">Armor</option><option value="helm">Helms / Crowns</option><option value="gloves">Gloves / Grasps</option><option value="boots">Boots</option><option value="signet">Signets / Rings</option><option value="amulet">Amulets</option><option value="cloak">Cloaks</option></select>';
+    const bulkBar=node(right,'div','arm-bulk hidden');
+    bulkBar.innerHTML = '<span class="arm-bulk-count">0 selected</span><div class="arm-bulk-actions"><button type="button" class="arm-bulk-btn" data-bulk="sell-gold">Sell for gold</button><button type="button" class="arm-bulk-btn" data-bulk="sell-shards">Sell for shards</button><button type="button" class="arm-bulk-btn danger" data-bulk="discard">Discard</button><button type="button" class="arm-bulk-btn ghost" data-bulk="cancel">Cancel</button></div>';
     const grid=node(right,'div','arm-grid');
     const status=node(right,'div','arm-status');
     status.setAttribute('role','status');
+    let selectMode=false;
+    const selectedItems=new Set();
+    const slotNamesList = (gear.slots) || ['Weapon','Armour','Ring','Helm','Boots','Amulet','Gloves','Cloak'];
+    const getItemName = (item)=> (item.name || (gear.name ? gear.name(hero,item) : null) || (gear.title ? gear.title(item) : null) || 'Item').trim();
+    const matchesFilter = (item, filter)=>{
+      if(!filter || filter==='all') return true;
+      if(filter==='armor') return [1,3,4,6,7].includes(item.slot);
+      if(filter==='weapon') return item.slot===0;
+      const key = ({0:'weapon',1:'armor',2:'signet',3:'helm',4:'boots',5:'amulet',6:'gloves',7:'cloak'})[item.slot] || 'other';
+      return key===filter;
+    };
+    const syncBulk = ()=>{
+      bulkBar.classList.toggle('hidden', !selectMode);
+      bulkBar.querySelector('.arm-bulk-count').textContent = selectedItems.size + ' selected';
+      sheet.classList.toggle('select-mode', selectMode);
+    };
+    const exitSelectMode = ()=>{ selectMode=false; selectedItems.clear(); syncBulk(); draw(); };
+    bulkBar.addEventListener('click', (e)=>{
+      const btn=e.target.closest('[data-bulk]'); if(!btn) return;
+      const action=btn.dataset.bulk;
+      if(action==='cancel'){ exitSelectMode(); status.textContent='Selection cancelled.'; return; }
+      if(!selectedItems.size){ status.textContent='Select at least one item.'; return; }
+      bulkAction(action);
+    });
+    controls.querySelector('#armSearch').addEventListener('input', ()=>draw());
+    controls.querySelector('#armFilter').addEventListener('change', ()=>draw());
     const guide=node(right,'details','arm-salvage-guide');
     node(guide,'summary','','Salvage returns');
     const table=node(guide,'table','');
@@ -50,7 +89,7 @@ window.Armory = (() => {
     detail.hidden=true;detail.setAttribute('aria-live','polite');
     const menu=node(dialog,'div','arm-menu');
     menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','Item actions');
-    const sorted=()=>bag.filter(i=>!i.worn).sort((a,b)=>b.tier-a.tier);
+    const sorted=()=>bag.filter(i=>!i.worn).slice().reverse(); // most recently added first
     let selected=sorted()[0]||gear.equipped(hero,0)||bag[0];
     let empty=0, anchor=null, menuAnchor=null;
     function syncPressed(){
@@ -157,7 +196,15 @@ window.Armory = (() => {
         b.setAttribute('role','menuitem');
         return b;
       };
-      add('Inspect',()=>choose(item,slot,el));
+      add('Inspect',()=>{ if(item) markSeen(item); choose(item,slot,el); });
+      if(item&&!item.worn&&!options.readOnly){
+        add(selectMode ? 'Select / Deselect' : 'Select', ()=>{
+          if(!selectMode){ selectMode=true; selectedItems.clear(); }
+          if(selectedItems.has(item)) selectedItems.delete(item); else selectedItems.add(item);
+          markSeen(item);
+          syncBulk(); draw();
+        });
+      }
       if(item&&item.worn&&!options.readOnly)add('Unequip',()=>unequip(item));
       if(item&&!item.worn&&!options.readOnly){
         add('Equip',()=>change(item,'equip'));
@@ -206,6 +253,13 @@ window.Armory = (() => {
       el.addEventListener('click',event=>{
         if(el.dataset.held){delete el.dataset.held;event.preventDefault();return}
         stop();hideMenu();
+        if(selectMode && item && !item.worn){
+          if(selectedItems.has(item)) selectedItems.delete(item); else selectedItems.add(item);
+          markSeen(item);
+          syncBulk(); draw();
+          return;
+        }
+        if(item){ markSeen(item); el.querySelector('.arm-new-dot')?.remove(); }
         if(!detail.hidden&&anchor===el)hideDetail();
         else choose(item,slot,el);
       });
@@ -218,7 +272,7 @@ window.Armory = (() => {
           event.preventDefault();
           const r=el.getBoundingClientRect();
           openMenu(item,slot,el,r.left+r.width/2,r.top+r.height/2);
-        }else if(event.key==='Escape'){hideMenu();hideDetail()}
+        }else if(event.key==='Escape'){ if(selectMode) exitSelectMode(); else { hideMenu();hideDetail(); } }
       });
     }
     function tile(parent,slot,item){
@@ -230,7 +284,14 @@ window.Armory = (() => {
       if(!item)el.classList.add('vacant');
       el.append(art);
       node(el,'small','arm-tile-name',item?shortName(hero,item):gear.slots[slot]);
-      if(parent===grid&&item&&gear.power(item)>gear.bonus(hero,slot))node(el,'b','arm-up','↑');
+      if(parent===grid&&item&&gear.power(item)>gear.bonus(hero,slot))node(el,'b','arm-up','▲');
+      if(parent===grid && item && newIds.has(item)) node(el,'i','inv-new-dot arm-new-dot','');
+      if(parent===grid && item && selectMode){
+        el.classList.add('selectable');
+        const cb=node(el,'span','arm-check'+(selectedItems.has(item)?' checked':''));
+        cb.setAttribute('aria-hidden','true');
+        if(selectedItems.has(item)) el.classList.add('is-selected');
+      }
       bind(el,item,slot);
     }
     function change(item,action){
@@ -274,6 +335,61 @@ window.Armory = (() => {
       draw();
       status.textContent=action==='sell'?'Sold for 10 gold.':action==='discard'?'Item discarded.':`${gear.title(item)} equipped.`;
     }
+    function bulkAction(action){
+      if(options.readOnly) return;
+      const items = Array.from(selectedItems).filter(it=>it && !it.worn && bag.includes(it));
+      if(!items.length){ status.textContent='No valid items selected.'; return; }
+      if(action==='sell-gold'){
+        let removed=0;
+        for(const item of items.slice()){
+          const index=bag.indexOf(item);
+          if(index<0 || item.worn) continue;
+          bag.splice(index,1);
+          if(options.sell && options.sell()===false){ bag.splice(index,0,item); status.textContent='Could not sell an item. Stopped.'; break; }
+          removed++;
+        }
+        if(!removed){ draw(); return; }
+        if(!Warband.save(hero)){ status.textContent='Could not save changes. Free up device storage and try again.'; draw(); return; }
+        selectedItems.clear(); selectMode=false; syncBulk(); options.onChange?.(); draw();
+        status.textContent = `Sold ${removed} item(s) for ${removed*10} gold.`;
+        return;
+      }
+      if(action==='sell-shards'){
+        let totalCost=0, totalShards=0;
+        const quotes = items.map(item=>({item, quote:Equipment.salvageQuote(item)}));
+        quotes.forEach(({quote})=>{ totalCost += (quote.cost||0); totalShards += (quote.shards||0); });
+        const wallet=GameProgress.read();
+        if((wallet.coins||0) < totalCost){ status.textContent='Not enough gold to salvage selected items.'; return; }
+        const prevShards = hero.shards||0;
+        const prevBag = bag.slice();
+        hero.shards = prevShards + totalShards;
+        if(totalCost && !GameProgress.save({...wallet, coins: (wallet.coins||0) - totalCost})){
+          hero.shards = prevShards; status.textContent='Could not save gold. Salvage cancelled.'; return;
+        }
+        for(const {item} of quotes){ const idx=bag.indexOf(item); if(idx>=0 && !item.worn) bag.splice(idx,1); }
+        if(!Warband.save(hero)){
+          hero.bag.splice(0, hero.bag.length, ...prevBag);
+          hero.shards = prevShards;
+          if(totalCost) GameProgress.save(wallet);
+          status.textContent='Could not save. Salvage cancelled.'; draw(); return;
+        }
+        const removed = prevBag.length - bag.length;
+        selectedItems.clear(); selectMode=false; syncBulk(); options.onChange?.(); draw();
+        status.textContent = `Salvaged ${removed} item(s) for ${totalShards} shards${totalCost? ' (-'+totalCost.toLocaleString()+' gold)':''}.`;
+        return;
+      }
+      // discard
+      const prevBag = bag.slice();
+      for(const item of items){ const idx=bag.indexOf(item); if(idx>=0 && !item.worn) bag.splice(idx,1); }
+      const removed = prevBag.length - bag.length;
+      if(!removed){ draw(); return; }
+      if(!Warband.save(hero)){
+        hero.bag.splice(0, hero.bag.length, ...prevBag);
+        status.textContent='Could not save. Discard cancelled.'; draw(); return;
+      }
+      selectedItems.clear(); selectMode=false; syncBulk(); options.onChange?.(); draw();
+      status.textContent = `Discarded ${removed} item(s).`;
+    }
     function unequip(item){
       if(options.readOnly||!gear.unequip(hero,item))return;
       if(!Warband.save(hero)){
@@ -289,13 +405,23 @@ window.Armory = (() => {
     function draw(){
       first.replaceChildren();last.replaceChildren();grid.replaceChildren();
       slotOrder.forEach((slot,i)=>tile(i<4?first:last,slot,gear.equipped(hero,slot)));
-      const spare=sorted();
-      heading.textContent=options.readOnly?'Equipped gear':`Backpack · ${spare.length} spare · ${bag.length}/${gear.CAPACITY} total`;
+      const spareAll=sorted();
+      const q=(controls.querySelector('#armSearch')?.value||'').trim().toLowerCase();
+      const filter=controls.querySelector('#armFilter')?.value||'all';
+      const spare = spareAll.filter(item=>{
+        if(!matchesFilter(item,filter)) return false;
+        if(!q) return true;
+        const name=getItemName(item).toLowerCase();
+        const type=(slotNamesList[item.slot]||'').toLowerCase();
+        return name.includes(q) || type.includes(q);
+      });
+      heading.textContent=options.readOnly?'Equipped gear':`Backpack · ${spareAll.length} spare · ${bag.length}/${gear.CAPACITY} total`;
       if(!options.readOnly){
         for(const item of spare)tile(grid,item.slot,item);
-        if(!spare.length)node(grid,'span','arm-empty','No spare gear. Tap a slot to inspect it.');
+        if(!spare.length)node(grid,'span','arm-empty', spareAll.length ? 'No items match your search/filter.' : 'No spare gear. Tap a slot to inspect it.');
       }
-      summary.replaceChildren();
+      syncBulk();
+            summary.replaceChildren();
       const stats=options.stats?.()||[['Damage','+'+gear.bonus(hero,0)],['Defence','+'+gear.bonus(hero,1)+'%'],['Critical','+'+gear.bonus(hero,2)+'%']];
       for(const [label,value] of stats){
         const cell=node(summary,'span','',label);

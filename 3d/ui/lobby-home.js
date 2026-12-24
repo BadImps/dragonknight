@@ -28,8 +28,8 @@ window.LobbyHome = (() => {
         <button id="home-status"></button>
         <nav class="left">
           ${tile('btn-new','shield-user','My Heroes')}
-          <button id="btn-inventory">${icon('backpack')}Inventory<span class="new armory-new" hidden>0</span></button>
-          <button id="btn-armory">${icon('anvil')}Armory</button>
+          <button id="btn-skills">${(typeof icon==='function' && (icon('skill')||icon('star')||icon('book')||icon('backpack'))) || ''}Skill Tree</button>
+          <button id="btn-armory">${icon('anvil')}Armory<span class="new armory-new" hidden>0</span></button>
         </nav>
         <nav class="right">
           <button id="btn-coop">${icon('users-round')}Party<span id="home-count" hidden>+</span></button>
@@ -888,7 +888,7 @@ window.LobbyHome = (() => {
     $('btn-coop').onclick=actions.party;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
-    $('btn-inventory').onclick=inventoryPage;
+    $('btn-skills').onclick=()=>{ try{ window.Lodge?.skills?.(); }catch(e){ console.warn(e); } };
     $('btn-quests').onclick=()=>quests();
     $('home-rewards').onclick=()=>currency('gold');
     $('home-gems').onclick=()=>currency('shards');

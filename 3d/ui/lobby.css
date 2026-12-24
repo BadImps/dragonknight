@@ -339,3 +339,21 @@
 .inv-search::placeholder{color:#bdaeb6}
 .inv-filter option{background:#24182c;color:#f3e6d2}
 @media (max-width: 700px){.inv-controls{grid-template-columns:1fr}}
+
+
+/* Armory search/filter + multi-select */
+.arm-controls{margin:8px 0 10px}
+.arm-bulk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:10px 12px;border:1px solid rgba(255,211,140,.22);border-radius:12px;background:rgba(28,18,36,.72);flex-wrap:wrap}
+.arm-bulk.hidden{display:none}
+.arm-bulk-count{color:#ffe4af;font:700 13px/1.2 LobbyUI,system-ui,sans-serif}
+.arm-bulk-actions{display:flex;gap:8px;flex-wrap:wrap}
+.arm-bulk-btn{min-height:36px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,211,140,.24);background:#2b2034;color:#f3e6d2;font:700 12px/1 LobbyUI,system-ui,sans-serif;cursor:pointer}
+.arm-bulk-btn:hover{border-color:#ffd36a}
+.arm-bulk-btn.danger{color:#ffb0a8;border-color:rgba(255,120,120,.28)}
+.arm-tile{position:relative}
+.arm-new-dot,.inv-new-dot.arm-new-dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#6dff8f;box-shadow:0 0 0 2px rgba(20,10,24,.5),0 0 8px rgba(109,255,143,.8)}
+.arm-check{position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:5px;border:1px solid rgba(255,219,150,.45);background:rgba(12,8,16,.45);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.arm-check.checked{background:linear-gradient(180deg,#8fe7a2,#46b86a);border-color:#b9ffd0}
+.arm-check.checked::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#102012;font:900 12px/1 LobbyUI,system-ui,sans-serif}
+.arm-tile.is-selected{outline:2px solid #7dffb0;outline-offset:2px}
+.arm-tile.selectable{cursor:pointer}
