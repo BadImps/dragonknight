@@ -28,7 +28,7 @@ window.LobbyHome = (() => {
         <button id="home-status"></button>
         <nav class="left">
           ${tile('btn-new','shield-user','My Heroes')}
-          <button id="btn-skills">${(typeof icon==='function' && (icon('skill')||icon('star')||icon('book')||icon('backpack'))) || ''}Skill Tree</button>
+          <button id="btn-skills">${icon('sparkles')}Skill Tree<span class="new skills-new" hidden>0</span></button>
           <button id="btn-armory">${icon('anvil')}Armory<span class="new armory-new" hidden>0</span></button>
         </nav>
         <nav class="right">
@@ -278,13 +278,20 @@ window.LobbyHome = (() => {
       for(const [symbol,label,value] of [
         ['swords','Battlefield',$('home-map').textContent],
         ['shield-user','Total experience',fmt(hero.xp||0)+' XP'],
+        ['sparkles','Skill points',(() => { const b=window.Chronicle?Chronicle.budget(hero,rank.level):{attributes:0,talents:0}; const tot=b.attributes+b.talents; return tot>0?tot+' available':'0 available'; })()],
         ['coins','Gold',fmt(gold)],['gem','Shards',fmt(hero.shards||0)],
         ['backpack','Equipped',worn.length+' / 8'],
         ['scroll-text','Name changes',fmt(hero.renameCount||0)]
       ]){
         const row=document.createElement('div');
         row.innerHTML=icon(symbol)+'<span>'+label+'</span><b></b>';
-        row.querySelector('b').textContent=value;fields.append(row);
+        row.querySelector('b').textContent=value;
+        if(label==='Skill points'){
+          const go=document.createElement('button');
+          go.type='button';go.className='bio-skills-btn';go.textContent='Open';
+          go.onclick=skills;row.append(go);
+        }
+        fields.append(row);
       }
       for(const item of worn){
         const row=document.createElement('div');
@@ -888,7 +895,144 @@ window.LobbyHome = (() => {
     $('btn-coop').onclick=actions.party;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
-    $('btn-skills').onclick=()=>{ try{ window.Lodge?.skills?.(); }catch(e){ console.warn(e); } };
+    function skills(){
+      const hero=Warband.selected();
+      if(!hero){
+        panel('Skills & Attributes');
+        line('Create or select a saved hero to spend attribute and skill points.');
+        button('My Heroes',()=>{dialog.close();$('btn-new').click();}).className='done';
+        return;
+      }
+      const rank=Warband.rank(hero.xp), level=rank.level;
+      const data=Chronicle.classes[hero.loadout]||Chronicle.classes.classic;
+      const free=Chronicle.budget(hero,level);
+      const bonuses=Chronicle.bonuses(hero,level);
+      const wallet=GameProgress.read();
+      panel(data[0]+' · Skills & Attributes');
+      const wrap=document.createElement('section');
+      wrap.className='skills-panel';
+      const status=document.createElement('p');
+      status.className='skills-status';status.setAttribute('role','status');
+      const head=document.createElement('div');head.className='skills-head';
+      const who=document.createElement('div');
+      const whoName=document.createElement('strong');whoName.textContent=hero.name;
+      const whoSub=document.createElement('small');whoSub.textContent='Level '+level+' · '+data[0];
+      who.append(whoName,whoSub);
+      const badges=document.createElement('div');badges.className='skills-badges';
+      badges.innerHTML='<span>'+free.attributes+' attr pt'+(free.attributes===1?'':'s')+'</span><span>'+free.talents+' skill pt'+(free.talents===1?'':'s')+'</span>';
+      head.append(who,badges);
+      wrap.append(head);
+
+      const syncLobby=()=>{
+        if(!online)actions.refresh?.();
+        else {
+          const cur=Warband.selected();
+          const b=cur?Chronicle.budget(cur,Warband.rank(cur.xp).level):{attributes:0,talents:0};
+          const pts=b.attributes+b.talents;
+          const skDot=home.querySelector('.skills-new');
+          if(skDot){skDot.hidden=!(pts>0);skDot.textContent=pts>99?'99+':String(pts);}
+          $('home-profile').classList.toggle('has-points',pts>0);
+        }
+      };
+      const learn=key=>{
+        const latest=Warband.selected();
+        if(!latest)return;
+        const draft=JSON.parse(JSON.stringify(latest));
+        if(!Chronicle.train(draft,Warband.rank(draft.xp).level,key)){
+          status.textContent='No matching points available or rank is already maxed.';
+          return;
+        }
+        if(!Warband.save(draft)){
+          status.textContent='Could not save hero points.';
+          return;
+        }
+        syncLobby();
+        skills();
+      };
+
+      const attrSec=document.createElement('div');attrSec.className='skills-section';
+      attrSec.innerHTML='<h3>Attribute Points <span>'+free.attributes+' available · 1 per level after Lv 1</span></h3>';
+      const attrGrid=document.createElement('div');attrGrid.className='skills-grid';
+      for(const [key,title,desc,cap] of [
+        ['strength','Strength','+2 damage',0],
+        ['vitality','Vitality','+12 max HP',0],
+        ['agility','Agility','+2% move speed',25],
+        ['focus','Intelligence','−2% cooldown',25]
+      ]){
+        const n=hero.attributes?.[key]||0;
+        const maxed=cap>0&&n>=cap;
+        const b=document.createElement('button');b.type='button';b.className='skill-card';
+        b.dataset.stat=key;
+        b.disabled=!free.attributes||maxed;
+        b.innerHTML='<b>'+title+'</b><strong>'+(cap?n+'/'+cap:n)+'</strong><small>'+desc+'</small><em>'+(maxed?'Maxed':free.attributes?'+1 point':'No points')+'</em>';
+        b.onclick=()=>learn(key);
+        attrGrid.append(b);
+      }
+      attrSec.append(attrGrid);wrap.append(attrSec);
+
+      const talSec=document.createElement('div');talSec.className='skills-section';
+      talSec.innerHTML='<h3>Skill Tree <span>'+free.talents+' available · 1 every 5 levels</span></h3>';
+      const talGrid=document.createElement('div');talGrid.className='skills-grid three';
+      for(const [key,title,desc] of [
+        ['class',data[3],data[4]],
+        ['power','Might','+5% damage'],
+        ['ward','Aegis','+2% defence']
+      ]){
+        const n=hero.talents?.[key]||0;
+        const maxed=n>=5;
+        const b=document.createElement('button');b.type='button';b.className='skill-card';
+        b.dataset.talent=key;
+        b.disabled=!free.talents||maxed;
+        b.innerHTML='<b>'+title+'</b><strong>'+n+'/5</strong><small>'+desc+'</small><em>'+(maxed?'Maxed':free.talents?'+1 point':'No points')+'</em>';
+        b.onclick=()=>learn(key);
+        talGrid.append(b);
+      }
+      talSec.append(talGrid);wrap.append(talSec);
+
+      const miles=document.createElement('div');miles.className='skills-section skills-milestones';
+      miles.innerHTML='<h3>Class Milestones</h3>';
+      const rows=[
+        [1,'Starter '+data[1]+' — '+data[2]],
+        [5,'Full '+data[1]+' — boosted damage & effects'],
+        [10,'Second wind · perfect dodges restore 5% HP'],
+        [15,'Reprisal · parries chill attackers'],
+        [20,'Overcharge · double ultimate charge from hits'],
+        [25,'Sanctuary · casting an ultimate shields you for 2s'],
+        [30,data[0]+' mastery · +15% damage & stronger ultimate']
+      ];
+      for(const [lv,desc] of rows){
+        const r=document.createElement('div');
+        r.className='milestone-row'+(level>=lv?' active':'');
+        r.innerHTML='<b>Lv '+lv+'</b><span></span><em>'+(level>=lv?'Active':'Locked')+'</em>';
+        r.querySelector('span').textContent=desc;
+        miles.append(r);
+      }
+      const setRow=document.createElement('div');
+      setRow.className='milestone-row'+(bonuses.set?' active':'');
+      setRow.innerHTML='<b>Set</b><span>3 worn legendary items of one element: +20% damage</span><em>'+(bonuses.set?'Active':'Inactive')+'</em>';
+      miles.append(setRow);
+      wrap.append(miles);
+
+      const spentAny=Object.values(hero.attributes||{}).some(n=>n>0)||Object.values(hero.talents||{}).some(n=>n>0);
+      const actionsRow=document.createElement('div');actionsRow.className='skills-actions';
+      const retrain=document.createElement('button');retrain.type='button';
+      retrain.textContent='Retrain all points · 250 gold';
+      retrain.disabled=wallet.coins<250||!spentAny;
+      retrain.onclick=()=>{
+        const latest=Warband.selected();
+        if(!latest)return;
+        const next=Chronicle.commit(latest,GameProgress.read(),d=>{d.attributes={};d.talents={};return 250;},Warband.save,GameProgress);
+        if(!next){status.textContent='Need 250 gold to retrain points.';return;}
+        syncLobby();
+        skills();
+      };
+      const done=document.createElement('button');done.type='button';done.className='done';done.textContent='Done';
+      done.onclick=()=>dialog.close();
+      actionsRow.append(retrain,done);
+      wrap.append(status,actionsRow);
+      body.append(wrap);
+    }
+    $('btn-skills').onclick=skills;
     $('btn-quests').onclick=()=>quests();
     $('home-rewards').onclick=()=>currency('gold');
     $('home-gems').onclick=()=>currency('shards');
@@ -940,7 +1084,10 @@ window.LobbyHome = (() => {
       const unseen = hero?.unseenGear||0;
       if(armDot){ armDot.hidden = !(unseen>0); armDot.textContent = unseen>99 ? '99+' : String(unseen); }
       const skillBudget=hero&&window.Chronicle?Chronicle.budget(hero,rank.level):{attributes:0,talents:0};
-      const hasPoints=(skillBudget.attributes+skillBudget.talents)>0;
+      const totalPoints=skillBudget.attributes+skillBudget.talents;
+      const hasPoints=totalPoints>0;
+      const skDot=home.querySelector('.skills-new');
+      if(skDot){ skDot.hidden = !hasPoints; skDot.textContent = totalPoints>99 ? '99+' : String(totalPoints); }
       $('home-profile').classList.toggle('has-points',hasPoints);
       stage.setVisible(true);
       stage.update(players,id,room || {mode:"solo"});
@@ -977,7 +1124,7 @@ window.LobbyHome = (() => {
         launch();
       },6500)};
     }
-    return {update,enterPortal,openArmory:armory,openQuests:()=>quests(0),emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
+    return {update,enterPortal,openArmory:armory,openSkills:skills,openQuests:()=>quests(0),emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
   }
   return {markup,mount};
 })();

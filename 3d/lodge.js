@@ -181,7 +181,9 @@ const Lodge=(()=>{
     refresh();redraw();AudioSys.coin();
   }
   function skills(){
-    const h=state.hero, data=path(), level=player.level;
+    const h=state.hero||Warband.selected();
+    const level=state.hero&&state.screen!=='menu'?player.level:Warband.rank(h?.xp).level;
+    const data=C.classes[h?.loadout||getLoadout().id]||C.classes.classic;
     const b=panel(data[0]+' path · Lv '+level);
     if(!h)return journalText(b,'Enter the world with a saved hero to train.');
     const free=C.budget(h,level);
@@ -205,8 +207,9 @@ const Lodge=(()=>{
     for(const [lv,skill] of [[10,'Second wind · perfect dodges restore 5% HP'],[15,'Reprisal · parries chill attackers'],[20,'Overcharge · double charge from hits'],[25,'Sanctuary · casting an ultimate shields you for 2 seconds']])
       journalText(b,`Lv ${lv} · ${skill} · ${level>=lv?'Active':'Locked'}`);
     journalText(b,`Lv 30 · ${data[0]} — +15% damage and stronger ultimate. ${level>=30?'Active':'Locked'}`);
-    journalText(b,`Wear 3 legendary items of one element: +20% damage · ${state.build.set?'Active':'Inactive'}`);
-    row(b,'Retrain all points · 250 gold',()=>buy(d=>{d.attributes={};d.talents={};return 250;},skills),state.gold<250||(!h.attributes&&!h.talents));
+    journalText(b,`Wear 3 legendary items of one element: +20% damage · ${state.build?.set?'Active':'Inactive'}`);
+    const gold=state.screen!=='menu'?state.gold:GameProgress.read().coins;
+    row(b,'Retrain all points · 250 gold',()=>buy(d=>{d.attributes={};d.talents={};return 250;},skills),gold<250||(!h.attributes&&!h.talents));
   }
   function gearRow(parent,hero,item,action,click,disabled){
     const b=row(parent,'',click,disabled);
@@ -334,3 +337,4 @@ const Lodge=(()=>{
   }
   return {reset,refresh,hud,ultimate,charge,counter,skills,smith,adventures,track,finish};
 })();
+if(typeof window!=='undefined')window.Lodge=Lodge;

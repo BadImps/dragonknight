@@ -1,4 +1,4 @@
-.home-dialog[open]:has(.armory,.forge-workshop,.categories,.hero-bio,label select){
+.home-dialog[open]:has(.armory,.forge-workshop,.categories,.hero-bio,.skills-panel,label select){
  position:fixed;inset:0;margin:auto;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;
  padding:12px 18px 16px;display:grid;grid-template-rows:auto minmax(0,1fr);border:0;border-radius:0;
  background:linear-gradient(#21112466,#180e21dc),url('lobby-background.jpg') center/cover;
@@ -189,4 +189,40 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
 @media(orientation:portrait){
  .home-dialog[open]:has(.daily-hub) .home-body{grid-template-rows:auto auto minmax(0,1fr)}
  .daily-hub{max-height:42dvh}
+}
+
+.home-dialog[open]:has(.skills-panel) .home-body{overflow-y:auto;padding:12px}
+.skills-panel{display:grid;gap:12px;max-width:760px;margin:0 auto;width:100%}
+.skills-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #d5a96a77;border-radius:14px;background:linear-gradient(150deg,#3d2a42ee,#1a1224f5)}
+.skills-head strong{display:block;font:800 18px LobbyDisplay,sans-serif;color:#ffe2a6}
+.skills-head small{color:#d8c4e5;font-size:12px}
+.skills-badges{display:flex;gap:8px;flex-wrap:wrap}
+.skills-badges span{background:#472c3c;border:1px solid #ffd06d99;border-radius:999px;padding:4px 10px;font-size:12px;color:#ffe5a8;font-weight:700}
+.skills-section{display:grid;gap:8px}
+.skills-section h3{margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;color:#ffd992;font:700 14px LobbyDisplay,sans-serif;letter-spacing:.3px}
+.skills-section h3 span{color:#cbb8d8;font:600 12px LobbyUI,sans-serif}
+.skills-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.skills-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.home-dialog[open] button.skill-card{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:13px;background:linear-gradient(155deg,#432d48,#21172b);border:1px solid #c69660}
+.home-dialog[open] button.skill-card:not(:disabled){border-color:#ffd77d;box-shadow:0 0 12px #ffb8442e}
+.home-dialog[open] button.skill-card:disabled{opacity:.62;filter:saturate(.6)}
+.skill-card b{color:#ffe8b8;font-size:14px}
+.skill-card strong{color:#8cf2c2;font-size:18px;font-weight:800}
+.skill-card small{color:#e0cee9;font-size:12px}
+.skill-card em{font-style:normal;color:#ffca69;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.skills-milestones{background:#21162b;border:1px solid #8a6a8c66;border-radius:13px;padding:10px 12px}
+.milestone-row{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid #ffffff12;color:#b8a5c7}
+.milestone-row:last-child{border-bottom:0}
+.milestone-row b{flex:none;min-width:40px;color:#ffd88c}
+.milestone-row span{flex:1;min-width:0}
+.milestone-row em{flex:none;font-style:normal;font-size:11px;font-weight:700;color:#9b88ab}
+.milestone-row.active{color:#f6e7ff}
+.milestone-row.active em{color:#83f2bc}
+.skills-status:empty{display:none}
+.skills-status{margin:0;text-align:center;color:#ffb4a2;font-size:13px}
+.skills-actions{display:grid;grid-template-columns:1fr auto;gap:8px}
+.bio-skills-btn{min-height:30px;padding:4px 10px;font-size:12px;margin-left:8px}
+@media(max-width:560px){
+ .skills-grid.three{grid-template-columns:1fr}
+ .skills-actions{grid-template-columns:1fr}
 }

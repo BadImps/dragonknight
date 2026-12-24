@@ -56,6 +56,7 @@
 .lobby-layout #home-count, .lobby-layout .new { position:absolute;right:-4px;top:-5px;min-width:19px;border-radius:15px;padding:2px 5px;background:#a24835;color:#fff7db;font:700 12px LobbyUI;border:1px solid #ffb571 }
 .lobby-layout .new { min-width:11px;height:11px;top:6px;right:8px;background:#ffb943;box-shadow:0 0 9px #ff983499 }
 .lobby-layout .new.armory-new { min-width:18px;height:18px;top:-5px;right:-4px;padding:0 5px;border-radius:999px;background:#f2c14e;color:#2a1608;font:800 11px/18px LobbyUI;text-align:center;box-shadow:0 0 0 2px rgba(20,10,24,.45),0 2px 8px rgba(0,0,0,.35);border:0;display:inline-flex;align-items:center;justify-content:center; }
+.lobby-layout .new.skills-new { min-width:18px;height:18px;top:-5px;right:-4px;padding:0 5px;border-radius:999px;background:#6dffb0;color:#102920;font:800 11px/18px LobbyUI;text-align:center;box-shadow:0 0 0 2px rgba(20,10,24,.45),0 2px 8px rgba(109,255,176,.45);border:0;display:inline-flex;align-items:center;justify-content:center; }
 .lobby-layout .profile.has-points { position:relative; }
 .lobby-layout .bottom { position:absolute;bottom:23px;left:24px;right:24px;display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:14px;align-items:stretch }
 .lobby-layout .bottom button { min-height:77px;padding:12px 19px;text-align:left }

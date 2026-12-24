@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
 <link rel="stylesheet" href="ui/menu.css?v=15">
-<link rel="stylesheet" href="ui/lobby.css?v=335">
+<link rel="stylesheet" href="ui/lobby.css?v=336">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -800,12 +800,12 @@
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
-<script src="ui/lobby-assets/icons.js?v=28"></script>
+<script src="ui/lobby-assets/icons.js?v=29"></script>
 <script src="ui/lobby-effects.js?v=308"></script>
 <script src="ui/lobby-stage.js?v=312"></script>
-<link rel="stylesheet" href="ui/panels.css?v=314">
+<link rel="stylesheet" href="ui/panels.css?v=315">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=343"></script>
+<script src="ui/lobby-home.js?v=344"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -836,7 +836,7 @@
 <script src="elite-art.js?v=1"></script>
 <script src="hazard-vfx.js?v=1"></script>
 <script src="wilds.js?v=3"></script>
-<script src="lodge.js?v=312"></script>
+<script src="lodge.js?v=313"></script>
 <script src="expeditions.js?v=307"></script>
 <script src="appearance.js?v=312"></script>
 <div hidden id="stageDock"><div id="modelStage">
@@ -862,7 +862,7 @@
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=309"></script>
-<script src="game.js?v=336"></script>
+<script src="game.js?v=339"></script>
 <script type="module" src="ui/main.js?v=313"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
@@ -885,7 +885,7 @@
       window.__dk3forge.buildPlayerCharacter();
       window.__dk3.state.screen = 'menu';
     }
-    if (mode === 'skills') window.__dk3?.openSkillsFromEnd?.();
+    if (mode === 'skills') document.getElementById('btn-skills')?.click();
     else document.getElementById('btn-armory')?.click();
   });
   document.getElementById('tipBanner')?.addEventListener('click', () => window.__dk3?.dismissTip?.());

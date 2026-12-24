@@ -40,17 +40,39 @@ function saveBest() {
 /* ---------------- Audio synth ---------------- */
 const AudioSys = (() => {
   let ac = null, muted = false;
-  const tracks = { menu:['audio/music/menu.ogg','audio/music/menu-2.ogg','audio/music/menu-3.ogg','audio/music/menu-4.ogg'], town:'audio/music/town.ogg', battle:'audio/music/battle.mp3', boss:'audio/music/boss.ogg', winter:'audio/music/winter.ogg' };
-  let musicEl = null, musicSrc = '', musicWant = null, retryBound = false, ensureBound = false, musicBuffer = null;
-  const bufferCache = new Map();
-  const picks = {};
-  const pickTrack = name => {
-    const value = tracks[name];
-    if (!Array.isArray(value)) return value;
-    // one track per name for the page lifetime, so re-entering the menu never restarts or swaps it
-    if (!picks[name]) picks[name] = value[Math.floor(Math.random() * value.length)];
-    return picks[name];
+  const tracks = {
+    menuOpen: 'audio/music/menu-open.ogg',
+    menuRotate: ['audio/music/menu-return-1.ogg', 'audio/music/menu-return-2.ogg'],
+    highland: 'audio/music/highland.ogg',
+    forge: 'audio/music/forge.ogg',
+    desert: 'audio/music/desert.ogg',
+    stormwall: 'audio/music/stormwall.ogg',
+    winterfell: 'audio/music/winterfell.ogg',
+    castleville: 'audio/music/castleville.ogg',
+    town: 'audio/music/town.ogg',
+    dragon: 'audio/music/dragon.ogg',
   };
+  let musicEl = null, musicSrc = '', musicWant = null, musicLoop = true;
+  let retryBound = false, ensureBound = false, musicBuffer = null, musicToken = 0;
+  let menuOpened = false, menuRotateIndex = -1, menuActiveSrc = '';
+  const bufferCache = new Map();
+  function nextMenuTrack() {
+    menuRotateIndex = (menuRotateIndex + 1) % tracks.menuRotate.length;
+    menuActiveSrc = tracks.menuRotate[menuRotateIndex];
+    return menuActiveSrc;
+  }
+  function pickTrack(name, entering) {
+    if (name === 'menu') {
+      if (!menuOpened) {
+        menuOpened = true;
+        menuActiveSrc = tracks.menuOpen;
+        return menuActiveSrc;
+      }
+      if (entering || !menuActiveSrc) return nextMenuTrack();
+      return menuActiveSrc;
+    }
+    return typeof tracks[name] === 'string' ? tracks[name] : null;
+  }
   const prefs = () => { try { return GamePreferences.read(); } catch (e) { return {}; } };
   const musicEnabled = () => prefs().music !== false;
   const volumeOf = key => { const v = prefs()[key]; return typeof v === 'number' ? Math.min(1, Math.max(0, v)) : 1; };
@@ -58,42 +80,61 @@ const AudioSys = (() => {
   const sfxVolume = () => volumeOf('soundVolume');
   function stopBuffer() {
     if (!musicBuffer) return;
+    musicBuffer.source.onended = null;
     try { musicBuffer.source.stop(); } catch (e) {}
     try { musicBuffer.source.disconnect(); } catch (e) {}
     try { musicBuffer.gain.disconnect(); } catch (e) {}
     musicBuffer = null;
   }
   function stopMusic() {
+    musicToken++;
     stopBuffer();
-    if (musicEl) { musicEl.pause(); musicEl.src = ''; }
+    if (musicEl) {
+      musicEl.onended = null;
+      musicEl.pause();
+      musicEl.src = '';
+    }
     musicEl = null; musicSrc = '';
+  }
+  function onTrackEnded(token) {
+    if (token !== musicToken || musicWant !== 'menu' || muted || !musicEnabled()) return;
+    startTrack(nextMenuTrack(), false);
   }
   function bufferFor(src) {
     if (!bufferCache.has(src)) {
-      bufferCache.set(src, fetch(src)
+      const pending = fetch(src)
         .then(response => response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status))))
         .then(data => new Promise((resolve, reject) => ac.decodeAudioData(data, resolve, reject)))
-        .catch(() => null));
+        .catch(() => { bufferCache.delete(src); return null; });
+      bufferCache.set(src, pending);
     }
     return bufferCache.get(src);
   }
   // WebAudio buffer playback: honours the volume slider even in WebViews that
-  // ignore HTMLMediaElement.volume, and loops gaplessly.
+  // ignore HTMLMediaElement.volume, loops non-menu tracks gaplessly, and
+  // rotates main menu tracks cleanly when each track finishes.
   async function playBuffer() {
     if (!ac || ac.state !== 'running' || !musicSrc || !musicWant || musicBuffer || muted || !musicEnabled()) return;
     const src = musicSrc;
+    const token = musicToken;
+    const loop = musicLoop;
     const offset = musicEl ? musicEl.currentTime || 0 : 0;
     const buffer = await bufferFor(src);
-    if (!buffer || musicSrc !== src || !musicWant || musicBuffer || muted || !musicEnabled()) return;
+    if (!buffer || token !== musicToken || musicSrc !== src || !musicWant || musicBuffer || muted || !musicEnabled()) return;
+    if (!loop && buffer.duration && offset >= buffer.duration - 0.05) {
+      onTrackEnded(token);
+      return;
+    }
     if (musicEl) musicEl.pause();
     const gain = ac.createGain();
     gain.gain.value = musicEl ? musicEl.volume : musicVolume();
     gain.connect(ac.destination);
     const source = ac.createBufferSource();
     source.buffer = buffer;
-    source.loop = true;
+    source.loop = loop;
+    if (!loop) source.onended = () => onTrackEnded(token);
     source.connect(gain);
-    source.start(0, buffer.duration ? offset % buffer.duration : 0);
+    source.start(0, buffer.duration ? (loop ? offset % buffer.duration : offset) : 0);
     musicBuffer = { source, gain };
   }
   // Promote element playback to WebAudio buffers on the first user gesture so
@@ -130,24 +171,33 @@ const AudioSys = (() => {
   function playElement() {
     if (musicEl) musicEl.play().catch(resumeOnGesture);
   }
+  function startTrack(src, loop) {
+    stopMusic();
+    const token = musicToken;
+    musicSrc = src;
+    musicLoop = loop;
+    musicEl = new Audio(src);
+    musicEl.loop = loop; musicEl.volume = musicVolume();
+    if (!loop) musicEl.onended = () => { if (!musicBuffer) onTrackEnded(token); };
+    playElement();
+    playBuffer();
+    ensureOnGesture();
+  }
   function playMusic(name) {
-    musicWant = name || null;
-    const src = musicWant && pickTrack(musicWant);
+    const nextWant = name || null;
+    const entering = nextWant !== musicWant;
+    musicWant = nextWant;
+    const src = musicWant && pickTrack(musicWant, entering);
     if (!src || muted || !musicEnabled()) { stopMusic(); return; }
-    if (musicSrc === src && (musicEl || musicBuffer)) {
+    const loop = musicWant !== 'menu';
+    if (musicSrc === src && musicLoop === loop && (musicEl || musicBuffer)) {
       if (musicBuffer) return;
       if (ac && ac.state === 'running') playBuffer();
       else if (musicEl.paused) playElement();
       ensureOnGesture();
       return;
     }
-    stopMusic();
-    musicSrc = src;
-    musicEl = new Audio(src);
-    musicEl.loop = true; musicEl.volume = musicVolume();
-    playElement();
-    playBuffer();
-    ensureOnGesture();
+    startTrack(src, loop);
   }
   function setMusicVolume(v) {
     v = Math.min(1, Math.max(0, v));
@@ -201,10 +251,11 @@ const AudioSys = (() => {
     setMusicVolume,
     setMuted(v) { muted = !!v; if (!muted && musicWant && musicEnabled()) playMusic(musicWant); },
     get muted() { return muted; },
+    get tracks() { return tracks; },
     get current() {
       if (!musicSrc) return null;
       return {
-        want: musicWant, src: musicSrc,
+        want: musicWant, src: musicSrc, loop: musicLoop,
         mode: musicBuffer ? 'buffer' : 'element',
         paused: musicBuffer ? false : !musicEl || musicEl.paused,
         volume: musicBuffer ? musicBuffer.gain.gain.value : musicEl?.volume,
@@ -959,7 +1010,7 @@ function waveCleared() {
   state.score += bonus;
   addFloater(player.x, 3.2, player.z, 'WAVE ' + state.wave + ' CLEARED  +' + bonus, '#ffd76a', 26);
   updateBanner();
-  AudioSys.music(selectedMap === 'winterfell' ? 'winter' : 'battle');
+  AudioSys.music(selectedMap);
   if (state.wave >= MAX_WAVE) {
     state.screen = 'win';
     if (state.mode==='campaign' && state.wave >= 10) {
@@ -1105,7 +1156,7 @@ function createDragonModel(kind) {
   return {group:ch.wrap,update,react,head:ch.root.getObjectByName('Head'),dispose:ch.dispose,imported:true};
 }
 function spawnDragon(kind) {
-  AudioSys.music('boss');
+  AudioSys.music('dragon');
   const rig = createDragonModel(kind);
   const dragon = rig.group;
   Toon.applyToObject(dragon);
@@ -2224,7 +2275,7 @@ function startGame(town = false, townMap, nextMap) {
     updateBanner();
   } else startWave(1);
   if (restored) addFloater(player.x, 2.5, player.z, 'Checkpoint restored', '#9ef1c6', 16);
-  AudioSys.music(state.town ? 'town' : selectedMap === 'winterfell' ? 'winter' : 'battle');
+  AudioSys.music(state.town ? 'town' : selectedMap);
   saveWorldCheckpoint();
 }
 function showEndScreen(win) {
@@ -2804,8 +2855,12 @@ function update(dt) {
       } else {
         e.char.wrap.position.set(e.x,0,e.z);
         e.char.wrap.rotation.y = ang;
-        playAction(e.char, e.anim.hit || e.anim.idle, { fade: 0.08 });
-        e.char.mixer.update(dt);
+        // Procedural/regional creatures animate through update() and have no AnimationMixer.
+        if (e.char.update) e.char.update(dt, state.time, 'Idle');
+        else if (e.char.mixer) {
+          playAction(e.char, (e.anim && (e.anim.hit || e.anim.idle)) || '', { fade: 0.08 });
+          e.char.mixer.update(dt);
+        }
       }
       continue;
     }
@@ -3252,7 +3307,13 @@ function frame(ts) {
         state.slowMo = Math.max(0, state.slowMo - dt);
         simDt = dt * 0.45;
       }
-      update(simDt);
+      // A throw inside the simulation must never freeze rendering; log once per second and keep drawing.
+      try { update(simDt); }
+      catch (error) {
+        if (!window.__dk3Errors) window.__dk3Errors = [];
+        const now = performance.now();
+        if (!frame._lastErr || now - frame._lastErr > 1000) { frame._lastErr = now; console.error('Dragonknight update failed', error); window.__dk3Errors.push(String(error && error.stack || error)); }
+      }
     }
   }
   else if (state.screen !== 'paused') {
