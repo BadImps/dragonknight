@@ -45,7 +45,41 @@ const Wilds=(()=>{
   }
   const spike=new THREE.OctahedronGeometry(1);
   const zones=[],props=[],marks=[],trail=[],ambientBolts=[];
-  let vfx=null,ambientClock=6;
+  let vfx=null,ambientClock=6,_hazardRuneTex=null;
+  function getHazardRuneTex(){
+    if(_hazardRuneTex || typeof THREE==='undefined' || !THREE.TextureLoader) return _hazardRuneTex;
+    _hazardRuneTex=new THREE.TextureLoader().load('ui/lobby-assets/vfx-rune-decal.webp?v=1');
+    return _hazardRuneTex;
+  }
+  function spawnHazardRune(x,z,r,delay,color,life){
+    const tex=getHazardRuneTex();
+    if(!tex) return;
+    const mat=new THREE.MeshBasicMaterial({map:tex,color,transparent:true,opacity:0.4,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(r*2.25,r*2.25),mat);
+    m.rotation.x=-Math.PI/2;
+    m.position.set(x,0.13,z);
+    m.renderOrder=30;
+    group.add(m);
+    const total=Math.max(0.5,delay+life+0.6);
+    let age=0;
+    const tick=()=>{
+      age+=0.016;
+      const inWindup=age<delay;
+      const p=inWindup?age/Math.max(0.05,delay):Math.min(1,(age-delay)/Math.max(0.1,life+0.6));
+      if(inWindup){
+        m.scale.setScalar(0.55+0.45*p);
+        m.rotation.z+=0.018;
+        mat.opacity=0.22+0.5*p;
+      }else{
+        m.scale.setScalar(1.0+p*0.08);
+        m.rotation.z+=0.008;
+        mat.opacity=Math.max(0,0.92*(1-p*p));
+      }
+      if(age<total && m.parent===group) requestAnimationFrame(tick);
+      else { group.remove(m); m.geometry?.dispose?.(); mat.dispose(); }
+    };
+    requestAnimationFrame(tick);
+  }
   const light=new THREE.PointLight(0xff7733,0,18);
   function getVFX(){
     if(!vfx && typeof HazardVFX!=='undefined') vfx=HazardVFX.createRuntime(THREE);
@@ -172,6 +206,7 @@ const Wilds=(()=>{
       const a={x,z,r,delay,windup:delay,kind,amount,color,life,fx};
       group.add(fx.group);zones.push(a);
       fx.update(a,state.reduceMotion,state.time);
+      spawnHazardRune(x,z,r,delay,color,life);
       AudioSys.hazardWarn?.(kind);
       return;
     }
@@ -189,6 +224,7 @@ const Wilds=(()=>{
     }
     const a={x,z,r,delay,windup:delay,kind,amount,color,life,art};
     group.add(art);zones.push(a);animateZone(a);
+    spawnHazardRune(x,z,r,delay,color,life);
   }
   function apply(zone){
     const f=state.field;

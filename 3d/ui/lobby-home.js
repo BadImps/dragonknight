@@ -973,7 +973,7 @@ window.LobbyHome = (() => {
           const title=document.createElement('h3');title.textContent=sp.name;
           const role=document.createElement('div');role.className='spec-choice-role';role.textContent=sp.role;
           const ult=document.createElement('p');ult.className='spec-choice-ult';
-          ult.textContent='Ult: '+sp.ultName+' — '+sp.ultDesc;
+          ult.textContent='UP: '+sp.ultName+' — '+sp.ultDesc;
           const tal=document.createElement('span');tal.className='spec-choice-talent';
           tal.textContent=sp.talent[0]+' · '+sp.talent[1];
           const cta=document.createElement('span');cta.className='spec-choice-cta';
@@ -1105,12 +1105,12 @@ window.LobbyHome = (() => {
           };
         })),
         ...([
-          ['fullUlt','Full '+activeSpec.ultName,'Full Ult','Boosted AoE power & full status effect duration.','sparkles',5,-90],
+          ['fullUlt','Full '+activeSpec.ultName,'Full UP','Boosted AoE power & full status effect duration.','sparkles',5,-90],
           ['lv10','Second Wind','2nd Wind','Perfect dodge restores 5% HP.','heart',10,-30],
           ['lv15','Reprisal','Reprisal','Parries chill nearby attackers for 3s.','zap',15,30],
-          ['lv20','Overcharge','Overcharge','Double ultimate charge gained from hits.','flame',20,90],
-          ['lv25','Sanctuary','Sanctuary','Casting your ultimate shields you for 2s.','shield',25,150],
-          ['lv30',activeSpec.name+' Mastery','Mastery','+15% damage and max ultimate scaling (8×).','crown',30,210]
+          ['lv20','Overcharge','Overcharge','Double UP (Ultimate Power) charge gained from hits.','flame',20,90],
+          ['lv25','Sanctuary','Sanctuary','Casting your UP shields you for 2s.','shield',25,150],
+          ['lv30',activeSpec.name+' Mastery','Mastery','+15% damage and max UP scaling (8×).','crown',30,210]
         ].map(([k,t,sh,d,ic,lv,deg])=>{
           const active=level>=lv;
           return {

@@ -1343,6 +1343,52 @@ function updateFloaters(dt) {
     ui.floaters.querySelectorAll('.floater').forEach(n => { if (!alive.has(n)) n.remove(); });
   }
 }
+let baseCameraFov = null, cameraFovKick = 0;
+function fovKick(delta) {
+  if (state.reduceMotion || typeof camera === 'undefined' || !camera) return;
+  if (baseCameraFov === null) baseCameraFov = camera.fov;
+  cameraFovKick = clamp(cameraFovKick + delta, -8, 12);
+}
+function comboMomentum() {
+  const c = state.combo || 0;
+  if (c >= 35) return 1.45;
+  if (c >= 20) return 1.3;
+  if (c >= 10) return 1.15;
+  return 1;
+}
+let _lootBeamTex = null;
+function spawnLootBeam(x, z, colorHex, tier = 1) {
+  if (typeof THREE === 'undefined' || !THREE.TextureLoader || typeof scene === 'undefined') return;
+  if (!_lootBeamTex) _lootBeamTex = new THREE.TextureLoader().load('ui/lobby-assets/vfx-loot-beam.webp?v=1');
+  const h = tier >= 3 ? 11.5 : tier >= 2 ? 9.0 : 7.0;
+  const w = tier >= 3 ? 3.2 : 2.3;
+  const group = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ map: _lootBeamTex, color: colorHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const geo = new THREE.PlaneGeometry(w, h);
+  const p1 = new THREE.Mesh(geo, mat); p1.position.y = h / 2;
+  const p2 = new THREE.Mesh(geo, mat); p2.position.y = h / 2; p2.rotation.y = Math.PI / 2;
+  group.add(p1, p2);
+  group.position.set(x, 0.05, z);
+  group.renderOrder = 45;
+  scene.add(group);
+  let life = tier >= 3 ? 3.4 : 2.4, max = life;
+  const step = () => {
+    life -= 0.016;
+    const p = 1 - Math.max(0, life / max);
+    group.rotation.y += 0.018;
+    const sx = p < 0.08 ? 0.3 + 0.7 * (p / 0.08) : 1.0 - p * 0.25;
+    group.scale.set(sx, p < 0.1 ? 0.4 + 0.6 * (p / 0.1) : 1, sx);
+    mat.opacity = 0.92 * (p < 0.1 ? p / 0.1 : Math.pow(Math.max(0, 1 - (p - 0.1) / 0.9), 1.4));
+    if (life > 0) requestAnimationFrame(step);
+    else { scene.remove(group); geo.dispose(); mat.dispose(); }
+  };
+  requestAnimationFrame(step);
+}
+function currentSpecHex() {
+  if (typeof Chronicle === 'undefined' || typeof CombatFX === 'undefined' || !CombatFX.specHex) return null;
+  const spec = Chronicle.specOf(state.hero || (getLoadout && getLoadout().id));
+  return spec ? CombatFX.specHex(spec.id) : null;
+}
 function updateCombat(dt) {
   combat.update(dt,state.reduceMotion);
   if(state.screen==='play'){
@@ -1353,6 +1399,7 @@ function updateCombat(dt) {
         if(e.dead)continue;
         if(e.boss)combat.dragon(e,player);
         else if(e.strikeTime>0)combat.windup(e,player);
+        if((e.burn||e.chilled>0||e.exposed>0||e.bleed)&&combat.afflictions)combat.afflictions(e,state.time||0);
       }
     }
     for(const p of projectiles) combat.trail(p);
@@ -1424,7 +1471,8 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
     if(crit) shake(e.boss?0.24:0.14);
   }
   if(e.staggerMax>0 && !fromProc){
-    e.stagger = Math.min(e.staggerMax, (e.stagger||0) + dmg * (riposte?1.8:crit?1.4:1) + (force>=3?8:0));
+    const stagMult = comboMomentum() > 1 ? 1 + (comboMomentum() - 1) * 0.9 : 1;
+    e.stagger = Math.min(e.staggerMax, (e.stagger||0) + dmg * stagMult * (riposte?1.8:crit?1.4:1) + (force>=3?8:0));
     if(e.stagger>=e.staggerMax && !e.staggered){
       e.stagger = 0;
       e.staggered = e.boss ? 1.2 : 1.6;
@@ -1437,7 +1485,8 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   }
   const mesh = e.boss ? e.mesh : e.char.root;
   combat.flash(mesh,riposte?0x86f3ff:0xffe0a4,.14);
-  combat.impact(e.x,e.boss?2.5:1.25,e.z,riposte?0x86f3ff:e.boss?CombatFX.element(e.type):0xffcb58,!!crit);
+  const heroTint = !fromProc ? currentSpecHex() : null;
+  combat.impact(e.x,e.boss?2.5:1.25,e.z,riposte?0x86f3ff:e.boss?CombatFX.element(e.type):(heroTint||0xffcb58),!!crit);
   if(boon && !fromProc && boon.chainChance>0 && Math.random()<boon.chainChance){
     const near=enemies.find(o=>o!==e && !o.dead && Math.hypot(o.x-e.x,o.z-e.z)<9);
     if(near){
@@ -1489,7 +1538,9 @@ function killEnemy(e) {
       state.runDrops=(state.runDrops||0)+1;
       AudioSys.loot(item.tier);
       const hue=Equipment.hues[item.tier]||'#ffe08a';
-      burst(e.x,1.9,e.z,parseInt(hue.slice(1),16),item.tier>=3?26:14,item.tier>=3?10:6);
+      const hex=parseInt(hue.slice(1),16);
+      burst(e.x,1.9,e.z,hex,item.tier>=3?26:14,item.tier>=3?10:6);
+      spawnLootBeam(e.x,e.z,hex,item.tier);
       addFloater(e.x,3.3,e.z,`${Equipment.tiers[item.tier]} drop!`,hue,item.tier>=3?22:18);
     } else Warband.save(state.hero);
   }
@@ -1640,26 +1691,32 @@ function drawLoot(pk){
     batch.count=0;batch.frustumCulled=false;batch.castShadow=true;
     batches.push(batch);scene.add(batch);
   }
-  lootPose.position.set(pk.x,.75+Math.sin(pk.bob)*.22,pk.z);
+  lootPose.position.set(pk.x,.75+(pk.y||0)+Math.sin(pk.bob)*.22,pk.z);
   lootPose.rotation.set(coin?1.15:0,pk.bob*.67,0,'YXZ');
   lootPose.updateMatrix();
   batch.setMatrixAt(batch.count++,lootPose.matrix);
   if(!batch.visible){batch.visible=true;batch.instanceMatrix.needsUpdate=true;}
 }
 function spawnCoin(x, z, value) {
-  pickups.push({ kind: 'coin', x, z, value, bob: rand(0, TAU), life: 14 });
+  pickups.push({ kind: 'coin', x, z, y: 0.9, vy: 5.2, value, bob: rand(0, TAU), life: 14 });
 }
 function spawnPotion(x, z) {
-  pickups.push({ kind: 'potion', x, z, bob: rand(0, TAU), life: 14 });
+  pickups.push({ kind: 'potion', x, z, y: 0.9, vy: 5.8, bob: rand(0, TAU), life: 14 });
 }
 function updatePickups(dt) {
   clearLoot();
   let kept=0;
   for (const pk of pickups) {
     pk.life -= dt; pk.bob += dt * 3;
+    if (pk.y > 0 || pk.vy) {
+      pk.y = (pk.y || 0) + (pk.vy || 0) * dt;
+      pk.vy = (pk.vy || 0) - 18 * dt;
+      if (pk.y <= 0) { pk.y = 0; pk.vy = Math.abs(pk.vy) > 1.8 ? -pk.vy * 0.35 : 0; }
+    }
     const d = Math.hypot(pk.x - player.x, pk.z - player.z);
-    if (d < 4.5) {
-      pk.x = lerp(pk.x, player.x, 0.14); pk.z = lerp(pk.z, player.z, 0.14);
+    if (d < 6.4) {
+      const pull = clamp((1 - d / 6.4) * 0.28 + 0.08, 0.08, 0.34);
+      pk.x = lerp(pk.x, player.x, pull); pk.z = lerp(pk.z, player.z, pull);
     }
     if (d < 1.6) {
       if (pk.kind === 'coin') { state.gold += pk.value; state.score += pk.value * 10; AudioSys.coin(); addFloater(pk.x, 1.8, pk.z, '+' + pk.value + 'g', '#ffd700', 14); }
@@ -1769,7 +1826,8 @@ function fireFireball(e, ang) {
   const speed = isWyrm ? 17 : isIce ? 15 : 13;
   m.position.set(e.x + Math.sin(ang) * 2, 3.2, e.z + Math.cos(ang) * 2);
   scene.add(m);
-  burst(m.position.x,3.2,m.position.z,CombatFX.element(e.type),10,4);
+  burst(m.position.x,3.2,m.position.z,CombatFX.element(e.type),12,5);
+  if(combat?.impact)combat.impact(m.position.x,3.2,m.position.z,CombatFX.element(e.type),false);
   projectiles.push({ mesh: m, owner: 'enemy', kind:e.type, x: m.position.x, z: m.position.z, vx: Math.sin(ang) * speed, vz: Math.cos(ang) * speed, r: isWyrm ? 0.75 : isIce ? 0.62 : 0.5, damage: e.projectileDamage, life: 4.2, travelled: 0 });
   AudioSys.fireball();
   if(GameProgress.recordFireball(e,ang)){
@@ -1800,7 +1858,19 @@ function fireFocusBeam(e) {
   }
   beams.push({mesh:shell,core:heart,life:BEAM_TIME});
   AudioSys.fireball();shake(1);
-  burst(e.x+dx*2,2.4,e.z+dz*2,color,26,9);
+  fovKick(4.5);
+  burst(e.x+dx*2,2.4,e.z+dz*2,color,30,10);
+  if(combat?.impact)combat.impact(e.x+dx*2.2,2.2,e.z+dz*2.2,color,true);
+  if(combat?.decal)combat.decal(e.x+dx*4.5,e.z+dz*4.5,4.2,color,5.5,'scorch');
+  if(typeof THREE!=='undefined'&&THREE.TextureLoader){
+    const _bTex=new THREE.TextureLoader().load('ui/lobby-assets/vfx-riposte-flare.webp?v=1');
+    const _bMat=new THREE.MeshBasicMaterial({map:_bTex,color,transparent:true,opacity:0.95,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+    const _bm=new THREE.Mesh(new THREE.PlaneGeometry(5.6,5.6),_bMat);
+    _bm.position.set(e.x+dx*2.4,2.2,e.z+dz*2.4);
+    _bm.renderOrder=55;scene.add(_bm);
+    let _bl=0.45;const _bt=()=>{_bl-=0.016;const p=1-Math.max(0,_bl/0.45);_bm.quaternion.copy(camera.quaternion);_bm.scale.setScalar(0.6+p*1.1);_bMat.opacity=Math.max(0,1-p*p);if(_bl>0)requestAnimationFrame(_bt);else{scene.remove(_bm);_bm.geometry?.dispose?.();_bMat.dispose();}};
+    requestAnimationFrame(_bt);
+  }
   if(GameProgress.beamHits(e,player,player.r,currentMap.navigation)){
     const hp=player.hp;
     damagePlayer(GameProgress.beam.damage);
@@ -1931,6 +2001,7 @@ function releaseCharge(id, cancelled) {
   else {
     rush = { skill, angle: player.facing, left: skill.duration, hits: new Set() };
     AudioSys.dash();
+  fovKick(5.5);
   }
 }
 function advanceRush(dt) {
@@ -2174,7 +2245,7 @@ function performPlayerStrike() {
     if (Math.abs(angleDiff(ang, player.facing)) < arc / 2 + 0.4)
       damageEnemy(e, (currentStats().attackDamage + (player.level - 1) * 5) * stealthMult, ang);
   }
-  combat.strike(player.x,player.z,player.facing,range,weapon,player.character?.combo);
+  combat.strike(player.x,player.z,player.facing,range,weapon,player.character?.combo,currentSpecHex());
 }
 function guard(){
   if(state.town)return;
@@ -2193,6 +2264,7 @@ function tryDash() {
   player.dashTime = 0.17;
   player.dashCd = 1.15 * Equipment.factor(state.hero,7) * (window.Boons&&state.runBoons?Boons.summary(state.runBoons).dashCd:1);
   AudioSys.dash();
+  fovKick(5.5);
   const ch = player.character;
   if (ch && player.anim) {
     const dodge = ch.actions[player.anim.dash];
@@ -2691,7 +2763,7 @@ function update(dt) {
   worldSaveClock += dt;
   if (worldSaveClock >= 8) { worldSaveClock = 0; saveWorldCheckpoint(); }
   if (chargeCooldown > 0) {
-    chargeCooldown = Math.max(0, chargeCooldown - dt);
+    chargeCooldown = Math.max(0, chargeCooldown - dt * comboMomentum());
     if (chargeCooldown < 1e-9) chargeCooldown = 0;
     drawCharge();
   } else if (charge) drawCharge();
@@ -2704,7 +2776,8 @@ function update(dt) {
     player.strikeTime -= dt;
     if (player.strikeTime <= 0) performPlayerStrike();
   }
-  player.dashCd = Math.max(0, player.dashCd - dt);
+  const mom = comboMomentum();
+  player.dashCd = Math.max(0, player.dashCd - dt * mom);
   player.dashTime = Math.max(0, player.dashTime - dt);
   player.invuln = Math.max(0, player.invuln - dt);
   player.hurtFlash = Math.max(0, player.hurtFlash - dt);
@@ -2733,7 +2806,7 @@ function update(dt) {
     if(aim!==null){
       player.facing=aim;player.attackAnim=.36;
       playAction(player.character,player.anim.attack,{loop:false,restart:true,fade:.06});
-      combat.strike(player.x,player.z,aim,3.8,'sword',0);
+      combat.strike(player.x,player.z,aim,3.8,'sword',0,currentSpecHex());
     }
   }
   player.moving = mv.active||!!player.job;
@@ -3347,6 +3420,12 @@ function frame(ts) {
   else currentMap?.climate?.update(state.time);
   if (currentMap && currentMap.update) currentMap.update(state.time, player.x, player.z);
   FieldFX.tick(dt);
+  if (baseCameraFov !== null && (Math.abs(cameraFovKick) > 0.02 || camera.fov !== baseCameraFov)) {
+    cameraFovKick *= Math.pow(0.015, dt);
+    if (Math.abs(cameraFovKick) < 0.02) cameraFovKick = 0;
+    camera.fov = baseCameraFov + cameraFovKick;
+    camera.updateProjectionMatrix();
+  }
   budget.prepare(currentMap,elapsed);
   renderer.render(scene, camera);
   measureFrame(elapsed);
@@ -3377,7 +3456,8 @@ function applyHudTheme() {
   if (typeof document === 'undefined') return;
   const skill = CHARGED[getLoadout().id];
   attackControl.setAttribute('aria-label', skill ? `Attack · Hold 3 seconds and drag to aim ${skill.name}` : 'Attack');
-  const theme = HERO_HUD[getLoadout().id] || DEFAULT_HUD;
+  const loId = getLoadout().id;
+  const theme = HERO_HUD[loId] || DEFAULT_HUD;
   const style = document.documentElement.style;
   style.setProperty('--set-ring', theme.ring);
   style.setProperty('--set-fill', theme.fill);
@@ -3386,6 +3466,8 @@ function applyHudTheme() {
   style.setProperty('--set-glow', theme.glow);
   const glyph = document.getElementById('abilityGlyph');
   if (glyph) glyph.setAttribute('href', '#' + theme.ability);
+  const aImg = document.getElementById('abilityImg');
+  if (aImg) aImg.src = 'ui/lobby-assets/icon-ability-' + (HERO_HUD[loId] ? loId : 'classic') + '.webp?v=1';
   const btn = document.getElementById('btnAbility');
   if (btn) btn.setAttribute('aria-label', theme.name);
 }
@@ -3775,7 +3857,9 @@ function updateComboUI(pop){
   const maxT=4.5;
   const ratio = clamp(state.comboTimer/maxT,0,1);
   $('comboNum').textContent=`${state.combo}x`;
-  $('comboRank').textContent=state.combo>=35?'DRAGONBANE':state.combo>=20?'UNSTOPPABLE':state.combo>=10?'RELENTLESS':state.combo>=5?'FIERCE':'STREAK';
+  const rankEl=$('comboRank');
+  rankEl.textContent=state.combo>=35?'DRAGONBANE':state.combo>=20?'UNSTOPPABLE':state.combo>=10?'RELENTLESS':state.combo>=5?'FIERCE':'STREAK';
+  rankEl.style.color=state.combo>=35?'#e09eff':state.combo>=20?'#ff7fa3':state.combo>=10?'#ffb347':'#ffd36a';
   const ring = $('comboRing');
   if(ring){
     const c = 113.097;
@@ -3792,7 +3876,7 @@ let activeTipId='';
 const LOADING_TIPS=[
   'Hold Attack to charge a heavy hit.',
   'Tap Block just before impact to parry and counter.',
-  'Build ultimate charge, then tap the glowing guard button to unleash it.',
+  'Build UP (Ultimate Power), then tap the glowing guard button to unleash it.',
   'Use WASD or Arrow keys to move on desktop.',
   'Break elite and boss stagger bars for a big opening.',
   'Dodge rolling has i-frames — use it to escape mob hits.',

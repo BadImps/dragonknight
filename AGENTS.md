@@ -39,3 +39,6 @@ Continuously maintain the game: find defects/regressions, fix them safely, verif
 - Do not bump version/tag for no-op or docs-only changes unless requested.
 - One issue/fix per commit when practical; avoid bundling unrelated changes.
 - If a fix is risky/unclear, leave a report instead of auto-publishing.
+
+## Visual upgrades
+- For any visual upgrade (UI art, VFX decals/textures, icons, backdrops, HUD embellishments), always use the `image-generator` subagent (Nano Banana 3) to assist.

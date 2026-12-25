@@ -37,16 +37,19 @@ const Lodge=(()=>{
       guardBtn.classList.toggle('ult-ready', !!ready);
       if(ready){
         guardBtn.disabled=false;
-        guardBtn.setAttribute('aria-label','Ultimate: '+activeSpec().ultName);
+        guardBtn.setAttribute('aria-label','UP: '+activeSpec().ultName);
         guardBtn.title = activeSpec().ultName+' (U)';
-        if(guardBtn.dataset.mode !== 'ult'){
-          guardBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 13.8 7.2 19 9l-4.6 2.8L13 18l-3.2-4.2L5 12l4.8-2.2L12 2Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 5v2M12 17v2M5 12h2M17 12h2"/></svg><span style="position:absolute;bottom:4px;font:800 9px/1 system-ui;letter-spacing:.04em">ULT</span>';
+        if(guardBtn.dataset.mode !== 'ult' || guardBtn.dataset.spec !== activeSpec().id){
+          const sid = activeSpec().id;
+          guardBtn.innerHTML = '<img class="ult-medallion" src="ui/lobby-assets/icon-btn-up.webp?v=1" alt=""><span class="ult-tag">UP</span>';
           guardBtn.dataset.mode = 'ult';
+          guardBtn.dataset.spec = sid;
         }
       } else {
         if(guardBtn.dataset.mode !== 'guard'){
-          guardBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5Z M8 12l3 3 5-6"/></svg>';
+          guardBtn.innerHTML = '<img class="btn-medallion" src="ui/lobby-assets/icon-btn-guard.webp?v=1" alt="">';
           guardBtn.dataset.mode = 'guard';
+          guardBtn.dataset.spec = '';
         }
         guardBtn.setAttribute('aria-label','Timed block');
         guardBtn.title = 'Block (B)';
@@ -57,6 +60,43 @@ const Lodge=(()=>{
   function charge(points){
     const mult=window.Boons&&state.runBoons?Boons.summary(state.runBoons).chargeMult:1;
     state.charge=Math.min(100,state.charge+points*mult);
+  }
+  let _runeTex = null, _riposteTex = null;
+  function getRuneTex(){
+    if(_runeTex || typeof THREE==='undefined' || !THREE.TextureLoader) return _runeTex;
+    _runeTex = new THREE.TextureLoader().load('ui/lobby-assets/vfx-rune-decal.webp?v=1');
+    return _runeTex;
+  }
+  function getRiposteTex(){
+    if(_riposteTex || typeof THREE==='undefined' || !THREE.TextureLoader) return _riposteTex;
+    _riposteTex = new THREE.TextureLoader().load('ui/lobby-assets/vfx-riposte-flare.webp?v=1');
+    return _riposteTex;
+  }
+  function flashRiposteVin(){
+    if(typeof document==='undefined') return;
+    const v=document.getElementById('riposteVin');
+    if(!v) return;
+    v.classList.remove('show'); void v.offsetWidth; v.classList.add('show');
+  }
+  function riposteFlareVfx(color=0x86f3ff, size=3.4){
+    const tex=getRiposteTex();
+    if(!tex || typeof scene==='undefined' || typeof camera==='undefined') return;
+    const mat=new THREE.MeshBasicMaterial({map:tex,color,transparent:true,opacity:0.98,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),mat);
+    m.position.set(player.x,1.55,player.z);
+    m.renderOrder=60;
+    scene.add(m);
+    let life=0.38, max=0.38;
+    const tick=()=>{
+      life-=0.016;
+      const p=1-Math.max(0,life/max);
+      m.quaternion.copy(camera.quaternion);
+      m.scale.setScalar(0.45+p*1.15);
+      mat.opacity=Math.max(0,1-p*p);
+      if(life>0) requestAnimationFrame(tick);
+      else { scene.remove(m); m.geometry?.dispose?.(); mat.dispose?.(); }
+    };
+    requestAnimationFrame(tick);
   }
   function ultVfx(id, radius){
     const specColor = ({
@@ -75,6 +115,26 @@ const Lodge=(()=>{
     const makeRing=(inner,outer,color,opacity,y=0.08)=>{ const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,64), new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); scene.add(m); return m; };
     const anim=[];
     const pushAnim=(mesh,life,fn)=>anim.push({mesh,life,max:life,fn});
+    const rTex=getRuneTex();
+    if(rTex){
+      const runeSize=Math.min(radius*1.35, 22);
+      const rune=new THREE.Mesh(
+        new THREE.PlaneGeometry(runeSize,runeSize),
+        new THREE.MeshBasicMaterial({map:rTex,color:specColor,transparent:true,opacity:0.92,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})
+      );
+      rune.rotation.x=-Math.PI/2;
+      rune.position.set(x,0.16,z);
+      rune.renderOrder=42;
+      scene.add(rune);
+      const spinDir=(id==='darkknight'||id==='nightblade'||id==='venomblade')?-1:1;
+      pushAnim(rune,7.2,(t,p)=>{
+        const grow=p<0.07 ? 0.45+0.55*(p/0.07) : 1.0+p*0.06;
+        rune.scale.setScalar(grow);
+        rune.rotation.z=p*0.65*spinDir;
+        const fade=p<0.08 ? p/0.08 : Math.pow(Math.max(0,1-(p-0.08)/0.92),1.45);
+        rune.material.opacity=0.92*fade;
+      });
+    }
     const run=()=>{ let alive=false; for(const a of anim){ a.life-=0.016; const t=Math.max(0,a.life/a.max); a.fn(t,1-t); if(a.life>0) alive=true; else { scene.remove(a.mesh); a.mesh.geometry?.dispose?.(); a.mesh.material?.dispose?.(); } } if(alive) requestAnimationFrame(run); };
     if(id==='paladin'||id==='classic'){
       const ring=makeRing(0.6,1.2,specColor,0.9); const ring2=makeRing(0.4,0.8,0xfff6c8,0.8,0.12);
@@ -161,6 +221,9 @@ const Lodge=(()=>{
     if(specId==='berserker')player.frenzy=Math.max(player.frenzy||0,player.level>=5?6:3.5);
     if(specId==='archmage'){if(ability)endAbility();abilityCd=0;}
     ultVfx(specId, radius);
+    if(typeof combat!=='undefined'&&combat?.decal){
+      combat.decal(player.x, player.z, Math.min(radius*0.62, 10.5), spec.hex||0xffd36a, 7.2, specId);
+    }
     const ultScale=state.build?.mastery?8:player.level>=5?5.5:3.5;
     const power=(currentStats().attackDamage+5*(player.level-1))*ultScale;
     const multMap={paladin:1.25,darkknight:1.35,warlord:1.45,berserker:1.4,nightblade:1.3,venomblade:1.25,beastmaster:1.25,sharpshooter:1.5,archmage:1.45,pyromancer:1.6};
@@ -205,6 +268,7 @@ const Lodge=(()=>{
     }
     state.charge=0;
     state.hitstop=Math.max(state.hitstop||0,.075);
+    if(typeof fovKick==='function') fovKick(7.5);
     yell(spec.ultName+'!!!');
     AudioSys.levelUp();shake(specId==='warlord'||specId==='berserker'||specId==='pyromancer'?0.6:0.48);hud();
   }
@@ -217,6 +281,11 @@ const Lodge=(()=>{
     if(dodge){
       say('Perfect dodge!','#9deaff');
       player.dashCd=.25;
+      state.slowMo=Math.max(state.slowMo||0,.12);
+      if(typeof fovKick==='function') fovKick(-3.2);
+      flashRiposteVin();
+      riposteFlareVfx(0x9deaff,2.6);
+      AudioSys.parry?.();
       if(player.level>=10)player.hp=Math.min(player.maxHp,player.hp+Math.floor(player.maxHp*.05));
       return;
     }
@@ -224,6 +293,9 @@ const Lodge=(()=>{
     player.riposte=2.5;
     state.hitstop=Math.max(state.hitstop||0,.055);
     state.slowMo=Math.max(state.slowMo||0,.25);
+    if(typeof fovKick==='function') fovKick(-4.2);
+    flashRiposteVin();
+    riposteFlareVfx(0x86f3ff,3.8);
     AudioSys.parry?.();
     shake(.28);
     say('PARRY! RIPOSTE!','#86f3ff');
@@ -286,9 +358,9 @@ const Lodge=(()=>{
       row(b,`${title} ${n}/5 · ${desc}`,()=>learn(key),!free.talents||n>=5);
     }
     journalText(b,`Lv 1 · Starter ${spec.ultName} unlocked early! Lv 5 upgrades it to full power — ${spec.ultDesc} Charge by hitting enemies, parrying or dodging. Tap the full meter or press U.`);
-    for(const [lv,skill] of [[10,'Second wind · perfect dodges restore 5% HP'],[15,'Reprisal · parries chill attackers'],[20,'Overcharge · double charge from hits'],[25,'Sanctuary · casting an ultimate shields you for 2 seconds']])
+    for(const [lv,skill] of [[10,'Second wind · perfect dodges restore 5% HP'],[15,'Reprisal · parries chill attackers'],[20,'Overcharge · double charge from hits'],[25,'Sanctuary · casting UP shields you for 2 seconds']])
       journalText(b,`Lv ${lv} · ${skill} · ${level>=lv?'Active':'Locked'}`);
-    journalText(b,`Lv 30 · ${spec.name} — +15% damage and stronger ultimate. ${level>=30?'Active':'Locked'}`);
+    journalText(b,`Lv 30 · ${spec.name} — +15% damage and stronger UP. ${level>=30?'Active':'Locked'}`);
     journalText(b,`Wear 3 legendary items of one element: +20% damage · ${state.build?.set?'Active':'Inactive'}`);
     const gold=state.screen!=='menu'?state.gold:GameProgress.read().coins;
     row(b,'Retrain all points · 250 gold',()=>buy(d=>{d.attributes={};d.talents={};if(d.specTalents)d.specTalents[spec.id]={};return 250;},skills),gold<250||(!h.attributes&&!h.talents));

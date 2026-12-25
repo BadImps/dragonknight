@@ -3,6 +3,19 @@
 window.CombatFX = (() => {
   const ice = 0x55deff, fire = 0xff6026, gold = 0xffc14a;
   const TAU = 2*Math.PI;
+  const SPEC_HEX = {
+    paladin: 0xffd36a, classic: 0xffd36a,
+    darkknight: 0xc94bff,
+    warlord: 0xff9a3c, auric: 0xff9a3c,
+    berserker: 0xff5c38,
+    nightblade: 0xb388ff, auricf: 0xb388ff,
+    venomblade: 0x5df28f,
+    beastmaster: 0x7dd3fc, scout: 0x7dd3fc,
+    sharpshooter: 0xffe066,
+    archmage: 0x7ef2c6, sentinel: 0x7ef2c6,
+    pyromancer: 0xff7b3a,
+  };
+  const specHex = id => SPEC_HEX[id] || gold;
   const element = type => type === 'ice' ? ice : type === 'wyrm' ? 0xff3830 : fire;
 
   function create(scene, camera) {
@@ -30,7 +43,7 @@ window.CombatFX = (() => {
     scene.add(mesh);
     const right=new THREE.Vector3(), up=new THREE.Vector3();
     const scratch=Array.from({length:12},()=>new THREE.Vector3());
-    const sparks=[], events=[], flashes=new Map();
+    const sparks=[], events=[], decals=[], flashes=new Map();
     let count=0, reduced=false;
     function vertex(p,c,a){
       xyz.setXYZ(count,p.x,p.y,p.z);
@@ -92,12 +105,86 @@ window.CombatFX = (() => {
       emit({x,y,z,color,duration:large?.48:.22,large});
       burst(x,y,z,color,large?32:9,large?10:6);
     }
-    function strike(x,z,facing,range,weapon,combo=0){
+    function strike(x,z,facing,range,weapon,combo=0,tint=null){
       const heavy=weapon==='greataxe'||weapon==='greatsword';
       const dual=weapon==='dual-knives';
-      const color=dual?0xcb87ff:heavy?0xff9237:0x52e6ff;
+      const color=tint||(dual?0xcb87ff:heavy?0xff9237:0x52e6ff);
       emit({x,z,facing,range,dual,heavy,combo,color,duration:heavy?.31:dual?.18:.24});
       if(heavy)ringEvent(x+Math.sin(facing)*range*.75,z+Math.cos(facing)*range*.75,color);
+    }
+    // Persistent fading ground scar/rune left by heavy AoE ultimates.
+    function decal(x,z,radius,color=gold,duration=7,kind='scorch'){
+      if(decals.length>=12) decals.shift();
+      decals.push({x,z,r:Math.max(1.5,radius),color,age:0,duration:Math.max(1,duration),kind});
+    }
+    function drawDecals(dt){
+      const [a,b,c,d]=scratch;
+      for(let i=decals.length-1;i>=0;i--){
+        const dc=decals[i];
+        dc.age+=dt;
+        const t=dc.age/dc.duration;
+        if(t>=1){decals.splice(i,1);continue}
+        const fade=t<.12 ? t/.12 : Math.pow(1-(t-.12)/.88,1.5);
+        const r=dc.r*(t<.08 ? .65+.35*(t/.08) : 1);
+        // Outer etched ring + subtle inner runic ring
+        ring(dc.x,.14,dc.z,r,.24,dc.color,.42*fade);
+        ring(dc.x,.14,dc.z,r*.68,.11,0xfff2cc,.26*fade);
+        // 8 radial fissure/rune spokes radiating from center
+        const segs=8;
+        const rot=dc.kind==='archmage'||dc.kind==='darkknight'||dc.kind==='paladin' ? dc.age*.09 : 0;
+        for(let s=0;s<segs;s++){
+          const ang=rot+(s/segs)*TAU;
+          const u=Math.sin(ang),v=Math.cos(ang);
+          const inner=r*.24, outer=r*.96, w=.11;
+          a.set(dc.x+u*inner-v*w,.13,dc.z+v*inner+u*w);
+          b.set(dc.x+u*inner+v*w,.13,dc.z+v*inner-u*w);
+          c.set(dc.x+u*outer+v*w*.35,.13,dc.z+v*outer-u*w*.35);
+          d.set(dc.x+u*outer-v*w*.35,.13,dc.z+v*outer+u*w*.35);
+          quad(a,b,c,d,s%2?dc.color:0xfff6dc,.22*fade,.04*fade);
+        }
+        // Soft center pool glow on ground plane
+        const pr=r*.55;
+        a.set(dc.x-pr,.12,dc.z-pr);b.set(dc.x+pr,.12,dc.z-pr);
+        c.set(dc.x+pr,.12,dc.z+pr);d.set(dc.x-pr,.12,dc.z+pr);
+        const base=count;
+        quad(a,b,c,d,dc.color,.26*fade);
+        if(count===base+6){
+          halo.setXY(base,-1,-1);halo.setXY(base+1,1,-1);halo.setXY(base+2,1,1);
+          halo.setXY(base+3,-1,-1);halo.setXY(base+4,1,1);halo.setXY(base+5,-1,1);
+        }
+      }
+    }
+    // Persistent ground/body cues for burning, chilled, exposed, and bleeding foes.
+    function afflictions(e,time=0){
+      const r=Math.max(.75,(e.r||.8)*1.18);
+      const y=e.boss?2.4:1.5;
+      if(e.burn){
+        const pulse=.55+.25*Math.sin(time*11+(e.x||0));
+        ring(e.x,.18,e.z,r,.09,0xff6a24,pulse*.8);
+        if(!reduced){
+          const a=time*4.2+(e.z||0);
+          flare(e.x+Math.cos(a)*r*.65,y*.55+((time*2.2)%1)*.9,e.z+Math.sin(a)*r*.65,.28,a,0xffa13d,.85,.45);
+          flare(e.x+Math.cos(a+Math.PI)*r*.55,y*.35+(((time*2.2)+.5)%1)*.85,e.z+Math.sin(a+Math.PI)*r*.55,.22,a,0xffe48a,.75,.5);
+        }
+      }
+      if(e.chilled>0){
+        const pulse=.6+.2*Math.sin(time*5+(e.z||0));
+        ring(e.x,.17,e.z,r*1.06,.11,0x5eeaff,pulse*.78);
+        if(!reduced){
+          const a=-time*2.1+(e.x||0);
+          flare(e.x+Math.cos(a)*r*.85,y*.65,e.z+Math.sin(a)*r*.85,.32,.78,0xc4f8ff,.82,.4);
+          flare(e.x+Math.cos(a+Math.PI)*r*.85,y*.65,e.z+Math.sin(a+Math.PI)*r*.85,.28,-.78,0x5eeaff,.78,.4);
+        }
+      }
+      if(e.exposed>0){
+        const pulse=.5+.3*Math.sin(time*8+(e.x||0));
+        ring(e.x,.2,e.z,r*1.16,.08,0xd07aff,pulse*.85);
+        flare(e.x,y+1.15,e.z,.36,Math.PI/4,0xe3a8ff,.85,.55);
+      }
+      if(e.bleed && !reduced){
+        const a=time*3.2+(e.x||0);
+        flare(e.x+Math.sin(a)*r*.4,y*.6-((time*1.6)%1)*.65,e.z+Math.cos(a)*r*.4,.2,.3,0xff476f,.72,.35);
+      }
     }
     function ringEvent(x,z,color){
       emit({x,z,color,duration:.32,ground:true});
@@ -268,28 +355,32 @@ window.CombatFX = (() => {
       const arrow=p.kind==='crossbow'||p.kind==='knife', staff=p.kind==='staff';
       const color=p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind);
       const speed=Math.hypot(p.vx,p.vz)||1, dx=p.vx/speed,dz=p.vz/speed;
-      const y=p.mesh.position.y, r=arrow?.14:p.r*.8;
-      const length=Math.min(arrow?4.3:3.4,p.travelled);
+      const y=p.mesh.position.y, r=arrow?.18:p.r*.88;
+      const length=Math.min(arrow?5.2:4.2,p.travelled);
       const [a,b,c,d]=scratch;
       for(let j=0;j<3;j++){
-        const w=r*(j===0?1.1:.33),off=j===2?r*.68:0;
+        const w=r*(j===0?1.25:.36),off=j===2?r*.72:0;
         a.set(p.x+dz*w,y+off,p.z-dx*w);b.set(p.x-dz*w,y+off,p.z+dx*w);
         c.set(p.x-dx*length,y+off,p.z-dz*length);
         d.copy(c);
-        quad(a,b,c,d,j===1?0xfffbe3:color,j===0?.79:1,0);
+        quad(a,b,c,d,j===1?0xfffbe3:color,j===0?.84:1,0);
       }
-      if(!arrow){
+      if(arrow){
+        glow(p.x,y,p.z,r*4.2,color,.46);
+        flare(p.x,y,p.z,r*2.4,.5,0xffffff,.85,.32);
+      }else{
         const front=scratch[6].set(p.x,y,p.z).addScaledVector(scratch[7].set(0,0,1)
-          .applyQuaternion(camera.quaternion),r*1.22);
-        glow(front.x,front.y,front.z,r*3.3,color,.62);
-        flare(front.x,front.y,front.z,r*1.77,.48,color,.74,.63);
-        flare(front.x,front.y,front.z,r*1.3,-.48,0xfffdda,.95,.37);
-        for(let i=0;i<6;i++){
-          const f=(i/6+p.travelled*.21)%1, offset=Math.sin(i*2.4)*r*(1+f);
-          flare(p.x-dx*length*f+dz*offset,y+Math.cos(i*2.4)*r,p.z-dz*length*f-dx*offset,
-            r*(1-f)*.65,.78,color,.95,.52);
+          .applyQuaternion(camera.quaternion),r*1.25);
+        glow(front.x,front.y,front.z,r*4.1,color,.72);
+        flare(front.x,front.y,front.z,r*2.1,.48,color,.85,.58);
+        flare(front.x,front.y,front.z,r*1.5,-.48,0xfffdda,1,.34);
+        for(let i=0;i<8;i++){
+          const f=(i/8+p.travelled*.24)%1, offset=Math.sin(i*2.4+p.travelled*.8)*r*(1.1+f);
+          flare(p.x-dx*length*f+dz*offset,y+Math.cos(i*2.4)*r*.9,p.z-dz*length*f-dx*offset,
+            r*(1-f)*.72,.78,i%2?color:0xfff6d0,.95,.48);
         }
-        ring(p.x,.2,p.z,p.r,.09,color,.85);
+        ring(p.x,.2,p.z,p.r*1.08,.11,color,.88);
+        ring(p.x,.19,p.z,p.r*1.48,.05,0xfff3cc,.42);
       }
     }
     function update(dt,quiet=false){
@@ -303,6 +394,7 @@ window.CombatFX = (() => {
       }
     }
     function finish(dt){
+      drawDecals(dt);
       for(let i=events.length-1;i>=0;i--){
         const e=events[i], t=e.age/e.duration;
         if(t>=1){events.splice(i,1);continue}
@@ -339,10 +431,10 @@ window.CombatFX = (() => {
     }
     function clear(){
       for(const [mat,f] of flashes)mat.emissive.copy(f.base);
-      flashes.clear();sparks.length=events.length=0;
+      flashes.clear();sparks.length=events.length=decals.length=0;
       mesh.visible=false;geo.setDrawRange(0,0);
     }
-    return {burst,impact,strike,flash,windup,dragon,aim,trail,update,finish,clear};
+    return {burst,impact,strike,decal,afflictions,flash,windup,dragon,aim,trail,update,finish,clear};
   }
-  return {create,element};
+  return {create,element,specHex};
 })();

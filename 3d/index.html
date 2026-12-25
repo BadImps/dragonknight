@@ -87,17 +87,67 @@
   #btnPause:hover, #btnPause:focus-visible { opacity: .9; background: rgba(42,18,38,.55); }
   #btnPause:active { transform: scale(.96); }
 
-  /* boss bar */
+  /* boss bar — Dragonknight plum-obsidian & antique gold bezel */
   #bossWrap {
-    flex:1;min-width:0;max-width:420px;margin-inline:auto;text-align:center;
-    padding:6px 10px 8px;box-sizing:border-box;
+    flex:1;min-width:0;max-width:440px;margin-inline:auto;text-align:center;
+    padding:7px 12px 9px;box-sizing:border-box;
+    background:linear-gradient(180deg,rgba(45,28,54,.92),rgba(21,12,28,.94));
+    border:1.5px solid rgba(212,163,92,.62);
+    border-radius:12px;
+    box-shadow:0 8px 24px rgba(10,5,16,.62),inset 0 1px 0 rgba(255,224,160,.28);
   }
-  #bossName { font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: .3em; color: #ffd0a8; margin-bottom: 5px; text-shadow: 0 2px 8px rgba(26, 11, 24, .8); }
-  #bossBarOuter { background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 233, 242, .22); border-radius: 999px; height: 12px; overflow: hidden; box-shadow: inset 0 2px 6px rgba(26, 11, 24, .5); }
-  #bossFill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff8a3d, #ff5f87); transition: width .12s; }
-  #staggerOuter { margin-top:4px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,233,242,.14); border-radius: 999px; height: 5px; overflow: hidden; }
-  #staggerFill { height:100%; width:0%; border-radius:999px; background: linear-gradient(90deg,#ffe08a,#ffb347); box-shadow: 0 0 8px rgba(255,200,90,.45); transition: width .08s; }
-  #staggerOuter.ready #staggerFill { background: linear-gradient(90deg,#fff3b0,#ff8a3d); box-shadow: 0 0 12px rgba(255,220,120,.75); }
+  #bossName { font-family: LobbyDisplay,'Segoe UI',system-ui,sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .24em; color: #ffdfb0; margin-bottom: 5px; text-shadow: 0 2px 8px rgba(18, 8, 22, .9); }
+  #bossBarOuter {
+    position:relative;
+    background: linear-gradient(180deg,rgba(14,8,20,.9),rgba(32,18,38,.85));
+    border: 1px solid rgba(212, 163, 92, .52);
+    border-radius: 999px; height: 13px; overflow: hidden;
+    box-shadow: inset 0 2px 6px rgba(10, 4, 16, .75);
+  }
+  #bossBarOuter::after {
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:
+      linear-gradient(90deg,transparent calc(25% - .5px),rgba(255,225,160,.45) 25%,transparent calc(25% + 1px)),
+      linear-gradient(90deg,transparent calc(50% - .5px),rgba(255,225,160,.55) 50%,transparent calc(50% + 1px)),
+      linear-gradient(90deg,transparent calc(75% - .5px),rgba(255,225,160,.45) 75%,transparent calc(75% + 1px));
+  }
+  #bossFill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff5d47, #ff8f3a 55%, #ffd27a); box-shadow: 0 0 10px rgba(255, 130, 60, .45); transition: width .12s; }
+  #staggerOuter { margin-top:5px; background: rgba(14,8,20,.82); border: 1px solid rgba(212,163,92,.36); border-radius: 999px; height: 6px; overflow: hidden; }
+  #staggerFill { height:100%; width:0%; border-radius:999px; background: linear-gradient(90deg,#c9a24e,#ffe08a,#fff2b8); box-shadow: 0 0 8px rgba(255,200,90,.45); transition: width .08s; }
+  #staggerOuter.ready #staggerFill { background: linear-gradient(90deg,#fff3b0,#ffb347,#ff6a3d); box-shadow: 0 0 14px rgba(255,220,120,.88); }
+  #riposteVin {
+    position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;
+    background:radial-gradient(circle at center,transparent 46%,rgba(134,243,255,.32) 86%,rgba(158,234,255,.65) 100%);
+  }
+  #riposteVin.show { animation: riposteFlash .42s ease-out; }
+  @keyframes riposteFlash { 0%{opacity:1} 100%{opacity:0} }
+  #btnAttack, #btnDash, #btnGuard, #btnAbility { padding: 0; border: 0 !important; background: transparent !important; box-shadow: 0 6px 18px rgba(0,0,0,.55) !important; overflow: visible; }
+  :is(#btnAttack, #btnDash, #btnGuard, #btnAbility) .btn-medallion { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; pointer-events: none; filter: drop-shadow(0 0 6px rgba(255,190,90,.28)); }
+  :is(#btnAttack, #btnDash, #btnGuard, #btnAbility):active .btn-medallion { filter: brightness(1.18) drop-shadow(0 0 12px rgba(255,205,110,.72)); }
+  #btnAbility.counting .btn-medallion { opacity: 0.22; filter: grayscale(0.85); }
+  #btnGuard.ult-ready {
+    padding: 0; overflow: visible;
+    border: 2.5px solid var(--ult-color, #ffd36a) !important;
+    background: radial-gradient(circle, rgba(45,28,54,.95), rgba(20,11,26,.98)) !important;
+    box-shadow: 0 0 0 2px rgba(20,10,28,.85), 0 0 18px color-mix(in srgb, var(--ult-color, #ffd36a) 75%, transparent), inset 0 0 12px rgba(255,230,170,.25) !important;
+    animation: ultMedallionPulse 1.35s ease-in-out infinite;
+  }
+  #btnGuard.ult-ready .ult-medallion {
+    width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
+    pointer-events: none;
+  }
+  #btnGuard.ult-ready .ult-tag {
+    position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+    padding: 2px 6px; border-radius: 999px;
+    font: 800 9px/1.1 LobbyUI,system-ui,sans-serif; letter-spacing: .08em;
+    color: #1c101f; background: linear-gradient(180deg, #ffe9b0, var(--ult-color, #ffd36a));
+    border: 1px solid rgba(35,18,40,.9); box-shadow: 0 2px 6px rgba(0,0,0,.6);
+    pointer-events: none;
+  }
+  @keyframes ultMedallionPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
   #focusTrack { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 3px; }
   #focusTrack[hidden] { display: none; }
   #focusTrack span { font: 600 clamp(7px,2vmin,9px)/1 'Segoe UI',system-ui,sans-serif; letter-spacing: .12em; color: #ffe0a4; text-shadow: 0 1px 3px #1a0b18; }
@@ -183,6 +233,12 @@
   #btnPotion small{bottom:2px}
   #btnGuard.ready {box-shadow:0 0 22px #76dfff;background:#377ea6}
   #btnGuard:disabled:not(.ready){opacity:.35}
+  #riposteVin {
+    position:fixed;inset:0;pointer-events:none;z-index:11;opacity:0;
+    background:radial-gradient(circle at center,transparent 46%,rgba(134,243,255,.32) 86%,rgba(158,234,255,.65) 100%);
+  }
+  #riposteVin.show { animation: riposteFlash .42s ease-out; }
+  @keyframes riposteFlash { 0%{opacity:1} 100%{opacity:0} }
   #btnGuard.ult-ready { background: color-mix(in srgb, var(--ult-color,#ffd36a) 28%, #1c1430f2); border-color: var(--ult-color,#ffd36a); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ult-color,#ffd36a) 35%, transparent), 0 0 22px color-mix(in srgb, var(--ult-color,#ffd36a) 70%, transparent); animation: ultPulse .9s ease-in-out infinite; color: #fff8df; }
   #btnGuard.ult-ready svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ult-color,#ffd36a) 90%, #fff)); }
   @keyframes ultPulse { 0%,100%{ transform:scale(var(--btn-scale,1)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ult-color,#ffd36a) 25%, transparent), 0 0 14px color-mix(in srgb, var(--ult-color,#ffd36a) 45%, transparent);} 50%{ transform:scale(calc(var(--btn-scale,1) * 1.06)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ult-color,#ffd36a) 45%, transparent), 0 0 28px color-mix(in srgb, var(--ult-color,#ffd36a) 85%, transparent);} }
@@ -250,16 +306,20 @@
     position: fixed; z-index: 21; width: 124px; height: 124px; border-radius: 50%;
     left: max(82px, env(safe-area-inset-left) + 82px);
     bottom: max(34px, env(safe-area-inset-bottom)); box-sizing: border-box;
-    border: 1px solid rgba(255, 233, 242, .26); background: rgba(42, 18, 38, .28);
-    box-shadow: 0 0 0 1px rgba(255, 138, 61, .08), inset 0 0 24px rgba(255, 138, 61, .06);
+    border: 0;
+    background: url('ui/lobby-assets/icon-joy-base.webp?v=1') center/cover no-repeat;
+    opacity: .88;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .52);
     pointer-events: none; transform: translate(-50%, 0);
   }
   #joyNub {
     position: fixed; z-index: 22; width: 52px; height: 52px; border-radius: 50%;
     left: max(82px, env(safe-area-inset-left) + 82px);
     bottom: calc(max(34px, env(safe-area-inset-bottom)) + 36px);
-    background: radial-gradient(circle at 35% 30%, #ff9d6e, #ff5f87); border: 0;
-    box-shadow: 0 0 16px rgba(255, 138, 61, .5);
+    box-sizing: border-box;
+    background: radial-gradient(circle at 36% 32%, #ffe9b8, #d49642 46%, #45283d 92%);
+    border: 2px solid #f0c97a;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .65), inset 0 1px 4px rgba(255, 244, 210, .65), 0 0 12px rgba(212, 163, 92, .4);
     pointer-events: none; transform: translate(-50%, 0);
   }
 
@@ -690,6 +750,7 @@
 <div id="banner" class="hidden">WAVE 1</div>
 <button id="tipBanner" type="button" hidden aria-live="polite"></button>
 <div id="hurtVin"></div>
+<div id="riposteVin" aria-hidden="true"></div>
 <div id="hazardFlash" aria-hidden="true"></div>
 <div id="gfxStatus" role="status" aria-live="polite" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 12px;border-radius:999px;background:rgba(20,14,10,.82);color:#f3e2bf;font:600 12px/1.2 system-ui,sans-serif;letter-spacing:.02em;z-index:120;display:none;pointer-events:none"></div>
 <div id="floaters"></div>
@@ -703,11 +764,11 @@
 </div>
 
 <!-- touch controls -->
-<div id="btnAttack" class="tbtn" role="button" aria-label="Attack"><svg aria-hidden="true"><use href="#g-sword"/></svg><span id="chargeLabel"></span></div>
-<div id="btnDash"   class="tbtn" role="button" aria-label="Dash"><svg aria-hidden="true"><use href="#g-dash"/></svg></div>
-<button id="btnGuard" class="tbtn" aria-label="Timed block" title="Block (B)"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5Z M8 12l3 3 5-6"/></svg></button>
+<div id="btnAttack" class="tbtn" role="button" aria-label="Attack"><img class="btn-medallion" src="ui/lobby-assets/icon-btn-attack.webp?v=1" alt=""><span id="chargeLabel"></span></div>
+<div id="btnDash"   class="tbtn" role="button" aria-label="Dash"><img class="btn-medallion" src="ui/lobby-assets/icon-btn-dash.webp?v=1" alt=""></div>
+<button id="btnGuard" class="tbtn" aria-label="Timed block" title="Block (B)"><img class="btn-medallion" src="ui/lobby-assets/icon-btn-guard.webp?v=1" alt=""></button>
 <div id="btnPotion" class="tbtn" role="button" aria-label="Potion"><svg aria-hidden="true"><use href="#g-potion"/></svg><small id="potionCount">×2</small></div>
-<div id="btnAbility" class="tbtn" role="button" aria-label="Hero ability"><svg aria-hidden="true"><use id="abilityGlyph" href="#g-ability"/></svg><span id="abilityTimer"></span></div>
+<div id="btnAbility" class="tbtn" role="button" aria-label="Hero ability"><img id="abilityImg" class="btn-medallion" src="ui/lobby-assets/icon-ability-classic.webp?v=1" alt=""><span id="abilityTimer"></span></div>
 <div id="btnInteract" class="tbtn hidden" role="button" aria-label="Interact"><svg aria-hidden="true"><use href="#g-interact"/></svg></div>
 <div id="interactPrompt" class="hidden" aria-live="polite"><kbd id="interactKey">E</kbd><span id="interactText">Enter</span></div>
 <div id="joyBase"></div>
@@ -806,7 +867,7 @@
 <script src="ui/lobby-stage.js?v=312"></script>
 <link rel="stylesheet" href="ui/panels.css?v=330">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=356"></script>
+<script src="ui/lobby-home.js?v=357"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -824,7 +885,7 @@
 <script src="render-budget.js?v=4"></script>
 <script src="creatures.js?v=2"></script>
 <script src="progression.js?v=7"></script>
-<script src="combat-fx.js?v=5"></script>
+<script src="combat-fx.js?v=7"></script>
 <script src="preferences.js?v=4"></script>
 <script src="controls.js"></script>
 <dialog id="journal" aria-labelledby="journalTitle"><h2 id="journalTitle"></h2><div id="journalBody"></div><button id="journalClose" class="btn ghost wide">Close</button></dialog>
@@ -836,8 +897,8 @@
 <script src="chronicle.js?v=3"></script>
 <script src="elite-art.js?v=1"></script>
 <script src="hazard-vfx.js?v=1"></script>
-<script src="wilds.js?v=4"></script>
-<script src="lodge.js?v=316"></script>
+<script src="wilds.js?v=5"></script>
+<script src="lodge.js?v=321"></script>
 <script src="expeditions.js?v=307"></script>
 <script src="appearance.js?v=312"></script>
 <div hidden id="stageDock"><div id="modelStage">
@@ -863,7 +924,7 @@
 <script src="village-events.js?v=2"></script>
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=309"></script>
-<script src="game.js?v=341"></script>
+<script src="game.js?v=345"></script>
 <script type="module" src="ui/main.js?v=314"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)

@@ -145,7 +145,7 @@ test('ability keys 1-5 are wired to the current hero only', () => {
 
 test('an on-screen ability button casts the current hero ability', () => {
   const html = fs.readFileSync(path.join(root, '3d/index.html'), 'utf8');
-  assert.match(html, /<div id="btnAbility" class="tbtn"[^>]*><svg aria-hidden="true"><use id="abilityGlyph" href="#g-ability"\/><\/svg><span id="abilityTimer"><\/span><\/div>/);
+  assert.match(html, /<div id="btnAbility" class="tbtn"[^>]*><img id="abilityImg" class="btn-medallion"[^>]*><span id="abilityTimer"><\/span><\/div>/);
   assert.match(html, /bindControl\('btnAbility', dk => dk\.tryAbility\(\)\);/);
   assert.match(html, /\.tbtn\{width:var\(--key\);height:var\(--key\)/);
   assert.match(game, /const abilityBtn = \(\) => btnZone\('btnAbility'\);/);
