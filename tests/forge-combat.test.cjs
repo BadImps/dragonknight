@@ -57,7 +57,7 @@ test('Sylvara is dark and equips both authored knives in game and selection', ()
 
 test('archer arrow and mage fireball travel, collide with enemies and dispose separately from dragon fireballs', () => {
   assert.match(game, /function spawnHeroProjectile\(/);
-  assert.match(game, /o\.geometry !== fireGeo/);
+  assert.match(game, /!_sharedOrbGeos\.has\(o\.geometry\)/);
   assert.match(game, /owner: 'hero'/);
   assert.match(game, /owner: 'enemy'/);
   assert.match(game, /function updateHeroProjectiles\(/);

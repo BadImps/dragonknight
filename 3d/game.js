@@ -2198,7 +2198,7 @@ function updateHeroProjectiles(p, dt) {
     p.mesh.scale.setScalar(p.r / 0.7);
   }
   p.mesh.position.set(p.x, 1.5, p.z);
-  const orbChild = p.mesh.children[0];
+  const orbChild = p.mesh.children && p.mesh.children[0];
   if (orbChild?.userData?.starParts) {
     const sp = orbChild.userData.starParts;
     sp.time += dt;
