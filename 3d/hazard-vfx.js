@@ -358,23 +358,46 @@
         }
         g.add(particles);
       } else if (style === 'lava' || style === 'meteor') {
-        column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, true)));
-        coreCol = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(prof.core, 0, true)));
+        column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(0xff420e, 0, true)));
+        coreCol = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(0xfff09e, 0, true)));
         column.position.y = 0.1; coreCol.position.y = 0.1;
         column.visible = coreCol.visible = false;
         g.add(column, coreCol);
+        // Fiery flame tongues erupting outward around the crater rim
+        spires = new THREE.InstancedMesh(shared.coneGeo, trackMat(basicMat(0xff6a1a, 0, true)), 10);
+        spires.frustumCulled = false;
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + Math.random() * 0.25;
+          const tint = new THREE.Color(i % 3 === 0 ? 0xffe46b : i % 3 === 1 ? 0xff621a : 0xff3608);
+          spires.setColorAt(i, tint);
+          sData.push({ a, rad: r * (0.28 + Math.random() * 0.42), h: 2.8 + Math.random() * 2.6, w: 0.42 + Math.random() * 0.28, tilt: -0.22 - Math.random() * 0.35, phase: Math.random() * Math.PI * 2 });
+        }
+        if (spires.instanceColor) spires.instanceColor.needsUpdate = true;
+        g.add(spires);
         if (style === 'meteor') {
           meteor = new THREE.Mesh(shared.rockGeo, trackMat(new THREE.MeshBasicMaterial({ color: 0xffb347 })));
           meteor.scale.setScalar(r * 0.34);
           meteor.position.set(2.5, prof.height, -2.5);
           g.add(meteor);
         }
-        particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(new THREE.MeshBasicMaterial({ color: prof.core })), 18);
+        // Dense spray of 42 flying molten droplets & incandescent sparks
+        const pCount = 42;
+        particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 })), pCount);
         particles.frustumCulled = false;
-        for (let i = 0; i < 18; i++) {
-          const a = (i / 18) * Math.PI * 2 + Math.random() * 0.4;
-          pData.push({ a, speed: 2.0 + Math.random() * 4.5, vy: 5.5 + Math.random() * 6.5, size: 0.13 + Math.random() * 0.14, phase: Math.random() * 0.6 });
+        const mCols = [0xfff4a8, 0xffbe42, 0xff6818, 0xd92608];
+        for (let i = 0; i < pCount; i++) {
+          const a = (i / pCount) * Math.PI * 2 + Math.random() * 0.45;
+          particles.setColorAt(i, new THREE.Color(mCols[i % mCols.length]));
+          const small = i % 3 !== 0;
+          pData.push({
+            a,
+            speed: (small ? 3.2 : 2.0) + Math.random() * 6.0,
+            vy: (small ? 6.8 : 4.8) + Math.random() * 7.8,
+            size: small ? (0.065 + Math.random() * 0.075) : (0.12 + Math.random() * 0.13),
+            phase: Math.random() * 0.72
+          });
         }
+        if (particles.instanceColor) particles.instanceColor.needsUpdate = true;
         g.add(particles);
       } else if (style === 'briar') {
         spires = new THREE.InstancedMesh(shared.coneGeo, trackMat(new THREE.MeshToonMaterial({ color: 0x3b7a24, emissive: 0x16380a })), 16);
@@ -535,23 +558,39 @@
             particles.instanceMatrix.needsUpdate = true;
           } else if ((style === 'lava' || style === 'meteor') && column) {
             const sustain = Math.min(1, snap) * fade;
-            const flicker = reduceMotion ? 1 : 0.86 + 0.18 * Math.sin(time * 28);
-            const h = (style === 'meteor' ? 4.8 : 6.8) * easeOut * fade * flicker;
+            const flicker = reduceMotion ? 1 : 0.84 + 0.24 * Math.sin(time * 32) + 0.1 * Math.cos(time * 19);
+            const h = (style === 'meteor' ? 5.6 : 7.8) * easeOut * fade * flicker;
             column.visible = coreCol.visible = h > 0.1;
             column.position.y = h * 0.5;
-            column.scale.set(r * 0.58 * (0.8 + 0.25 * flicker), Math.max(0.1, h), r * 0.58 * (0.8 + 0.25 * flicker));
-            column.material.opacity = 0.68 * sustain;
+            column.scale.set(r * 0.64 * (0.8 + 0.26 * flicker), Math.max(0.1, h), r * 0.64 * (0.8 + 0.26 * flicker));
+            column.material.opacity = 0.76 * sustain;
             coreCol.position.y = h * 0.45;
-            coreCol.scale.set(r * 0.28, Math.max(0.1, h * 0.92), r * 0.28);
-            coreCol.material.opacity = 0.88 * sustain;
+            coreCol.scale.set(r * 0.32, Math.max(0.1, h * 0.94), r * 0.32);
+            coreCol.material.opacity = 0.94 * sustain;
+            if (spires) {
+              spires.material.opacity = 0.86 * sustain;
+              spires.count = sData.length;
+              sData.forEach((s, i) => {
+                const fl = reduceMotion ? 1 : 0.72 + 0.45 * Math.sin(time * 24 + s.phase);
+                const sh = s.h * easeOut * fade * fl;
+                const sw = s.w * (0.85 + 0.25 * fl) * fade;
+                stamp.position.set(Math.cos(s.a) * s.rad, 0.08, Math.sin(s.a) * s.rad);
+                stamp.rotation.set(0, -s.a, s.tilt + (reduceMotion ? 0 : Math.sin(time * 15 + s.phase) * 0.14), 'YXZ');
+                stamp.scale.set(Math.max(0.01, sw), Math.max(0.01, sh), Math.max(0.01, sw));
+                stamp.updateMatrix();
+                spires.setMatrixAt(i, stamp.matrix);
+              });
+              spires.instanceMatrix.needsUpdate = true;
+            }
+            particles.material.opacity = Math.min(1, sustain * 1.15);
             particles.count = pData.length;
             pData.forEach((p, i) => {
               const lt = this.totalLife > 1.2 ? ((t + p.phase) % 0.95) : t;
               const d = p.speed * lt;
-              const y = Math.max(0.06, p.vy * lt - 9.8 * lt * lt);
+              const y = Math.max(0.05, p.vy * lt - 11.2 * lt * lt);
               stamp.position.set(Math.cos(p.a) * d, y, Math.sin(p.a) * d);
-              stamp.rotation.set(lt * 6, p.a, lt * 5);
-              stamp.scale.setScalar(p.size * Math.max(0.05, fade * (1 - lt * 0.4)));
+              stamp.rotation.set(lt * 10 + i, p.a, lt * 8);
+              stamp.scale.setScalar(p.size * Math.max(0.04, fade * (1.05 - lt * 0.55)));
               stamp.updateMatrix();
               particles.setMatrixAt(i, stamp.matrix);
             });

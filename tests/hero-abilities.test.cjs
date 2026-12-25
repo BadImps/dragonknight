@@ -106,7 +106,7 @@ test('Stone Berserker grows the hero 8% and turns it grey while it lasts', () =>
 });
 
 test('Hunter & Prey summons grey wolves that move 5% faster', () => {
-  assert.match(game, /const SUMMON_WOLF_SPEED = 4\.5 \* 1\.05;/);
+  assert.match(game, /const SUMMON_WOLF_SPEED = 4\.5 \* 1\.05 \* 1\.05;/);
   assert.match(game, /const ch = imported \? makeCharacter\(imported, t\.height, t\.tint, null\) : null;/);
   assert.match(game, /speed: SUMMON_WOLF_SPEED/);
   assert.match(game, /if \(w\.char\.mixer\) w\.char\.mixer\.update\(dt\);/);
@@ -123,7 +123,8 @@ test('barriers are visible bubbles that follow the hero; Life Barrier turns dama
 
 test('Hunter & Prey summons two wolves, hits for 30 and restores 2 per kill', () => {
   assert.match(game, /for \(let i = 0; i < 2; i\+\+\)/);
-  assert.match(game, /damageEnemy\(best, 30,/);
+  assert.match(game, /const SUMMON_WOLF_DAMAGE = 30 \* 1\.02;/);
+  assert.match(game, /damageEnemy\(best, SUMMON_WOLF_DAMAGE,/);
   assert.match(game, /player\.hp = Math\.min\(player\.maxHp, player\.hp \+ 2\);/);
   assert.match(game, /ability && ability\.id === 'scout'/);
 });

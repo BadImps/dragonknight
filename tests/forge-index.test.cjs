@@ -104,7 +104,7 @@ test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => 
   assert.equal(enemyById('greaterBrute').modelFile, 'Monster.glb');
   assert.equal(enemyById('wolf').modelFile, 'Wolf.glb');
   assert.equal(enemyById('alphaWolf').modelFile, 'Wolf.glb');
-  assert.equal(enemyById('bear').modelFile, 'Bear.glb');
+  assert.equal(enemyById('bear').modelFile, 'GrizzlyBear.glb');
   assert.equal(enemyById('orc').modelFile, 'OrcCook.glb');
   for (const [base, elite] of [['wolf', 'alphaWolf'], ['brute', 'greaterBrute']]) {
     assert.equal(enemyById(elite).height,enemyById(base).height*1.5);

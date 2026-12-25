@@ -290,6 +290,7 @@ const Lodge=(()=>{
       return;
     }
     window.DailyRewards?.record('parry',1);
+    state.runParries=(state.runParries||0)+1;
     player.riposte=2.5;
     state.hitstop=Math.max(state.hitstop||0,.055);
     state.slowMo=Math.max(state.slowMo||0,.25);

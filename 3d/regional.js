@@ -271,17 +271,104 @@
  }
  if(file==='Hellhound'){
    const mesh=root.getObjectByProperty('isMesh',true),pos=mesh.geometry.attributes.position;
-   // Keep the painted ember markings visible under every battlefield's lighting.
+   // Upgrade to molten obsidian hide, pulsing ember veins, and hot orange-gold rim lighting.
    const mat=mesh.material;
-   mat.metalness=0;
-   mat.roughness=.92;
-   mat.customProgramCacheKey=()=> 'hellhound-embers-v1';
+   mat.metalness=0.1;
+   mat.roughness=.78;
+   const heatUniform={value:1.0};
+   mat.customProgramCacheKey=()=> 'hellhound-embers-v2';
    mat.onBeforeCompile=shader=>{
-     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+     shader.uniforms.uHeat=heatUniform;
+     shader.vertexShader='varying vec3 vWolfN; varying vec3 vWolfV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWolfN=normalize(normalMatrix*objectNormal); vec4 wp=modelViewMatrix*vec4(transformed,1.0); vWolfV=normalize(-wp.xyz);');
+     shader.fragmentShader='uniform float uHeat; varying vec3 vWolfN; varying vec3 vWolfV;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
        vec3 hide=diffuseColor.rgb;
-       float ember=smoothstep(.025,.35,hide.r-max(hide.g,hide.b));
-       diffuseColor.rgb=sqrt(hide)*vec3(.54,.32,.26);
-       totalEmissiveRadiance+=hide*.24+ember*vec3(1.,.105,.005);`);
+       float ember=smoothstep(.02,.32,hide.r-max(hide.g,hide.b));
+       float core=smoothstep(.28,.62,ember);
+       float rim=pow(clamp(1.0-max(dot(normalize(vWolfN),normalize(vWolfV)),0.0),0.0,1.0),2.6);
+       diffuseColor.rgb=mix(sqrt(hide)*vec3(.36,.22,.20),vec3(1.0,.36,.06),ember*.85);
+       vec3 veinGlow=mix(vec3(1.0,.18,.01),vec3(1.0,.82,.26),core)*ember*1.45*uHeat;
+       vec3 rimGlow=vec3(1.0,.34,.05)*rim*.65*uHeat;
+       totalEmissiveRadiance+=hide*.18+veinGlow+rimGlow;`);
+   };
+   // Live 3D fiery mane, tail plume, glowing eyes, drifting embers & warm ground halo.
+   const fwGroup=new THREE.Group();
+   const flameGeo=new THREE.ConeGeometry(0.11,0.42,6).translate(0,0.2,0);
+   const sparkGeo=new THREE.OctahedronGeometry(0.032);
+   const eyeGeo=new THREE.SphereGeometry(0.032,6,6);
+   const groundGeo=new THREE.RingGeometry(0.08,0.68,24);
+   const flameMat=new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:0.86,depthWrite:false,blending:THREE.AdditiveBlending});
+   const coreMat=new THREE.MeshBasicMaterial({color:0xffdc66,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending});
+   const sparkMat=new THREE.MeshBasicMaterial({color:0xff9c2a,transparent:true,opacity:0.88,depthWrite:false,blending:THREE.AdditiveBlending});
+   const groundMat=new THREE.MeshBasicMaterial({color:0xff4d12,transparent:true,opacity:0.28,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+   const mane=[];
+   const spineZ=[0.38,0.24,0.10,-0.04,-0.18,-0.32,-0.46];
+   const spineY=[0.36,0.34,0.29,0.26,0.24,0.22,0.20];
+   spineZ.forEach((sz,idx)=>{
+     const m=new THREE.Mesh(flameGeo,idx%2?coreMat:flameMat);
+     m.position.set((idx%2?0.025:-0.025),spineY[idx],sz);
+     m.rotation.x=-0.52-idx*0.04;
+     fwGroup.add(m);
+     mane.push({m,idx,baseY:spineY[idx],baseZ:sz});
+   });
+   const tailFlames=[];
+   for(let i=0;i<3;i++){
+     const tm=new THREE.Mesh(flameGeo,i===1?coreMat:flameMat);
+     tm.position.set((i-1)*0.05,0.26-i*0.03,-0.68-i*0.09);
+     tm.rotation.x=-1.05;
+     fwGroup.add(tm);
+     tailFlames.push({m:tm,i});
+   }
+   const eyes=[-1,1].map(side=>{
+     const em=new THREE.Mesh(eyeGeo,coreMat);
+     em.position.set(side*0.09,0.24,0.68);
+     fwGroup.add(em);
+     return em;
+   });
+   const embers=[];
+   for(let i=0;i<12;i++){
+     const sm=new THREE.Mesh(sparkGeo,i%3?sparkMat:coreMat);
+     fwGroup.add(sm);
+     embers.push({m:sm,phase:i*0.618,side:(i%2?1:-1)});
+   }
+   const gHalo=new THREE.Mesh(groundGeo,groundMat);
+   gHalo.rotation.x=-Math.PI/2;
+   gHalo.position.set(0,-0.34,0);
+   fwGroup.add(gHalo);
+   pivot.add(fwGroup);
+   v.fireTick=(t,act,isDead)=>{
+     const fall=isDead?Math.max(0,1-t*1.8):1;
+     const atk=act==='Attack'?1.45:act==='Walk'?1.18:1.0;
+     const now=performance.now()*0.001;
+     heatUniform.value=(0.9+0.28*Math.sin(now*7.5))*atk*fall;
+     for(const f of mane){
+       const flicker=0.72+0.42*Math.sin(now*14+f.idx*1.7);
+       const h=(0.68+0.32*(1-f.idx/mane.length))*flicker*atk*fall;
+       f.m.scale.set(0.7+0.25*fall,Math.max(0.01,h),0.7+0.25*fall);
+       f.m.rotation.z=Math.sin(now*11+f.idx)*0.22;
+       f.m.position.y=f.baseY-0.06*(act==='Walk'?Math.sin(t*6.28):0);
+     }
+     for(const tf of tailFlames){
+       const fl=0.78+0.45*Math.sin(now*16+tf.i*2.1);
+       tf.m.scale.set(0.65*fall,Math.max(0.01,0.85*fl*atk*fall),0.65*fall);
+       tf.m.rotation.z=Math.sin(now*12+tf.i)*0.28;
+     }
+     for(const em of eyes){em.scale.setScalar(Math.max(0.01,(0.85+0.25*Math.sin(now*9))*fall));}
+     for(const eb of embers){
+       const u=(eb.phase+now*0.95)%1;
+       eb.m.position.set(eb.side*0.18*Math.sin(u*5+eb.phase),0.05+u*0.72,0.38-u*1.15);
+       eb.m.scale.setScalar(Math.max(0.01,Math.sin(u*Math.PI)*1.15*atk*fall));
+       eb.m.rotation.set(now*3+eb.phase,now*2,0);
+     }
+     gHalo.scale.setScalar(0.92+0.12*Math.sin(now*6.5));
+     groundMat.opacity=0.26*atk*fall;
+     flameMat.opacity=0.84*fall;
+     coreMat.opacity=0.9*fall;
+     sparkMat.opacity=0.86*fall;
+   };
+   v.fireDispose=()=>{
+     pivot.remove(fwGroup);
+     flameGeo.dispose();sparkGeo.dispose();eyeGeo.dispose();groundGeo.dispose();
+     flameMat.dispose();coreMat.dispose();sparkMat.dispose();groundMat.dispose();
    };
    const base=pos.array.slice(),smooth=THREE.MathUtils.smoothstep;
    const weights=[];
@@ -357,6 +444,7 @@
      pivot.rotation.z=1.48*fall;
      pivot.position.y=action==='Walk'?.025*Math.abs(Math.sin(2*Math.PI*t)):-.31*fall;
      pivot.position.z=action==='Attack'?.32*Math.sin(t*Math.PI)**8:0;
+     if(v.fireTick)v.fireTick(t,action,dead);
    }
  }else if(v.crab){
    v.crab(t);
@@ -382,6 +470,7 @@
     update(0);
     return {wrap,root,actions:{},lastX:0,lastZ:0,update,die(){dead=true;update(0);},
       dispose(){
+        if(v.fireDispose)v.fireDispose();
         wrap.parent?.remove(wrap);mixer.stopAllAction();mixer.uncacheRoot(root);
         root.traverse(o=>{if(o.isMesh){o.material.dispose();if(!o.isSkinnedMesh)o.geometry.dispose();o.skeleton?.dispose?.();}});
       }};

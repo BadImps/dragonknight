@@ -30,7 +30,7 @@ function eliteArt(e,auraOnly){
   orc:['Plagueguard',0x30372c,0xba8b50,0x83ff39]
  }[id];
  e.design=title;
- if(['iceStag','duskBat','orc','fireWolf','thornBoar'].includes(id))return auraOnly(e,title,light);
+ if(['iceStag','duskBat','orc','thornBoar'].includes(id))return auraOnly(e,title,light);
  const gear=new T.Group(),materials=[],geometry=new Set();
  pivot.add(gear);
  gear.scale.setScalar(ENEMY_TYPES[id].height/ch.wrap.children[0].scale.x);
