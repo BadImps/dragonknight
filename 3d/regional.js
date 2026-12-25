@@ -192,7 +192,7 @@
    }
  }
 
- if(file==='LowPolyGolem'||file==='DesertScorpion'){
+ if(file==='DesertScorpion'){
    const golem=file==='LowPolyGolem',mesh=root.getObjectByProperty('isMesh',true);
    const pos=mesh.geometry.attributes.position,base=pos.array.slice(),smooth=THREE.MathUtils.smoothstep;
    if(golem)mesh.material.onBeforeCompile=shader=>{

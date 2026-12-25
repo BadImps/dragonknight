@@ -547,11 +547,27 @@ async function loadAllModels() {
   await Promise.all(Object.entries({
     wolf: 'Wolf.glb', bear: 'GrizzlyBear.glb', orcNew: 'OrcWarrior.glb',
     reaverNew: 'Monster.glb', dragonNew: 'Dragon.glb',
+    ashDragon: 'AshDragon.glb',
     dragonEvolved: 'DragonEvolved.glb',
   }).map(async ([key, filename]) => {
     try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=2'); }
     catch (error) { console.warn('Falling back for ' + filename, error); }
   }));
+  // Load lightweight UV-matched PBR reskins for Inferno (wyrm) & Ice dragons reusing AshDragon.glb
+  const tl = new THREE.TextureLoader();
+  const loadSkinTex = url => new Promise(res => {
+    tl.load(url, t => { t.flipY = false; t.encoding = THREE.sRGBEncoding; res(t); }, undefined, () => res(null));
+  });
+  const [infAlb, infEmi, iceAlb, iceEmi] = await Promise.all([
+    loadSkinTex('models/fantasy/creatures/ash_dragon_inferno_albedo.jpg?v=1'),
+    loadSkinTex('models/fantasy/creatures/ash_dragon_inferno_emissive.jpg?v=1'),
+    loadSkinTex('models/fantasy/creatures/ash_dragon_ice_albedo.jpg?v=1'),
+    loadSkinTex('models/fantasy/creatures/ash_dragon_ice_emissive.jpg?v=1'),
+  ]);
+  MODELS.dragonSkins = {
+    wyrm: infAlb ? { map: infAlb, emissiveMap: infEmi, emissive: 0xff8a24, emissiveIntensity: 1.15 } : null,
+    ice:  iceAlb ? { map: iceAlb, emissiveMap: iceEmi, emissive: 0x6ce8ff, emissiveIntensity: 1.05 } : null,
+  };
   await Regional.preload(loadGLB);
 }
 /* Bake-pack weapons share one finger bone. Pick one, then reseat and resize it
@@ -827,7 +843,7 @@ const ENEMY_TYPES = {
   greaterBrute: { model: 'reaverNew', tint: '#a5b4d6', rig: { idle: 'Idle1_Action', walk: 'Walk1_Action', run: 'Walk2_Action', attack: 'Punch_Action', hit: 'Damage_Action', death: 'Death_Action' }, height: 2.35 * 1.5, r: 1.55, hp: 310, speed: 2.3, damage: 32, xp: 38, gold: 20, name: 'Greater Mutant Weaver', role: 'Elite bruiser', blurb: 'A larger, tougher mutant with crushing reach.' },
   wolf:    { model: 'wolf', creature: 'wolf', tint: '#aeb2b8', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15, r: 0.7, hp: 36, speed: 5.2, damage: 7, xp: 12, gold: 4, name: 'Grey Wolf', role: 'Swift beast', blurb: 'A grey hunter that bounds in fast and bites before you turn.' },
   alphaWolf: { model: 'wolf', creature: 'wolf', tint: '#8c939d', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15 * 1.5, r: 0.9, hp: 165, speed: 5.6, damage: 20, xp: 21, gold: 8, name: 'Alpha Grey Wolf', role: 'Pack leader', blurb: 'The bigger, stronger grey wolf that leads the winter pack.' },
-  bear:    { model: 'bear', creature: 'bear', tint: null, rig: { idle: 'bearBrown_B', walk: 'bearBrown_B', run: 'bearBrown_B', attack: 'bearBrown_B' }, height: 2.05, r: 1.25, hp: 125, speed: 3.0, damage: 17, xp: 26, gold: 11, name: 'Grizzly Bear', role: 'Apex beast', blurb: 'A massive grizzly — slow to rise, devastating when it swings.' },
+  bear:    { model: 'bear', creature: 'bear', tint: null, rig: { idle: 'Bear_Idle', walk: 'Bear_Walk', run: 'Bear_Walk', attack: 'Bear_Attack', hit: 'Bear_Hit', death: 'Bear_Death' }, height: 2.05, r: 1.25, hp: 125, speed: 3.0, damage: 17, xp: 26, gold: 11, name: 'Grizzly Bear', role: 'Apex beast', blurb: 'A massive grizzly — slow to rise, devastating when it swings.' },
 };
 
 /* Dragon bosses (spawnDragon reads these exact stats). Base health is 30%
@@ -1052,11 +1068,6 @@ function spawnEnemy(type,warden=false) {
     : imported ? makeCharacter(imported, t.height, t.tint, replacement ? null : t.weapon)
     : t.creature ? CreatureFactory.create(t.creature)
     : makeCharacter(MODELS[t.model === 'orcNew' ? 'soldier' : 'brute'], t.height, t.tint, t.weapon);
-  if (imported && t.model === 'bear') {
-    // The CC0 bear is static; retain contact combat and add a restrained
-    // breathing sway instead of pretending it has authored gait clips.
-    ch.update = (dt, time) => { ch.root.rotation.z = Math.sin(time * 2) * 0.025; };
-  }
   let x, z;
   for (let tries = 0; tries < 16; tries++) {
     const a = rand(0, TAU), d = rand(34, ARENA_R - 4);
@@ -1115,19 +1126,38 @@ function inPond(x, z) {
 }
 function createDragonModel(kind) {
   const evolved = false;
-  const model = MODELS.dragonNew;
+  const useAsh = !!MODELS.ashDragon;
+  const model = useAsh ? MODELS.ashDragon : MODELS.dragonNew;
   if (!model) return DragonFactory.create(kind);
-  const ch = makeCharacter(model, kind === 'wyrm' ? 7.6 : 6, null, null);
+  const ch = makeCharacter(model, kind === 'wyrm' ? 7.0 : 6, null, null);
   const palettes = {
     dragon: { Main: '#2e292e', Wings: '#181418', Belly: '#5c4b43', Claws: '#0d0b0d' },
     wyrm: { Main: '#e64c19', Wings: '#85201b', Belly: '#ffd064', Claws: '#361910' },
     ice: { Main: '#a9cee6', Wings: '#648eae', Belly: '#e3f4ff', Claws: '#283d54' },
   };
+  // Apply UV-matched Inferno / Ice dragon PBR reskins when reusing AshDragon.glb
+  const skin = useAsh && MODELS.dragonSkins && MODELS.dragonSkins[kind];
+  if (skin) {
+    ch.root.traverse(o => {
+      if (o.isMesh && o.material) {
+        const m = o.material.clone();
+        m.map = skin.map;
+        m.color.set(0xffffff);
+        if (skin.emissiveMap) {
+          m.emissiveMap = skin.emissiveMap;
+          m.emissive.setHex(skin.emissive);
+          m.emissiveIntensity = skin.emissiveIntensity;
+        }
+        m.needsUpdate = true;
+        o.material = m;
+      }
+    });
+  }
   // The exported GLB has unnamed materials; its four authored base colours
   // identify body, wings, belly and claws after toon conversion.
   const materialSlot = { '0c0203': 'Main', '030303': 'Wings',
     '533905': 'Belly', '020202': 'Claws' };
-  if (!evolved) ch.root.traverse(o => {
+  if (!evolved && !useAsh) ch.root.traverse(o => {
     if (o.isMesh && o.material?.color) {
       const name = materialSlot[o.material.color.getHexString()];
       if (palettes[kind][name]) o.material.color.set(palettes[kind][name]).convertSRGBToLinear();
@@ -1201,15 +1231,18 @@ function createDragonModel(kind) {
     idle:'CharacterArmature|Flying_Idle', attack:'CharacterArmature|Headbutt',
     hit:'CharacterArmature|HitReact', death:'CharacterArmature|Death',
     dash:'CharacterArmature|Fast_Flying'
+  } : useAsh ? {idle:'Dragon_Walk',attack:'Dragon_Attack',attackL:'Dragon_Attack_L',
+    fire:'Dragon_Fire',hit:'Dragon_Hit',death:'Dragon_Death',dash:'Dragon_Attack2'
   } : {idle:'Dragon_Flying',attack:'Dragon_Attack',hit:'Dragon_Hit',
     death:'Dragon_Death',dash:'Dragon_Attack2'};
   let remaining=0, pose='idle';
   playAction(ch,clips.idle);
   function react(name,duration){
-    const action=ch.actions[clips[name]];
+    const clipName = clips[name] && ch.actions[clips[name]] ? clips[name] : clips.attack;
+    const action=ch.actions[clipName];
     if(!action || pose==='death' || (name==='hit'&&remaining>0))return;
     pose=name;remaining=duration;
-    playAction(ch,clips[name],{loop:false,restart:true,fade:.07,speed:action.getClip().duration/duration});
+    playAction(ch,clipName,{loop:false,restart:true,fade:.07,speed:action.getClip().duration/duration});
   }
   function update(dt){
     ch.mixer.update(dt);
@@ -3463,14 +3496,19 @@ function update(dt) {
         ? angleTo(e.x,e.z,dash.targetX,dash.targetZ) : ang;
       e.rig.update(dt,state.time+e.bobPhase);
       if(GameProgress.tickFocus(e,dt))fireFocusBeam(e);
-      if(e.focusPhase==='charge'&&!e.beamWarned){e.beamWarned=true;AudioSys.bossWarn();}
+      if(e.focusPhase==='charge'&&!e.beamWarned){e.beamWarned=true;AudioSys.bossWarn();e.rig.react?.('fire',.95);}
       if(e.focusPhase==='idle')e.beamWarned=false;
       e.fireCd -= dt;
       e.canShoot=sight && d<40 && !vanishActive && !focusHold && (!dash||dash.phase==='waiting');
       if(!e.canShoot){e.fireCd=Math.max(.55,e.fireCd);e.charging=false;}
       if(e.fireCd<=.48 && !e.charging && e.canShoot){
         e.charging=true;
-        e.rig.react?.('attack',.76);
+        if(d < e.r + player.r + 3.2){
+          e._swipeLeft = !e._swipeLeft;
+          e.rig.react?.(e._swipeLeft ? 'attackL' : 'attack', .76);
+        } else {
+          e.rig.react?.('fire', .82);
+        }
       }
       if (sight && e.fireCd <= 0 && d < 40 && !vanishActive && !focusHold && (!dash || dash.phase === 'waiting')) {
         e.charging=false;

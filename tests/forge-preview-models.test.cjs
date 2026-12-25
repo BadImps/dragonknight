@@ -56,10 +56,12 @@ test('animated replacements include their gameplay clips; the bear is explicitly
     const names = data.animations.map(clip => clip.name);
     for (const clip of expected) assert.ok(names.includes(clip), `${filename}: ${clip}`);
   }
-  const bear = fs.readFileSync(path.join(root, '3d/models/fantasy/creatures/Bear.glb'));
+  const bear = fs.readFileSync(path.join(root, '3d/models/fantasy/creatures/GrizzlyBear.glb'));
   const bearData = JSON.parse(bear.toString('utf8', 20, 20 + bear.readUInt32LE(12)));
-  assert.equal(bearData.animations?.length || 0, 0);
-  assert.match(game, /t\.model === 'bear'[\s\S]*ch\.update =/);
+  const bearClips = (bearData.animations || []).map(clip => clip.name);
+  for (const clip of ['Bear_Idle', 'Bear_Walk', 'Bear_Attack', 'Bear_Death']) {
+    assert.ok(bearClips.includes(clip), `GrizzlyBear.glb: ${clip}`);
+  }
 });
 
 test('stronger, larger grey wolf and mutant variants spawn and appear in the Forge', () => {

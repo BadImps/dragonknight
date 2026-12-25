@@ -75,8 +75,8 @@ window.Toon = (() => {
 
   function toonMaterial(mat) {
     if (!mat || converted.has(mat)) return converted.get(mat);
-    // Basic/unlit materials (eyes, glow, projectiles) stay unlit.
-    if (mat.isMeshBasicMaterial || mat.isMeshToonMaterial) {
+    // Basic/unlit and custom GLSL shader materials (smoke, fire, glow, projectiles) stay unlit.
+    if (mat.isMeshBasicMaterial || mat.isMeshToonMaterial || mat.isShaderMaterial || mat.isRawShaderMaterial) {
       if (mat.isMeshToonMaterial && mat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile)
         mat.onBeforeCompile = edgeLight;
       converted.set(mat, mat); return mat;
