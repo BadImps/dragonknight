@@ -902,7 +902,7 @@ window.LobbyHome = (() => {
     $('btn-coop').onclick=actions.party;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
-    function skills(viewClass,viewSpec,viewPage='wheel',selectedKey='ult'){
+    function skills(viewSpec,viewPage='wheel',selectedKey='ult',forcePicker=false){
       const hero=Warband.selected();
       if(!hero){
         panel('Skills & Attributes');
@@ -910,26 +910,13 @@ window.LobbyHome = (() => {
         button('My Heroes',()=>{dialog.close();$('btn-new').click();}).className='done';
         return;
       }
-      const classIcons={classic:'shield',auric:'swords',auricf:'zap',scout:'star',sentinel:'book-open'};
-      const classIds=Object.keys(Chronicle.classes);
-      const activeClass=classIds.includes(viewClass)?viewClass:(Chronicle.classes[hero.loadout]?hero.loadout:'classic');
-      const isPreview=activeClass!==hero.loadout;
+      const activeClass=Chronicle.classes[hero.loadout]?hero.loadout:'classic';
       const specList=Chronicle.classSpecs(activeClass);
-      const heroSpec=Chronicle.specOf(hero);
-      const activeSpec=isPreview?Chronicle.specOf(activeClass,viewSpec):Chronicle.specOf(activeClass,viewSpec||heroSpec.id);
-      const activePage=['attributes','build'].includes(viewPage)?viewPage:'wheel';
       const baseNames=Chronicle.baseClassNames||{classic:'Knight',auric:'Reaver',auricf:'Rogue',scout:'Archer',sentinel:'Mage'};
+      const baseName=baseNames[activeClass]||'Knight';
       const rank=Warband.rank(hero.xp), level=rank.level;
       const free=Chronicle.budget(hero,level);
-      const bonuses=Chronicle.bonuses(hero,level);
-      const wallet=GameProgress.read();
-      panel(activeSpec.name+' · Talent Tree');
-
-      const wrap=document.createElement('section');
-      wrap.className='skills-panel';
-      wrap.style.setProperty('--spec-color',activeSpec.color);
-      const status=document.createElement('p');
-      status.className='skills-status';status.setAttribute('role','status');
+      const hasValidSpec=specList.some(s=>s.id===hero.spec);
 
       const syncLobby=()=>{
         if(!online)actions.refresh?.();
@@ -943,8 +930,78 @@ window.LobbyHome = (() => {
         }
       };
 
+      const chooseSpec=specId=>{
+        const latest=Warband.selected();
+        if(!latest)return;
+        const draft=JSON.parse(JSON.stringify(latest));
+        if(specList.some(s=>s.id===draft.spec)){
+          Chronicle.setSpec(draft,specId);
+        }else{
+          draft.spec=specId;
+        }
+        if(!Warband.save(draft))return;
+        syncLobby();
+        skills(specId,'wheel','ult',false);
+      };
+
+      // First-time WoW-style Specialization Selection screen (big 2-card collage).
+      if(!hasValidSpec||forcePicker){
+        panel('Choose '+baseName+' Specialization');
+        const pickerWrap=document.createElement('section');
+        pickerWrap.className='skills-panel spec-picker-panel';
+        const sub=document.createElement('p');
+        sub.className='spec-picker-sub';
+        sub.textContent=hero.name+' · Level '+level+' '+baseName+' — choose your path. You can switch anytime inside your Talent Tree.';
+        const grid=document.createElement('div');
+        grid.className='spec-picker';
+        for(const sp of specList){
+          const card=document.createElement('button');
+          card.type='button';
+          card.className='spec-choice';
+          card.dataset.chooseSpec=sp.id;
+          card.style.setProperty('--spec-color',sp.color);
+          const bgImg=document.createElement('img');
+          bgImg.className='spec-choice-bg';
+          bgImg.src='ui/lobby-assets/specs/'+sp.id+'.webp?v=2';
+          bgImg.alt='';
+          bgImg.setAttribute('aria-hidden','true');
+          const art=document.createElement('div');
+          art.className='spec-choice-art';
+          art.setAttribute('aria-hidden','true');
+          const info=document.createElement('div');
+          info.className='spec-choice-info';
+          const title=document.createElement('h3');title.textContent=sp.name;
+          const role=document.createElement('div');role.className='spec-choice-role';role.textContent=sp.role;
+          const ult=document.createElement('p');ult.className='spec-choice-ult';
+          ult.textContent='Ult: '+sp.ultName+' — '+sp.ultDesc;
+          const tal=document.createElement('span');tal.className='spec-choice-talent';
+          tal.textContent=sp.talent[0]+' · '+sp.talent[1];
+          const cta=document.createElement('span');cta.className='spec-choice-cta';
+          cta.textContent='Choose '+sp.name;
+          info.append(title,role,ult,tal,cta);
+          card.append(bgImg,art,info);
+          card.onclick=()=>chooseSpec(sp.id);
+          grid.append(card);
+        }
+        pickerWrap.append(sub,grid);
+        body.append(pickerWrap);
+        return;
+      }
+
+      const heroSpec=Chronicle.specOf(hero);
+      const activeSpec=specList.find(s=>s.id===viewSpec)||heroSpec;
+      const activePage=['attributes','build'].includes(viewPage)?viewPage:'wheel';
+      const bonuses=Chronicle.bonuses(hero,level);
+      const wallet=GameProgress.read();
+      panel(activeSpec.name+' · Talent Tree');
+
+      const wrap=document.createElement('section');
+      wrap.className='skills-panel';
+      wrap.style.setProperty('--spec-color',activeSpec.color);
+      const status=document.createElement('p');
+      status.className='skills-status';status.setAttribute('role','status');
+
       const learn=(key,keepPage=activePage,keepKey=selectedKey)=>{
-        if(isPreview)return;
         const latest=Warband.selected();
         if(!latest)return;
         const draft=JSON.parse(JSON.stringify(latest));
@@ -957,14 +1014,14 @@ window.LobbyHome = (() => {
           return;
         }
         syncLobby();
-        skills(activeClass,activeSpec.id,keepPage,keepKey);
+        skills(activeSpec.id,keepPage,keepKey,false);
       };
 
       const makeSpecBar=()=>{
         const specBar=document.createElement('div');
         specBar.className='skills-spec-bar';
         specBar.setAttribute('role','tablist');
-        specBar.setAttribute('aria-label','Class specializations');
+        specBar.setAttribute('aria-label',baseName+' specializations');
         for(const sp of specList){
           const sb=document.createElement('button');
           sb.type='button';
@@ -974,45 +1031,23 @@ window.LobbyHome = (() => {
           sb.style.setProperty('--spec-color',sp.color);
           sb.setAttribute('role','tab');
           sb.setAttribute('aria-pressed',String(isCurrent));
-          const pill=isPreview?(isCurrent?'Viewing':'Preview'):(sp.id===heroSpec.id?'Active':'Switch');
-          sb.innerHTML='<span class="spec-icon">'+icon(sp.icon||'star')+'</span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+pill+'</em>';
+          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':'Switch')+'</em>';
           sb.onclick=()=>{
-            if(isPreview||sp.id===heroSpec.id){skills(activeClass,sp.id,activePage,selectedKey);return;}
-            const latest=Warband.selected();
-            if(!latest)return;
-            const draft=JSON.parse(JSON.stringify(latest));
-            if(Chronicle.setSpec(draft,sp.id)){
-              if(!Warband.save(draft)){
-                status.textContent='Could not save specialization.';
-                return;
-              }
-              syncLobby();
-            }
-            skills(activeClass,sp.id,activePage,selectedKey);
+            if(sp.id===heroSpec.id){skills(sp.id,activePage,selectedKey,false);return;}
+            chooseSpec(sp.id);
           };
           specBar.append(sb);
         }
         return specBar;
       };
 
-      // Top bar: 5 base class tabs + 2-page switcher
+      // Top bar: current hero class badge + 3 zero-scroll page tabs (no other classes shown!)
       const topBar=document.createElement('div');
       topBar.className='skills-topbar';
 
-      const tabs=document.createElement('div');
-      tabs.className='skills-class-tabs';
-      tabs.setAttribute('role','tablist');
-      tabs.setAttribute('aria-label','Class talent trees');
-      for(const cid of classIds){
-        const tb=document.createElement('button');
-        tb.type='button';tb.className='class-tab'+(cid===hero.loadout?' is-hero':'');
-        tb.dataset.classTab=cid;
-        tb.setAttribute('role','tab');
-        tb.setAttribute('aria-pressed',String(cid===activeClass));
-        tb.innerHTML=icon(classIcons[cid]||'star')+'<span>'+(baseNames[cid]||Chronicle.classes[cid][0])+'</span>';
-        tb.onclick=()=>skills(cid,undefined,activePage,selectedKey);
-        tabs.append(tb);
-      }
+      const heroTag=document.createElement('div');
+      heroTag.className='skills-hero-tag';
+      heroTag.innerHTML='<img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+activeSpec.id+'.webp?v=4" alt=""><span>'+baseName+' · '+activeSpec.name+'</span>';
 
       const switchPage=nextPage=>{
         wheelPage.hidden=nextPage!=='wheel';
@@ -1027,8 +1062,8 @@ window.LobbyHome = (() => {
       pageTabs.setAttribute('role','tablist');
       pageTabs.setAttribute('aria-label','Skill tree pages');
       for(const [pid,label,badge] of [
-        ['wheel','Talent Wheel',!isPreview&&free.talents>0?free.talents:0],
-        ['attributes','Attributes',!isPreview&&free.attributes>0?free.attributes:0],
+        ['wheel','Talent Wheel',free.talents>0?free.talents:0],
+        ['attributes','Attributes',free.attributes>0?free.attributes:0],
         ['build','Build & Set',0]
       ]){
         const pb=document.createElement('button');
@@ -1040,7 +1075,7 @@ window.LobbyHome = (() => {
         pb.onclick=()=>switchPage(pid);
         pageTabs.append(pb);
       }
-      topBar.append(tabs,pageTabs);
+      topBar.append(heroTag,pageTabs);
       wrap.append(topBar);
 
       // Define all 10 wheel nodes (1 center + 3 inner trainable + 6 outer milestones)
@@ -1049,23 +1084,23 @@ window.LobbyHome = (() => {
           key:'ult',ring:'center',r:0,deg:0,
           icon:activeSpec.icon||'star',label:activeSpec.ultName,short:activeSpec.ultName,
           pill:'Lv 1',desc:activeSpec.ultDesc,
-          stateCls:!isPreview&&level>=1?'node-active':'node-locked',
-          stateLabel:!isPreview&&level>=1?'Active':'Lv 1',trainable:false
+          stateCls:level>=1?'node-active':'node-locked',
+          stateLabel:level>=1?'Active':'Lv 1',trainable:false
         },
         ...([
           ['class',activeSpec.talent[0],activeSpec.talent[1],activeSpec.icon||'star',-90],
           ['power',activeSpec.power[0],activeSpec.power[1],'flame',150],
           ['ward',activeSpec.ward[0],activeSpec.ward[1],'shield',30]
         ].map(([k,t,d,ic,deg])=>{
-          const n=isPreview?0:(hero.talents?.[k]||0);
+          const n=hero.talents?.[k]||0;
           const maxed=n>=5;
-          const canTrain=!isPreview&&free.talents>0&&!maxed;
+          const canTrain=free.talents>0&&!maxed;
           return {
             key:k,talent:k,ring:'inner',r:25.5,deg,
             icon:ic,label:t,short:t,
             pill:n+'/5',desc:d,
             stateCls:canTrain?'node-trainable':n>0?'node-active':'node-locked',
-            stateLabel:isPreview?'Preview':maxed?'Maxed':canTrain?'Trainable (+1)':'No skill pts',
+            stateLabel:maxed?'Maxed':canTrain?'Trainable (+1)':'No skill pts',
             trainable:canTrain
           };
         })),
@@ -1077,7 +1112,7 @@ window.LobbyHome = (() => {
           ['lv25','Sanctuary','Sanctuary','Casting your ultimate shields you for 2s.','shield',25,150],
           ['lv30',activeSpec.name+' Mastery','Mastery','+15% damage and max ultimate scaling (8×).','crown',30,210]
         ].map(([k,t,sh,d,ic,lv,deg])=>{
-          const active=!isPreview&&level>=lv;
+          const active=level>=lv;
           return {
             key:k,ring:'outer',r:41.5,deg,lv,
             icon:ic,label:t,short:sh,
@@ -1105,38 +1140,32 @@ window.LobbyHome = (() => {
       bg.className='wheel-bg';
       bg.setAttribute('aria-hidden','true');
 
-      // SVG spokes connecting center -> inner ring -> outer ring (built via innerHTML for mock DOM compatibility)
       const spokeSvgWrap=document.createElement('div');
       spokeSvgWrap.className='wheel-svg-wrap';
       const svgPt=(r,deg)=>{
         const rad=deg*Math.PI/180;
         return [+(200+r*Math.cos(rad)).toFixed(2),+(200+r*Math.sin(rad)).toFixed(2)];
       };
-      const innerActive=!isPreview&&level>=5;
+      const innerActive=level>=5;
       const lines=[];
-      // Inner 3 spokes from center
       for(const deg of [-90,150,30]){
         const [x2,y2]=svgPt(102,deg);
         lines.push('<line x1="200" y1="200" x2="'+x2+'" y2="'+y2+'" class="wheel-spoke'+(innerActive?' active':'')+'"/>');
       }
-      // Outer 6 spokes from inner ring to outer milestones
       const outerSpokes=[
         [-90,-90,5],[-90,-30,10],[30,30,15],[30,90,20],[150,150,25],[150,210,30]
       ];
       for(const [a1,a2,lv] of outerSpokes){
         const [x1,y1]=svgPt(102,a1);
         const [x2,y2]=svgPt(166,a2);
-        lines.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" class="wheel-spoke'+(!isPreview&&level>=lv?' active':'')+'"/>');
+        lines.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" class="wheel-spoke'+(level>=lv?' active':'')+'"/>');
       }
-      // Subtle center & inner gilded glow rings matching medallion art
       lines.push('<circle cx="200" cy="200" r="102" class="wheel-ring'+(innerActive?' active':'')+'"/>');
-      lines.push('<circle cx="200" cy="200" r="166" class="wheel-ring'+(!isPreview&&level>=30?' active':'')+'"/>');
-      lines.push('<circle cx="200" cy="200" r="48" class="wheel-ring'+(!isPreview&&level>=1?' active':'')+'"/>');
+      lines.push('<circle cx="200" cy="200" r="166" class="wheel-ring'+(level>=30?' active':'')+'"/>');
+      lines.push('<circle cx="200" cy="200" r="50" class="wheel-ring'+(level>=1?' active':'')+'"/>');
       spokeSvgWrap.innerHTML='<svg class="wheel-svg" viewBox="0 0 400 400" aria-hidden="true">'+lines.join('')+'</svg>';
-
       wheel.append(bg,spokeSvgWrap);
 
-      // Sidebar / portrait bottom controls
       const sidebar=document.createElement('aside');
       sidebar.className='wheel-sidebar';
 
@@ -1144,7 +1173,7 @@ window.LobbyHome = (() => {
       miniHead.className='skills-head wheel-head';
       const mhWho=document.createElement('div');
       const mhName=document.createElement('strong');mhName.textContent=hero.name;
-      const mhSub=document.createElement('small');mhSub.textContent='Lv '+level+' · '+heroSpec.name+(isPreview?' · Viewing '+activeSpec.name:'');
+      const mhSub=document.createElement('small');mhSub.textContent='Lv '+level+' · '+activeSpec.name;
       mhWho.append(mhName,mhSub);
       const mhBadges=document.createElement('div');mhBadges.className='skills-badges';
       mhBadges.innerHTML='<span>'+free.attributes+' attr</span><span>'+free.talents+' skill</span>';
@@ -1153,6 +1182,18 @@ window.LobbyHome = (() => {
       const wheelSpecBar=makeSpecBar();
       wheelSpecBar.classList.add('wheel-spec-bar');
 
+      const nodeArtMap={
+        ult:'icon-'+activeSpec.id,
+        class:'icon-'+activeSpec.id,
+        fullUlt:'icon-'+activeSpec.id,
+        power:'icon-node-offense',
+        ward:'icon-node-defense',
+        lv10:'icon-node-second-wind',
+        lv15:'icon-node-reprisal',
+        lv20:'icon-node-overcharge',
+        lv25:'icon-node-defense',
+        lv30:'icon-node-mastery'
+      };
       const inspector=document.createElement('div');
       inspector.className='wheel-inspector';
       const renderInspector=key=>{
@@ -1168,7 +1209,8 @@ window.LobbyHome = (() => {
         inspector.replaceChildren();
         const inspTop=document.createElement('div');inspTop.className='insp-top';
         const inspFrame=document.createElement('span');inspFrame.className='node-frame '+nd.stateCls;
-        inspFrame.innerHTML=icon(nd.icon)+'<span class="rank-pill">'+nd.pill+'</span>';
+        const inspArt=nodeArtMap[nd.key];
+        inspFrame.innerHTML=(inspArt?'<img class="spec-icon-img" src="ui/lobby-assets/specs/'+inspArt+'.webp?v=4" alt="">':icon(nd.icon))+'<span class="rank-pill">'+nd.pill+'</span>';
         const inspMeta=document.createElement('div');inspMeta.className='insp-meta';
         const inspTitle=document.createElement('b');inspTitle.textContent=nd.label;
         const inspState=document.createElement('small');inspState.textContent=nd.stateLabel;
@@ -1185,7 +1227,6 @@ window.LobbyHome = (() => {
         }
       };
 
-      const nodeButtons=[];
       for(const nd of nodeDefs){
         const rad=nd.deg*Math.PI/180;
         const lx=(50+nd.r*Math.cos(rad)).toFixed(3);
@@ -1200,7 +1241,9 @@ window.LobbyHome = (() => {
         b.setAttribute('aria-label',nd.label+' ('+nd.pill+'): '+nd.desc);
         b.style.left=lx+'%';
         b.style.top=ty+'%';
-        b.innerHTML='<span class="wn-circle">'+icon(nd.icon)+'<span class="rank-pill">'+nd.pill+'</span></span><span class="wn-label">'+nd.short+'</span>';
+        const artKey=nodeArtMap[nd.key];
+        const glyph=artKey?'<img class="wn-img" src="ui/lobby-assets/specs/'+artKey+'.webp?v=4" alt="">':icon(nd.icon);
+        b.innerHTML='<span class="wn-circle'+(artKey?' is-painted':'')+'">'+glyph+'<span class="rank-pill">'+nd.pill+'</span></span><span class="wn-label">'+nd.short+'</span>';
         b.onclick=()=>{
           if(nd.trainable){
             learn(nd.talent,'wheel',nd.key);
@@ -1208,13 +1251,8 @@ window.LobbyHome = (() => {
           }
           renderInspector(nd.key);
         };
-        nodeButtons.push(b);
         wheel.append(b);
       }
-
-      const previewNote=document.createElement('p');
-      previewNote.className='skills-preview-note';
-      previewNote.textContent='Previewing '+activeSpec.name+' — switch to '+heroSpec.name+' to spend points.';
 
       const wheelActions=document.createElement('div');
       wheelActions.className='wheel-actions';
@@ -1222,20 +1260,21 @@ window.LobbyHome = (() => {
       toAttrs.type='button';toAttrs.className='wheel-page-link';
       toAttrs.textContent='Attributes →';
       toAttrs.onclick=()=>switchPage('attributes');
+      const openPickerBtn=document.createElement('button');
+      openPickerBtn.type='button';openPickerBtn.className='wheel-spec-btn';
+      openPickerBtn.textContent='Specs';
+      openPickerBtn.onclick=()=>skills(activeSpec.id,'wheel',currentKey,true);
       const done1=document.createElement('button');
       done1.type='button';done1.className='done';done1.textContent='Done';
       done1.onclick=()=>dialog.close();
-      wheelActions.append(toAttrs,done1);
+      wheelActions.append(toAttrs,openPickerBtn,done1);
 
-      sidebar.append(miniHead,wheelSpecBar);
-      if(isPreview)sidebar.append(previewNote);
-      sidebar.append(inspector,wheelActions);
+      sidebar.append(miniHead,wheelSpecBar,inspector,wheelActions);
       renderInspector(currentKey);
-
       stageWrap.append(wheel);
       wheelPage.append(stageWrap,sidebar);
 
-      // Page 2: Attributes & Mastery
+      // Page 2: Attributes
       const attrsPage=document.createElement('div');
       attrsPage.className='skills-page-attrs';
       attrsPage.hidden=activePage!=='attributes';
@@ -1243,36 +1282,29 @@ window.LobbyHome = (() => {
       const head2=document.createElement('div');head2.className='skills-head';
       const who2=document.createElement('div');
       const who2Name=document.createElement('strong');who2Name.textContent=hero.name;
-      const who2Sub=document.createElement('small');who2Sub.textContent='Level '+level+' · '+heroSpec.name+(isPreview?' · Viewing '+activeSpec.name:'');
+      const who2Sub=document.createElement('small');who2Sub.textContent='Level '+level+' · '+activeSpec.name;
       who2.append(who2Name,who2Sub);
       const badges2=document.createElement('div');badges2.className='skills-badges';
       badges2.innerHTML='<span>'+free.attributes+' attr pt'+(free.attributes===1?'':'s')+'</span><span>'+free.talents+' skill pt'+(free.talents===1?'':'s')+'</span>';
       head2.append(who2,badges2);
       attrsPage.append(head2,makeSpecBar());
-      if(isPreview){
-        const pn2=document.createElement('p');
-        pn2.className='skills-preview-note';
-        pn2.textContent='Previewing '+activeSpec.name+' — switch to '+heroSpec.name+' to spend points.';
-        attrsPage.append(pn2);
-      }
 
-      // 4-column Attribute Symbol Table
       const attrSec=document.createElement('div');attrSec.className='skills-section';
       attrSec.innerHTML='<h3>Attributes <span>'+free.attributes+' available · 1 per level after Lv 1</span></h3>';
       const attrTable=document.createElement('div');attrTable.className='attr-table';
-      for(const [key,title,desc,cap,sym] of [
-        ['strength','Strength','+2 DMG',0,'swords'],
-        ['vitality','Vitality','+12 HP',0,'heart'],
-        ['agility','Agility','+2% SPD',25,'zap'],
-        ['focus','Intelligence','−2% CD',25,'book-open']
+      for(const [key,title,desc,cap,artFile] of [
+        ['strength','Strength','+2 DMG',0,'icon-node-strength'],
+        ['vitality','Vitality','+12 HP',0,'icon-node-vitality'],
+        ['agility','Agility','+2% SPD',25,'icon-node-agility'],
+        ['focus','Intelligence','−2% CD',25,'icon-node-intelligence']
       ]){
-        const n=isPreview?0:(hero.attributes?.[key]||0);
+        const n=hero.attributes?.[key]||0;
         const maxed=cap>0&&n>=cap;
         const b=document.createElement('button');
         b.type='button';b.className='attr-cell';
         b.dataset.stat=key;
-        b.disabled=isPreview||!free.attributes||maxed;
-        b.innerHTML='<span class="node-frame">'+icon(sym)+'<span class="rank-pill">'+(cap?n+'/'+cap:n)+'</span></span><b>'+title+'</b><small>'+desc+'</small>';
+        b.disabled=!free.attributes||maxed;
+        b.innerHTML='<span class="node-frame is-painted"><img class="spec-icon-img" src="ui/lobby-assets/specs/'+artFile+'.webp?v=4" alt=""><span class="rank-pill">'+(cap?n+'/'+cap:n)+'</span></span><b>'+title+'</b><small>'+desc+'</small>';
         b.onclick=()=>learn(key,'attributes',currentKey);
         attrTable.append(b);
       }
@@ -1284,21 +1316,21 @@ window.LobbyHome = (() => {
       backBtn.onclick=()=>switchPage('wheel');
       const retrain=document.createElement('button');retrain.type='button';
       retrain.textContent='Retrain · 250g';
-      retrain.disabled=isPreview||wallet.coins<250||!spentAny;
+      retrain.disabled=wallet.coins<250||!spentAny;
       retrain.onclick=()=>{
         const latest=Warband.selected();
-        if(!latest||isPreview)return;
+        if(!latest)return;
         const next=Chronicle.commit(latest,GameProgress.read(),d=>{d.attributes={};d.talents={};if(d.specTalents)d.specTalents[activeSpec.id]={};return 250;},Warband.save,GameProgress);
         if(!next){status.textContent='Need 250 gold to retrain points.';return;}
         syncLobby();
-        skills(activeClass,activeSpec.id,'attributes',currentKey);
+        skills(activeSpec.id,'attributes',currentKey,false);
       };
       const done2=document.createElement('button');done2.type='button';done2.className='done';done2.textContent='Done';
       done2.onclick=()=>dialog.close();
       actionsRow.append(backBtn,retrain,done2);
       attrsPage.append(status,actionsRow);
 
-      // Page 3: Build & Set (zero-scroll summary)
+      // Page 3: Build & Set
       const buildPage=document.createElement('div');
       buildPage.className='skills-page-build';
       buildPage.hidden=activePage!=='build';
@@ -1306,18 +1338,12 @@ window.LobbyHome = (() => {
       const head3=document.createElement('div');head3.className='skills-head';
       const who3=document.createElement('div');
       const who3Name=document.createElement('strong');who3Name.textContent=hero.name;
-      const who3Sub=document.createElement('small');who3Sub.textContent='Level '+level+' · '+heroSpec.name+(isPreview?' · Viewing '+activeSpec.name:'');
+      const who3Sub=document.createElement('small');who3Sub.textContent='Level '+level+' · '+activeSpec.name;
       who3.append(who3Name,who3Sub);
       const badges3=document.createElement('div');badges3.className='skills-badges';
       badges3.innerHTML='<span>'+free.attributes+' attr pt'+(free.attributes===1?'':'s')+'</span><span>'+free.talents+' skill pt'+(free.talents===1?'':'s')+'</span>';
       head3.append(who3,badges3);
       buildPage.append(head3);
-      if(isPreview){
-        const pn3=document.createElement('p');
-        pn3.className='skills-preview-note';
-        pn3.textContent='Previewing '+activeSpec.name+' — switch to '+heroSpec.name+' to spend points.';
-        buildPage.append(pn3);
-      }
 
       const summaryGrid=document.createElement('div');
       summaryGrid.className='attrs-summary-grid';
@@ -1325,7 +1351,7 @@ window.LobbyHome = (() => {
       const ultCard=document.createElement('div');
       ultCard.className='summary-card';
       const ultHead=document.createElement('div');ultHead.className='summary-title';
-      ultHead.innerHTML=icon(activeSpec.icon||'star')+'<b>'+activeSpec.name+' · '+activeSpec.ultName+'</b>';
+      ultHead.innerHTML='<img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+activeSpec.id+'.webp?v=4" alt=""><b>'+activeSpec.name+' · '+activeSpec.ultName+'</b>';
       const ultP=document.createElement('p');ultP.textContent=activeSpec.ultDesc;
       ultCard.append(ultHead,ultP);
 
@@ -1342,11 +1368,11 @@ window.LobbyHome = (() => {
       ];
       if(bonuses.lifesteal>0)rows.push(['Lifesteal',Math.round(bonuses.lifesteal*100)+'%']);
       if(bonuses.burn>0)rows.push(['Burn DMG','+'+bonuses.burn+'/s']);
-      statCard.innerHTML='<div class="summary-title">'+icon('swords')+'<b>Active Build Bonuses</b></div><div class="bonus-pills">'+rows.map(([k,v])=>'<span><small>'+k+'</small><b>'+v+'</b></span>').join('')+'</div>';
+      statCard.innerHTML='<div class="summary-title"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-node-build-bonuses.webp?v=4" alt=""><b>Active Build Bonuses</b></div><div class="bonus-pills">'+rows.map(([k,v])=>'<span><small>'+k+'</small><b>'+v+'</b></span>').join('')+'</div>';
 
       const setCard=document.createElement('div');
       setCard.className='summary-card'+(bonuses.set?' is-active':'');
-      setCard.innerHTML='<div class="summary-title">'+icon('sparkles')+'<b>Elemental Set (3 pc)</b><em>'+(bonuses.set?'Active':'Inactive')+'</em></div><p>Equip 3 matching legendary items of one element for +20% damage.</p>';
+      setCard.innerHTML='<div class="summary-title"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-node-elemental-set.webp?v=4" alt=""><b>Elemental Set (3 pc)</b><em>'+(bonuses.set?'Active':'Inactive')+'</em></div><p>Equip 3 matching legendary items of one element for +20% damage.</p>';
 
       summaryGrid.append(ultCard,statCard,setCard);
       buildPage.append(summaryGrid);

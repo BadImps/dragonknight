@@ -191,6 +191,19 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .daily-hub{max-height:42dvh}
 }
 
+.home-dialog[open]:has(.skills-panel) .home-heading{
+ padding:6px 14px 8px;margin-bottom:8px;border-radius:10px;
+ background:linear-gradient(180deg,#443122ee,#201711f5);
+ border:2px solid #9d7438;
+ box-shadow:inset 0 1px 0 #ffe4a144,0 4px 12px #000000bb;
+}
+.home-dialog[open]:has(.skills-panel) #home-close{
+ width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#a63c28,#571910 70%,#2a0b07);
+ border:2px solid #d4a353;color:#ffecc0;
+ box-shadow:inset 0 1px 2px #ffb89966,0 2px 6px #000000cc;
+}
 .home-dialog[open]:has(.skills-panel) .home-body{overflow-y:auto;padding:12px}
 .skills-panel{display:grid;gap:12px;max-width:760px;margin:0 auto;width:100%}
 .skills-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #d5a96a77;border-radius:14px;background:linear-gradient(150deg,#3d2a42ee,#1a1224f5)}
@@ -294,6 +307,19 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
 }
 
 /* ===== 2-Page Exact-Fit Circular Talent Wheel & Attributes Page ===== */
+.home-dialog[open]:has(.skills-panel) .home-heading{
+ padding:6px 14px 8px;margin-bottom:8px;border-radius:10px;
+ background:linear-gradient(180deg,#443122ee,#201711f5);
+ border:2px solid #9d7438;
+ box-shadow:inset 0 1px 0 #ffe4a144,0 4px 12px #000000bb;
+}
+.home-dialog[open]:has(.skills-panel) #home-close{
+ width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#a63c28,#571910 70%,#2a0b07);
+ border:2px solid #d4a353;color:#ffecc0;
+ box-shadow:inset 0 1px 2px #ffb89966,0 2px 6px #000000cc;
+}
 .home-dialog[open]:has(.skills-panel) .home-body{
  overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr);padding:10px 12px;
  min-width:0;min-height:0;
@@ -343,7 +369,7 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
 }
 .wheel-bg{
  position:absolute;inset:0;border-radius:50%;
- background:url('lobby-assets/talent-wheel-bg.png?v=1') center/100% 100% no-repeat;
+ background:url('lobby-assets/talent-wheel-bg.png?v=2') center/100% 100% no-repeat;
  box-shadow:0 0 34px color-mix(in srgb,var(--spec-color,#ffd36a) 26%,transparent),0 8px 26px #07020dcc;
  pointer-events:none;
 }
@@ -466,7 +492,20 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .home-dialog[open]:has(.skills-panel){padding:8px 8px 10px;width:100vw;max-width:100vw;overflow:hidden}
  .home-dialog[open]:has(.skills-panel) .home-heading{padding:0 0 6px}
  .home-dialog[open]:has(.skills-panel) h2{font-size:18px}
- .home-dialog[open]:has(.skills-panel) .home-body{padding:8px;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+ .home-dialog[open]:has(.skills-panel) .home-heading{
+ padding:6px 14px 8px;margin-bottom:8px;border-radius:10px;
+ background:linear-gradient(180deg,#443122ee,#201711f5);
+ border:2px solid #9d7438;
+ box-shadow:inset 0 1px 0 #ffe4a144,0 4px 12px #000000bb;
+}
+.home-dialog[open]:has(.skills-panel) #home-close{
+ width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#a63c28,#571910 70%,#2a0b07);
+ border:2px solid #d4a353;color:#ffecc0;
+ box-shadow:inset 0 1px 2px #ffb89966,0 2px 6px #000000cc;
+}
+.home-dialog[open]:has(.skills-panel) .home-body{padding:8px;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
  .home-dialog[open]:has(.skills-panel) .skills-panel{min-width:0;max-width:100%;overflow:hidden}
  .home-dialog[open]:has(.skills-panel) .skills-topbar{gap:5px;min-width:0;width:100%}
  .home-dialog[open]:has(.skills-panel) .skills-topbar .skills-class-tabs{flex-basis:100%;gap:3px;min-width:0;width:100%}
@@ -564,7 +603,20 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .home-dialog[open]:has(.skills-panel){padding:6px 10px 8px}
  .home-dialog[open]:has(.skills-panel) .home-heading{padding:0 0 4px}
  .home-dialog[open]:has(.skills-panel) h2{font-size:17px}
- .home-dialog[open]:has(.skills-panel) .home-body{padding:6px 8px}
+ .home-dialog[open]:has(.skills-panel) .home-heading{
+ padding:6px 14px 8px;margin-bottom:8px;border-radius:10px;
+ background:linear-gradient(180deg,#443122ee,#201711f5);
+ border:2px solid #9d7438;
+ box-shadow:inset 0 1px 0 #ffe4a144,0 4px 12px #000000bb;
+}
+.home-dialog[open]:has(.skills-panel) #home-close{
+ width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#a63c28,#571910 70%,#2a0b07);
+ border:2px solid #d4a353;color:#ffecc0;
+ box-shadow:inset 0 1px 2px #ffb89966,0 2px 6px #000000cc;
+}
+.home-dialog[open]:has(.skills-panel) .home-body{padding:6px 8px}
  .skills-panel{gap:5px}
  .skills-topbar{gap:5px;flex-wrap:nowrap}
  .skills-topbar .skills-class-tabs{flex:1 1 auto;gap:4px}
@@ -631,4 +683,388 @@ button .shop-art{float:left;margin-right:10px;width:32px;height:32px}
  .skills-page-attrs .skills-actions,.skills-page-build .skills-actions{grid-template-columns:auto 1fr auto;gap:5px}
  .home-dialog[open] .skills-page-attrs .skills-actions button,
  .home-dialog[open] .skills-page-build .skills-actions button{min-height:34px;padding:5px 8px;font-size:11.5px}
+}
+
+/* WoW-style first-time 2-card Specialization Collage Picker */
+.spec-picker-panel{grid-template-rows:auto minmax(0,1fr);gap:10px}
+.spec-picker-sub{margin:0;text-align:center;color:#e3d2ef;font-size:13px}
+.spec-picker{
+ min-height:0;height:100%;display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;overflow:hidden;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-choice{
+ position:relative;display:flex;flex-direction:column;justify-content:space-between;
+ min-height:0;min-width:0;width:100%;height:100%;padding:0;overflow:hidden;
+ border-radius:18px;text-align:left;cursor:pointer;
+ border:2px solid color-mix(in srgb,var(--spec-color,#ffd36a) 72%,#c99c58);
+ background:#160d20;
+ box-shadow:0 8px 26px #06020bcc,inset 0 0 0 1px #ffffff1f;
+ transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-choice:hover{
+ transform:translateY(-3px);
+ border-color:var(--spec-color,#ffd36a);
+ box-shadow:0 0 28px color-mix(in srgb,var(--spec-color,#ffd36a) 45%,transparent),0 10px 28px #06020bdd;
+}
+.spec-choice-bg{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;
+ pointer-events:none;z-index:0;
+}
+.spec-choice-art{
+ position:relative;z-index:1;
+ flex:1 1 auto;min-height:0;pointer-events:none;
+}
+.spec-icon{overflow:hidden;padding:0;background:#1a1224;box-sizing:border-box}
+.spec-icon-img{width:100%;height:100%;display:block;object-fit:cover;object-position:center;border-radius:50%}
+.skills-hero-tag .spec-icon-img{width:22px;height:22px;border-radius:50%;flex:none;border:1px solid var(--spec-color,#ffd36a)}
+.wn-circle.is-painted{overflow:visible;padding:0;box-sizing:border-box}
+.wn-img{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;object-position:center}
+.spec-choice-emblem{
+ display:flex;align-items:center;justify-content:center;
+ width:clamp(140px,26vmin,220px);height:clamp(140px,26vmin,220px);
+ border-radius:50%;
+ color:var(--spec-color,#ffd36a);
+ background:radial-gradient(circle,color-mix(in srgb,var(--spec-color,#ffd36a) 22%,transparent) 0%,transparent 72%);
+ filter:drop-shadow(0 0 28px color-mix(in srgb,var(--spec-color,#ffd36a) 90%,transparent));
+}
+.home-dialog[open]:has(.skills-panel) .spec-choice-emblem svg{
+ width:clamp(104px,19vmin,164px) !important;height:clamp(104px,19vmin,164px) !important;
+ display:block;flex:none;
+}
+.spec-choice-info{
+ position:relative;z-index:1;
+ flex:none;display:grid;gap:6px;padding:16px 20px 18px;
+ background:linear-gradient(180deg,transparent 0%,#12091be8 28%,#0e0716f7 100%);
+}
+.spec-choice-info h3{
+ margin:0;font:800 clamp(22px,3vw,34px)/1.05 LobbyDisplay,serif;
+ color:#fff2d4;text-shadow:0 2px 12px color-mix(in srgb,var(--spec-color,#ffd36a) 65%,#000);
+}
+.spec-choice-role{
+ font-size:12px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;
+ color:var(--spec-color,#ffd36a);
+}
+.spec-choice-ult{
+ margin:2px 0 0;font-size:clamp(12px,1.5vw,14px);line-height:1.38;color:#ede0f5;
+}
+.spec-choice-talent{
+ display:inline-block;justify-self:start;padding:4px 10px;border-radius:999px;
+ background:#1d1229dd;border:1px solid color-mix(in srgb,var(--spec-color,#ffd36a) 55%,#96729e);
+ color:#ffe7b5;font-size:11.5px;font-weight:700;
+}
+.spec-choice-cta{
+ margin-top:6px;display:block;width:100%;box-sizing:border-box;
+ padding:10px 14px;border-radius:12px;text-align:center;
+ font:800 13px LobbyUI,sans-serif;letter-spacing:.4px;text-transform:uppercase;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--spec-color,#ffd36a) 88%,#fff),var(--spec-color,#ffd36a));
+ color:#1f0f1d;box-shadow:0 4px 14px color-mix(in srgb,var(--spec-color,#ffd36a) 35%,transparent);
+}
+
+/* Current hero class pill replacing the removed 5-class preview tabs */
+.skills-hero-tag{
+ display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:4px 12px;
+ border-radius:10px;background:#241830;border:1px solid color-mix(in srgb,var(--spec-color,#ffd36a) 65%,#bc925e);
+ color:#ffe9bc;font:700 13px LobbyDisplay,serif;letter-spacing:.3px;
+}
+.skills-hero-tag svg{width:18px;height:18px;color:var(--spec-color,#ffd36a);flex:none}
+.wheel-actions{grid-template-columns:minmax(0,1fr) auto auto}
+.home-dialog[open] button.wheel-spec-btn{min-height:36px;padding:6px 10px;font-size:12px;font-weight:700}
+
+@media(orientation:portrait){
+ .spec-picker{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
+ .spec-choice-art{padding:10px 12px 2px}
+ .spec-choice-emblem{width:clamp(68px,18vw,108px);height:clamp(68px,18vw,108px)}
+ .spec-choice-info{padding:8px 14px 12px;gap:4px}
+ .spec-choice-info h3{font-size:20px}
+ .spec-choice-ult{font-size:11.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .spec-choice-cta{padding:7px 10px;font-size:12px}
+ .skills-hero-tag{width:100%;justify-content:center;min-height:28px;font-size:12px;box-sizing:border-box}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .spec-picker-sub{font-size:11px}
+ .spec-picker{gap:10px}
+ .spec-choice-art{padding:8px 12px 2px}
+ .spec-choice-emblem{width:clamp(64px,18vh,104px);height:clamp(64px,18vh,104px)}
+ .spec-choice-info{padding:8px 14px 10px;gap:4px}
+ .spec-choice-info h3{font-size:20px}
+ .spec-choice-role{font-size:10.5px}
+ .spec-choice-ult{font-size:11px;line-height:1.22}
+ .spec-choice-talent{font-size:10px;padding:2px 8px}
+ .spec-choice-cta{margin-top:2px;padding:6px 10px;font-size:11.5px}
+ .skills-hero-tag{min-height:28px;padding:3px 9px;font-size:11.5px}
+ .home-dialog[open] button.wheel-spec-btn{min-height:30px;padding:4px 8px;font-size:11px}
+}
+
+/* =====================================================================
+   Dragonknight Twilight Plum-Obsidian & Antique Gold Carved Theme
+   ===================================================================== */
+.home-dialog[open]:has(.skills-panel){
+ background:
+  radial-gradient(ellipse at 50% 0%,#52325c55 0%,transparent 58%),
+  linear-gradient(180deg,#211124a8,#160d20e8),
+  url('lobby-background.jpg') center/cover;
+}
+.home-dialog[open]:has(.skills-panel) .home-heading{
+ padding:6px 14px 8px;margin-bottom:8px;border-radius:12px;
+ background:linear-gradient(180deg,#3d2a44ee,#20142af5);
+ border:2px solid #c6965e;
+ box-shadow:inset 0 1px 0 #ffe4a144,0 4px 14px #100818bb;
+}
+.home-dialog[open]:has(.skills-panel) .home-heading h2{
+ font-family:LobbyDisplay,serif;letter-spacing:.07em;text-transform:uppercase;
+ background:linear-gradient(180deg,#fff3c8 0%,#ffd77a 58%,#c98c3a 100%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 2px 3px #140818dd);
+}
+.home-dialog[open]:has(.skills-panel) #home-close{
+ width:34px;height:34px;min-width:34px;min-height:34px;padding:0;
+ border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#a33c4b,#551928 70%,#2a0b15);
+ border:2px solid #e0ad63;color:#ffefd6;
+ box-shadow:inset 0 1px 2px #ffb8c266,0 2px 6px #0f0716cc;
+}
+.home-dialog[open]:has(.skills-panel) .home-body{
+ background:
+  radial-gradient(circle at 30% 20%,#382442cc 0%,#1d1428f2 65%,#130c1cf6 100%);
+ border:2px solid #c6965e;
+ box-shadow:
+  inset 0 0 0 1px #ffefd633,
+  inset 0 0 28px #0a041099,
+  0 10px 30px #0d0614cc;
+ border-radius:16px;
+}
+
+/* Carved metallic hero badge & page tabs */
+.skills-hero-tag{
+ background:linear-gradient(180deg,#3d2945,#1e1428);
+ border:2px solid #bc925e;
+ box-shadow:inset 0 1px 0 #ffe4a144,inset 0 -2px 4px #0b0512aa,0 2px 8px #0d061499;
+ border-radius:10px;color:#ffeac0;
+}
+.skills-hero-tag .spec-icon-img{
+ border:1.5px solid #e6b85c;box-shadow:0 0 8px color-mix(in srgb,var(--spec-color,#ffd36a) 55%,transparent);
+}
+.home-dialog[open]:has(.skills-panel) button.page-tab{
+ background:linear-gradient(180deg,#35243d,#1c1324);
+ border:2px solid #8a6a8c;border-radius:10px;color:#dfcce8;
+ font-family:LobbyDisplay,serif;letter-spacing:.04em;text-transform:uppercase;
+ box-shadow:inset 0 1px 0 #ffe3a826,inset 0 -2px 3px #0c061299,0 2px 5px #0d061488;
+}
+.home-dialog[open]:has(.skills-panel) button.page-tab[aria-pressed="true"]{
+ background:linear-gradient(180deg,#52365c 0%,#261830 100%);
+ border-color:#f0be5e;color:#fff2cc;
+ box-shadow:inset 0 1px 0 #fff0bc77,0 0 12px color-mix(in srgb,var(--spec-color,#ffd36a) 45%,transparent);
+}
+.page-tab b{
+ background:linear-gradient(180deg,#ffe484,#e39a40);
+ color:#2b1518;border:1px solid #fff2be;
+ box-shadow:0 1px 4px #0c0612bb;
+}
+
+/* Concentric Carved Talent Wheel nodes */
+.wheel-bg{
+ filter:contrast(1.04) saturate(1.08);
+ box-shadow:
+  0 0 0 3px #9e733b,
+  0 0 0 5px #1a1022,
+  0 0 32px color-mix(in srgb,var(--spec-color,#ffd36a) 30%,transparent),
+  0 10px 30px #0a0410dd;
+}
+.wheel-spoke{stroke:#a7805277;stroke-width:2.5}
+.wheel-spoke.active{
+ stroke:var(--spec-color,#ffd36a);stroke-width:3.2;
+ filter:drop-shadow(0 0 5px var(--spec-color,#ffd36a));
+}
+.wheel-ring{stroke:#c6965e44}
+.wheel-ring.active{stroke:color-mix(in srgb,var(--spec-color,#ffd36a) 72%,#fff0be)}
+
+.wn-circle{
+ box-sizing:border-box;overflow:visible;padding:0;
+ background:radial-gradient(circle at 32% 24%,#4a3454,#1c1324 72%,#100916);
+ border:3px solid #8c6e91;
+ box-shadow:
+  inset 0 2px 3px #ffffff33,
+  inset 0 -3px 6px #090410cc,
+  0 0 0 1.5px #160c20,
+  0 5px 12px #090410cc;
+ color:#f2e2c8;
+}
+.wn-circle svg{
+ filter:drop-shadow(0 2px 2px #090410dd);
+}
+.wheel-node.node-active .wn-circle{
+ border-color:#5ef09c;
+ background:radial-gradient(circle at 32% 24%,#2d5c46,#12241d 72%,#0a1410);
+ color:#c2ffdc;
+ box-shadow:
+  inset 0 2px 3px #b6ffd655,
+  inset 0 -3px 6px #000000bb,
+  0 0 0 1.5px #183d29,
+  0 0 16px #3ee38266,
+  0 5px 12px #090410cc;
+}
+.wheel-node.node-center.node-active .wn-circle{
+ border:3.5px solid #f0be5e;
+ box-shadow:
+  inset 0 0 0 1.5px #fff2c466,
+  0 0 0 2px #523816,
+  0 0 26px color-mix(in srgb,var(--spec-color,#ffd36a) 75%,transparent),
+  0 6px 16px #090410ee;
+}
+.wheel-node.node-trainable .wn-circle{
+ border-color:#ffcf52;
+ background:radial-gradient(circle at 32% 24%,#6e4b2a,#2b1c1c 72%,#140d14);
+ color:#ffebb0;
+ box-shadow:
+  inset 0 2px 3px #fff0b866,
+  inset 0 -3px 6px #000000bb,
+  0 0 0 1.5px #4a3110,
+  0 0 16px #ffbe3d88,
+  0 5px 12px #090410cc;
+}
+.wheel-node.node-locked .wn-circle{
+ border-color:#74607d;
+ background:radial-gradient(circle at 32% 24%,#382c40,#1c1522 72%,#100b15);
+ color:#b0a0ba;filter:saturate(.45);opacity:.86;
+}
+.wheel-node.is-selected .wn-circle{
+ box-shadow:
+  0 0 0 2.5px #fff0bd,
+  0 0 22px var(--spec-color,#ffd36a),
+  0 6px 16px #090410ee;
+}
+.wheel-node .rank-pill{
+ background:linear-gradient(180deg,#30203a,#140d1b);
+ border:1.5px solid #d4a353;color:#ffe299;
+ box-shadow:0 2px 4px #090410dd;
+}
+.wheel-node.node-active .rank-pill{
+ border-color:#5ef09c;color:#b8ffd6;
+}
+.wn-label{
+ background:linear-gradient(180deg,#281a32f5,#130c1bf5);
+ border:1.5px solid #b98a4a;border-radius:6px;
+ color:#ffebd0;font-family:LobbyDisplay,serif;letter-spacing:.03em;
+ box-shadow:0 2px 6px #090410ee;
+}
+.wheel-node.is-selected .wn-label{border-color:#f0be5e;color:#fff5d6}
+
+/* Dragonknight Sidebar plaques */
+.home-dialog[open]:has(.skills-panel) .skills-head{
+ background:linear-gradient(180deg,#392642,#1d1326);
+ border:2px solid #b98a4a;border-radius:12px;
+ box-shadow:inset 0 1px 0 #ffe4a133,0 4px 10px #0b051299;
+}
+.home-dialog[open]:has(.skills-panel) .skills-head strong{color:#ffe29e;font-family:LobbyDisplay,serif}
+.home-dialog[open]:has(.skills-panel) .skills-badges span{
+ background:linear-gradient(180deg,#442c44,#201428);
+ border:1.5px solid #d4a353;color:#ffe6a2;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-card{
+ background:linear-gradient(180deg,#31203b,#191122);
+ border:2px solid #7f6089;border-radius:12px;
+ box-shadow:inset 0 1px 0 #ffe2a422,0 3px 8px #0b051299;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-card.is-active{
+ background:linear-gradient(180deg,#462e4e,#21152c);
+ border-color:var(--spec-color,#f0be5e);
+ box-shadow:inset 0 1px 0 #ffe9b544,0 0 14px color-mix(in srgb,var(--spec-color,#f0be5e) 38%,transparent);
+}
+.home-dialog[open]:has(.skills-panel) .spec-icon{
+ border:2px solid #c6965e;
+ box-shadow:inset 0 0 6px #0b0512cc,0 0 8px color-mix(in srgb,var(--spec-color,#ffd36a) 35%,transparent);
+}
+.home-dialog[open]:has(.skills-panel) .spec-card em{
+ background:#281b32;border:1px solid #8a6a8c;color:#e0cee9;border-radius:6px;
+}
+.home-dialog[open]:has(.skills-panel) .spec-card.is-active em{
+ background:linear-gradient(180deg,color-mix(in srgb,var(--spec-color,#ffd36a) 90%,#fff),var(--spec-color,#ffd36a));
+ color:#231120;border-color:#fff2c688;
+}
+.wheel-inspector{
+ background:linear-gradient(180deg,#32213cf5,#171020f8);
+ border:2px solid #c6965e;border-radius:12px;
+ box-shadow:inset 0 0 0 1px #ffefd626,inset 0 0 18px #0a041088,0 5px 14px #0a0410aa;
+}
+.wheel-inspector .node-frame{
+ box-sizing:border-box;border:2.5px solid #d4a353;border-radius:50%;overflow:visible;padding:0;
+ background:radial-gradient(circle at 30% 25%,#463052,#191120);
+ box-shadow:inset 0 1px 2px #fff2be33,0 3px 8px #090410bb;
+}
+.wheel-inspector .node-frame svg{filter:drop-shadow(0 2px 2px #090410dd)}
+.insp-meta b{color:#ffe29e;font-family:LobbyDisplay,serif;letter-spacing:.04em}
+.insp-meta small{color:#6dffb0}
+.insp-desc{color:#eee0f5}
+
+/* Dragonknight Attribute Sockets & Build/Set Plaques */
+.home-dialog[open]:has(.skills-panel) .attr-table{
+ background:linear-gradient(180deg,#25182e,#140d1b);
+ border:2px solid #b98a4a;border-radius:14px;
+ box-shadow:inset 0 0 18px #0a0410aa;
+}
+.home-dialog[open]:has(.skills-panel) button.attr-cell{
+ background:linear-gradient(180deg,#362440,#191122);
+ border:2px solid #8a6a8c;border-radius:12px;
+ box-shadow:inset 0 1px 0 #ffe3a826,0 4px 10px #0b051299;
+}
+.home-dialog[open]:has(.skills-panel) button.attr-cell:not(:disabled){
+ border-color:#f0be5e;
+ box-shadow:inset 0 1px 0 #fff0bd55,0 0 14px #ffb83044;
+}
+.home-dialog[open]:has(.skills-panel) button.attr-cell .node-frame{
+ box-sizing:border-box;width:72px;height:72px;border-radius:50%;overflow:visible;padding:0;
+ border:3px solid #d4a353;
+ background:#1a1224;
+ color:#ffde8a;
+ box-shadow:inset 0 2px 3px #fff0bd44,inset 0 -2px 5px #090410cc,0 4px 12px #090410bb;
+}
+.home-dialog[open]:has(.skills-panel) button.attr-cell b{
+ font-family:LobbyDisplay,serif;color:#ffe4a2;letter-spacing:.03em;
+}
+.home-dialog[open]:has(.skills-panel) .summary-card{
+ background:linear-gradient(180deg,#32223c,#171020);
+ border:2px solid #b98a4a;border-radius:12px;
+ box-shadow:inset 0 1px 0 #ffe4a12a,0 4px 12px #0b051299;
+}
+.home-dialog[open]:has(.skills-panel) .summary-card.is-active{
+ border-color:#5ef09c;
+ background:linear-gradient(180deg,#1d3b32,#10201a);
+}
+.home-dialog[open]:has(.skills-panel) .summary-title{
+ font-family:LobbyDisplay,serif;color:#ffe29e;letter-spacing:.03em;
+}
+.home-dialog[open]:has(.skills-panel) .summary-title .spec-icon-img{
+ width:30px;height:30px;border:2px solid #e0ad63;border-radius:50%;flex:none;
+}
+.home-dialog[open]:has(.skills-panel) .bonus-pills span{
+ background:#1a1122;border:1px solid #6b4e74;border-radius:6px;
+}
+.home-dialog[open]:has(.skills-panel) .bonus-pills b{color:#ffe299}
+
+/* Dragonknight forged plum/gold action buttons */
+.home-dialog[open]:has(.skills-panel) button.wheel-page-link,
+.home-dialog[open]:has(.skills-panel) button.wheel-spec-btn,
+.home-dialog[open]:has(.skills-panel) .skills-actions button:not(.done){
+ background:linear-gradient(180deg,#4c3454,#24182e);
+ border:2px solid #c6965e;border-radius:10px;color:#ffefd6;
+ font-family:LobbyDisplay,serif;letter-spacing:.04em;
+ box-shadow:inset 0 1px 0 #ffe6a844,0 3px 6px #0b0512aa;
+}
+.home-dialog[open]:has(.skills-panel) button.done{
+ background:linear-gradient(180deg,#ffe499 0%,#e39a40 60%,#b86d20 100%);
+ border:2px solid #fff0be;border-radius:10px;color:#2b1518;
+ font-family:LobbyDisplay,serif;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+ box-shadow:inset 0 1px 0 #ffffddaa,0 3px 8px #0b0512bb;
+}
+
+/* Spec picker matching Dragonknight twilight plum-gold palette */
+.home-dialog[open]:has(.skills-panel) button.spec-choice{
+ border-width:3px;
+ border-color:color-mix(in srgb,var(--spec-color,#f0be5e) 72%,#bc925e);
+ box-shadow:inset 0 0 0 1.5px #ffefd633,0 10px 28px #0b0512dd;
+}
+.spec-choice-cta{
+ border:1.5px solid #fff2c4aa;border-radius:10px;
+ font-family:LobbyDisplay,serif;letter-spacing:.06em;
+ box-shadow:inset 0 1px 0 #ffffff66,0 4px 12px #0b0512bb;
 }

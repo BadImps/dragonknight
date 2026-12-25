@@ -177,10 +177,23 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.equal(skDot.textContent, '6');
   assert.equal(profile.classList.contains('has-points'), true);
 
-  // Trigger #btn-skills click handler from the main menu!
+  // First time opening #btn-skills (hero.spec not set): shows WoW-style 2-card specialization collage picker, NO 5-class tabs.
   btnSkills.onclick();
   assert.equal(dialog.open, true);
-  assert.match(makeId('home-heading').textContent, /Talent Tree/);
+  assert.match(makeId('home-heading').textContent, /Choose Knight Specialization/);
+  assert.equal(findAll(body, 'button').filter(b => b.dataset.classTab).length, 0, 'must not show other class tabs');
+  const chooseCards = findAll(body, 'button').filter(b => b.dataset.chooseSpec);
+  assert.deepEqual(chooseCards.map(c => c.dataset.chooseSpec), ['paladin', 'darkknight']);
+
+  // Choosing Paladin saves hero.spec and opens the Paladin Talent Wheel directly.
+  chooseCards.find(c => c.dataset.chooseSpec === 'paladin').onclick();
+  assert.equal(ctx.Warband.selected().spec, 'paladin');
+  assert.match(makeId('home-heading').textContent, /Paladin · Talent Tree/);
+
+  // Closing and reopening #btn-skills automatically opens Paladin directly (skips picker).
+  dialog.close();
+  btnSkills.onclick();
+  assert.match(makeId('home-heading').textContent, /Paladin · Talent Tree/);
 
   // Circular Talent Wheel renders on Page 1 with 10 radial nodes + SVG spokes.
   const wheelEl = findAll(body, '.talent-wheel')[0];
@@ -226,7 +239,7 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.equal(ctx.Warband.selected().talents.class, 1);
   assert.equal(skDot.textContent, '4');
 
-  // Switch Knight from Paladin to Dark Knight and verify dual-spec memory + distinct tree labels.
+  // Switch Knight from Paladin to Dark Knight and verify dual-spec memory + auto-open on reopen.
   const specTabs = findAll(findAll(body, '.skills-page-wheel')[0], 'button').filter(b => b.dataset.specTab);
   assert.deepEqual(specTabs.map(s => s.dataset.specTab), ['paladin', 'darkknight']);
   specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
@@ -237,24 +250,20 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.ok(dkTalentBtn.innerHTML.includes('Soul Siphon'), 'Dark Knight shows Soul Siphon talent');
   assert.equal(dkTalentBtn.disabled, false, 'Dark Knight gets its own 1 unspent skill point');
 
-  // Verify all 5 class tabs render their distinct class talent trees and preview mode disables spending.
-  const tabs = findAll(body, 'button').filter(b => b.dataset.classTab);
-  assert.deepEqual(tabs.map(t => t.dataset.classTab), ['classic', 'auric', 'auricf', 'scout', 'sentinel']);
-  const archmageTab = tabs.find(t => t.dataset.classTab === 'sentinel');
-  archmageTab.onclick();
-  assert.match(makeId('home-heading').textContent, /Archmage/);
-  const previewStr = findAll(body, 'button').find(b => b.dataset.stat === 'strength');
-  const previewTal = findAll(body, 'button').find(b => b.dataset.talent === 'class');
-  assert.equal(previewStr.disabled, true, 'cannot spend attribute points while previewing another class');
-  assert.equal(previewTal.getAttribute('aria-disabled'), 'true', 'cannot spend skill points while previewing another class');
-  previewTal.onclick();
-  assert.equal(findAll(body, '.insp-train-btn').length, 0, 'preview inspector hides spend button');
-  assert.ok(previewStr.innerHTML.includes('<svg'), 'attribute cell renders an SVG symbol');
+  dialog.close();
+  btnSkills.onclick();
+  assert.match(makeId('home-heading').textContent, /Dark Knight · Talent Tree/, 'reopening opens last chosen spec directly');
 
-  // Preview Mage's second specialization (Pyromancer) without mutating the hero.
-  const mageSpecTabs = findAll(findAll(body, '.skills-page-wheel')[0], 'button').filter(b => b.dataset.specTab);
-  assert.deepEqual(mageSpecTabs.map(s => s.dataset.specTab), ['archmage', 'pyromancer']);
-  mageSpecTabs.find(s => s.dataset.specTab === 'pyromancer').onclick();
-  assert.match(makeId('home-heading').textContent, /Pyromancer/);
-  assert.equal(ctx.Warband.selected().spec, 'darkknight', 'previewing another class spec does not mutate hero');
+  // Switching to a Mage hero shows ONLY Mage specializations (no Knight/Reaver/Rogue/Archer tabs).
+  const mage = { id: 'h2', name: 'Lyra', loadout: 'sentinel', xp, bag: [] };
+  ctx.Warband.save(mage);
+  ctx.Warband.select('h2');
+  btnSkills.onclick();
+  assert.match(makeId('home-heading').textContent, /Choose Mage Specialization/);
+  const mageChoices = findAll(body, 'button').filter(b => b.dataset.chooseSpec);
+  assert.deepEqual(mageChoices.map(c => c.dataset.chooseSpec), ['archmage', 'pyromancer']);
+  assert.equal(findAll(body, 'button').filter(b => b.dataset.classTab).length, 0);
+  mageChoices.find(c => c.dataset.chooseSpec === 'pyromancer').onclick();
+  assert.equal(ctx.Warband.selected().spec, 'pyromancer');
+  assert.match(makeId('home-heading').textContent, /Pyromancer · Talent Tree/);
 });
