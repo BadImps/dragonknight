@@ -46,6 +46,17 @@
   // Only create Three.js runtime resources when THREE exists (browser).
   function createRuntime(THREE) {
     const textures = new Map();
+    const nb3Cache = new Map();
+    const texLoader = THREE.TextureLoader ? new THREE.TextureLoader() : null;
+    function nb3Tex(file, repeatV = false) {
+      const key = file + (repeatV ? ':rv' : '');
+      if (nb3Cache.has(key)) return nb3Cache.get(key);
+      if (!texLoader) return null;
+      const t = texLoader.load('ui/lobby-assets/' + file + '?v=1');
+      if (repeatV) { t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping; }
+      nb3Cache.set(key, t);
+      return t;
+    }
     const shared = {
       ringGeo: new THREE.RingGeometry(0.84, 1.0, 48).rotateX(-Math.PI / 2),
       thinRingGeo: new THREE.RingGeometry(0.92, 1.0, 48).rotateX(-Math.PI / 2),
@@ -55,6 +66,9 @@
       coneGeo: new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0),
       rockGeo: new THREE.IcosahedronGeometry(1, 0),
       boxGeo: new THREE.BoxGeometry(1, 1, 1),
+      planeGeo: new THREE.PlaneGeometry(1, 1),
+      upPlaneGeo: new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0),
+      flatPlaneGeo: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
     };
     const up = new THREE.Vector3(0, 1, 0);
     const tmpA = new THREE.Vector3();
@@ -248,6 +262,67 @@
         blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       });
     }
+    function makeScrollBeamMat(tex, color, opacity, speed = -2.2) {
+      if (tex && THREE.ShaderMaterial) {
+        return new THREE.ShaderMaterial({
+          uniforms: {
+            uMap: { value: tex },
+            uColor: { value: new THREE.Color(color) },
+            uOpacity: { value: opacity },
+            uTime: { value: 0 },
+            uSpeed: { value: speed },
+          },
+          vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+          fragmentShader: `uniform sampler2D uMap; uniform vec3 uColor; uniform float uOpacity; uniform float uTime; uniform float uSpeed; varying vec2 vUv;
+            void main(){
+              vec2 uv = vec2(vUv.x, fract(vUv.y + uTime * uSpeed));
+              float v = texture2D(uMap, uv).r;
+              float ends = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.80, vUv.y);
+              vec3 c = mix(uColor, vec3(1.0, 0.99, 0.94), smoothstep(0.55, 0.95, v));
+              gl_FragColor = vec4(c, v * ends * uOpacity);
+            }`,
+          transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+        });
+      }
+      return basicMat(color, opacity, true, tex);
+    }
+    // Recolors painterly NB3 plume luminance cleanly into seafoam water or toxic acid plumes
+    function makeLuminancePlumeMat(tex, outerHex, coreHex, opacity) {
+      if (tex && THREE.ShaderMaterial) {
+        return new THREE.ShaderMaterial({
+          uniforms: {
+            uMap: { value: tex },
+            uOuter: { value: new THREE.Color(outerHex) },
+            uCore: { value: new THREE.Color(coreHex) },
+            uOpacity: { value: opacity },
+          },
+          vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+          fragmentShader: `uniform sampler2D uMap; uniform vec3 uOuter; uniform vec3 uCore; uniform float uOpacity; varying vec2 vUv;
+            void main(){
+              vec3 s = texture2D(uMap, vUv).rgb;
+              float lum = max(s.r, max(s.g, s.b));
+              vec3 c = mix(uOuter, uCore, smoothstep(0.28, 0.88, lum));
+              gl_FragColor = vec4(c, lum * uOpacity);
+            }`,
+          transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+        });
+      }
+      return basicMat(outerHex, opacity, true, tex);
+    }
+    function setMatOp(mat, op, timeVal) {
+      if (!mat) return;
+      if (mat.uniforms?.uOpacity) mat.uniforms.uOpacity.value = op;
+      else mat.opacity = op;
+      if (timeVal !== undefined && mat.uniforms?.uTime) mat.uniforms.uTime.value = timeVal;
+    }
+    function makeCrossGroup(geo, mat) {
+      const cg = new THREE.Group();
+      const a = new THREE.Mesh(geo, mat), b = new THREE.Mesh(geo, mat);
+      b.rotation.y = Math.PI / 2;
+      cg.add(a, b);
+      cg.userData.mat = mat;
+      return cg;
+    }
 
     function placeSeg(mesh, a, b, radius) {
       tmpA.set(a[0], a[1], a[2]);
@@ -335,13 +410,31 @@
       decal.scale.setScalar(r * 1.05);
       g.add(outerRing, fillDisc, waveRing, decal);
 
-      // 2. Style-specific active hero geometry
+      // 2. Style-specific active hero geometry (NB3 painterly VFX sprites + scrolling shaders)
       let bolt = null, floorArcs = null, column = null, coreCol = null, meteor = null;
       let particles = null, pData = [], spires = null, sData = [];
+      let nb3Sprites = [], nb3Vortex = null, nb3Flash = null;
+      const beamTex = nb3Tex('vfx-energy-beam.webp', true);
+      const flameTex = nb3Tex('vfx-flame-plume.webp');
+      const iceTex = nb3Tex('vfx-ice-crystal.webp');
+      const briarTex = nb3Tex('vfx-thorn-briar.webp');
+      const orbTex = nb3Tex('vfx-magic-orb.webp');
+      const runeTex = nb3Tex('vfx-rune-decal.webp');
 
       if (style === 'lightning') {
         bolt = buildBoltRig(g, prof.height, 12, baseColor, prof.core, 0.24);
         mats.push(...bolt.mats);
+        if (beamTex) {
+          nb3Flash = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0x86eeff, 0, -5.5)));
+          nb3Flash.visible = false;
+          g.add(nb3Flash);
+        }
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0x7aeaff, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.08;
+          nb3Vortex.scale.setScalar(r * 1.15);
+          g.add(nb3Vortex);
+        }
         floorArcs = [];
         const arcMat = trackMat(basicMat(prof.core, 0, true));
         for (let i = 0; i < 6; i++) {
@@ -358,29 +451,58 @@
         }
         g.add(particles);
       } else if (style === 'lava' || style === 'meteor') {
-        column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(0xff420e, 0, true)));
-        coreCol = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(0xfff09e, 0, true)));
-        column.position.y = 0.1; coreCol.position.y = 0.1;
+        // Scrolling NB3 magma beam core + painterly crossed NB3 roaring flame plumes + molten crater vortex
+        if (beamTex) {
+          column = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0xff5a18, 0, -2.8)));
+          coreCol = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0xfff0a4, 0, -4.2)));
+        } else {
+          column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(0xff420e, 0, true)));
+          coreCol = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(0xfff09e, 0, true)));
+        }
+        column.position.y = 0.05; coreCol.position.y = 0.05;
         column.visible = coreCol.visible = false;
         g.add(column, coreCol);
-        // Fiery flame tongues erupting outward around the crater rim
-        spires = new THREE.InstancedMesh(shared.coneGeo, trackMat(basicMat(0xff6a1a, 0, true)), 10);
-        spires.frustumCulled = false;
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * Math.PI * 2 + Math.random() * 0.25;
-          const tint = new THREE.Color(i % 3 === 0 ? 0xffe46b : i % 3 === 1 ? 0xff621a : 0xff3608);
-          spires.setColorAt(i, tint);
-          sData.push({ a, rad: r * (0.28 + Math.random() * 0.42), h: 2.8 + Math.random() * 2.6, w: 0.42 + Math.random() * 0.28, tilt: -0.22 - Math.random() * 0.35, phase: Math.random() * Math.PI * 2 });
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0xff8424, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.07;
+          nb3Vortex.scale.setScalar(r * 1.12);
+          g.add(nb3Vortex);
         }
-        if (spires.instanceColor) spires.instanceColor.needsUpdate = true;
-        g.add(spires);
+        if (flameTex) {
+          const flMat = trackMat(basicMat(0xffb466, 0, true, flameTex));
+          const countPlumes = 7;
+          for (let i = 0; i < countPlumes; i++) {
+            const center = i === 0;
+            const a = ((i - 1) / (countPlumes - 1)) * Math.PI * 2 + Math.random() * 0.25;
+            const rad = center ? 0 : r * (0.34 + Math.random() * 0.26);
+            const cg = makeCrossGroup(shared.upPlaneGeo, flMat);
+            cg.position.set(Math.cos(a) * rad, 0.05, Math.sin(a) * rad);
+            cg.rotation.y = a;
+            cg.visible = false;
+            g.add(cg);
+            nb3Sprites.push({ g: cg, mat: flMat, w: center ? r * 1.55 : r * (0.78 + Math.random() * 0.25), h: center ? 6.4 : 3.6 + Math.random() * 2.2, phase: Math.random() * Math.PI * 2 });
+          }
+        }
         if (style === 'meteor') {
-          meteor = new THREE.Mesh(shared.rockGeo, trackMat(new THREE.MeshBasicMaterial({ color: 0xffb347 })));
-          meteor.scale.setScalar(r * 0.34);
+          meteor = new THREE.Group();
+          const rock = new THREE.Mesh(shared.rockGeo, trackMat(new THREE.MeshStandardMaterial({ color: 0x3b1810, emissive: 0xff5a14, emissiveIntensity: 1.2, roughness: 0.75, flatShading: true })));
+          rock.scale.setScalar(r * 0.34);
+          meteor.add(rock);
+          if (beamTex) {
+            const streak = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0xff8228, 0.96, -3.5)));
+            streak.scale.set(r * 0.9, 9.5, r * 0.9);
+            streak.rotation.z = -0.24; streak.rotation.x = 0.24;
+            meteor.add(streak);
+          }
+          if (orbTex) {
+            const halo = makeCrossGroup(shared.planeGeo, trackMat(basicMat(0xffb04a, 0.92, true, orbTex)));
+            halo.scale.setScalar(r * 1.25);
+            meteor.add(halo);
+          }
           meteor.position.set(2.5, prof.height, -2.5);
           g.add(meteor);
         }
-        // Dense spray of 42 flying molten droplets & incandescent sparks
+        // Keep dense spray of 42 flying molten droplets & incandescent sparks
         const pCount = 42;
         particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 })), pCount);
         particles.frustumCulled = false;
@@ -400,23 +522,41 @@
         if (particles.instanceColor) particles.instanceColor.needsUpdate = true;
         g.add(particles);
       } else if (style === 'briar') {
-        spires = new THREE.InstancedMesh(shared.coneGeo, trackMat(new THREE.MeshToonMaterial({ color: 0x3b7a24, emissive: 0x16380a })), 16);
-        spires.frustumCulled = false;
-        for (let i = 0; i < 16; i++) {
-          const ringFrac = i < 10 ? 0.88 : 0.42;
-          const a = (i / (i < 10 ? 10 : 6)) * Math.PI * 2 + (i >= 10 ? 0.5 : 0);
-          sData.push({ a, rad: r * ringFrac, h: 2.2 + Math.random() * 1.6, w: 0.22 + Math.random() * 0.12, tilt: i < 10 ? -0.45 : -0.18, delay: (i % 4) * 0.03 });
+        if (briarTex) {
+          const bMat = trackMat(basicMat(0xdcffb0, 0, true, briarTex));
+          for (let i = 0; i < 7; i++) {
+            const center = i === 0;
+            const a = ((i - 1) / 6) * Math.PI * 2 + 0.25;
+            const rad = center ? 0 : r * 0.56;
+            const cg = makeCrossGroup(shared.upPlaneGeo, bMat);
+            cg.position.set(Math.cos(a) * rad, 0.04, Math.sin(a) * rad);
+            cg.rotation.y = a;
+            cg.visible = false;
+            g.add(cg);
+            nb3Sprites.push({ g: cg, mat: bMat, w: center ? r * 1.45 : r * 0.95, h: center ? 4.4 : 3.2 + (i % 2) * 0.65, delay: center ? 0 : (i % 3) * 0.035 });
+          }
+        }
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0x76df4d, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.07; nb3Vortex.scale.setScalar(r * 1.05); g.add(nb3Vortex);
         }
         particles = new THREE.InstancedMesh(shared.boxGeo, trackMat(new THREE.MeshBasicMaterial({ color: 0xbef55c })), 14);
         particles.frustumCulled = false;
         for (let i = 0; i < 14; i++) {
           pData.push({ a: Math.random() * Math.PI * 2, speed: 1.5 + Math.random() * 2.5, vy: 2.2 + Math.random() * 3.0, size: 0.16 });
         }
-        g.add(spires, particles);
+        g.add(particles);
       } else if (style === 'quicksand') {
-        column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, false)));
-        column.visible = false;
-        g.add(column);
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0xf0b24a, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.08; nb3Vortex.scale.setScalar(r * 1.12); g.add(nb3Vortex);
+          const funnelMat = trackMat(makeLuminancePlumeMat(flameTex || orbTex, 0x9c6020, 0xffe09c, 0));
+          column = makeCrossGroup(shared.upPlaneGeo, funnelMat);
+          column.position.y = 0.05; column.visible = false; g.add(column);
+        } else {
+          column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, false)));
+          column.visible = false; g.add(column);
+        }
         particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(basicMat(prof.core, 0.78, false)), 22);
         particles.frustumCulled = false;
         for (let i = 0; i < 22; i++) {
@@ -424,24 +564,54 @@
         }
         g.add(particles);
       } else if (style === 'ice') {
-        spires = new THREE.InstancedMesh(shared.coneGeo, trackMat(new THREE.MeshBasicMaterial({ color: prof.color, transparent: true, opacity: 0.88 })), 14);
-        spires.frustumCulled = false;
-        for (let i = 0; i < 14; i++) {
-          const inner = i < 4;
-          const a = (i / (inner ? 4 : 10)) * Math.PI * 2 + (inner ? 0.3 : 0);
-          sData.push({ a, rad: inner ? r * 0.24 : r * 0.74, h: inner ? 3.8 + Math.random() * 1.4 : 2.1 + Math.random() * 1.5, w: inner ? 0.44 : 0.32, tilt: inner ? 0.16 : 0.38, delay: inner ? 0 : 0.065 });
+        if (iceTex) {
+          const iMat = trackMat(basicMat(0xe8fbff, 0, true, iceTex));
+          for (let i = 0; i < 6; i++) {
+            const center = i === 0;
+            const a = ((i - 1) / 5) * Math.PI * 2 + 0.2;
+            const rad = center ? 0 : r * 0.54;
+            const cg = makeCrossGroup(shared.upPlaneGeo, iMat);
+            cg.position.set(Math.cos(a) * rad, 0.04, Math.sin(a) * rad);
+            cg.rotation.y = a;
+            cg.visible = false;
+            g.add(cg);
+            nb3Sprites.push({ g: cg, mat: iMat, w: center ? r * 1.55 : r * 1.0, h: center ? 5.2 : 3.4 + (i % 2) * 0.75, delay: center ? 0 : 0.05 });
+          }
+        }
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0x7be8ff, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.08; nb3Vortex.scale.setScalar(r * 1.1); g.add(nb3Vortex);
         }
         particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(basicMat(0xffffff, 0.92, true)), 18);
         particles.frustumCulled = false;
         for (let i = 0; i < 18; i++) {
           pData.push({ a: (i / 18) * Math.PI * 2 + Math.random() * 0.3, speed: 2.8 + Math.random() * 4.5, vy: 3.4 + Math.random() * 4.6, size: 0.11 + Math.random() * 0.09 });
         }
-        g.add(spires, particles);
+        g.add(particles);
       } else if (style === 'soul') {
-        column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, true)));
-        coreCol = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(prof.core, 0, true)));
+        if (beamTex) {
+          column = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0xb854ff, 0, 2.0)));
+          coreCol = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0xf7d1ff, 0, 3.2)));
+        } else {
+          column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, true)));
+          coreCol = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(prof.core, 0, true)));
+        }
         column.visible = coreCol.visible = false;
         g.add(column, coreCol);
+        if (runeTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0xd67aff, 0, true, runeTex)));
+          nb3Vortex.position.y = 0.09; nb3Vortex.scale.setScalar(r * 1.12); g.add(nb3Vortex);
+        }
+        if (orbTex) {
+          const sMat = trackMat(basicMat(0xe59cff, 0, true, orbTex));
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const cg = makeCrossGroup(shared.planeGeo, sMat);
+            cg.visible = false;
+            g.add(cg);
+            nb3Sprites.push({ g: cg, mat: sMat, a, rad: r * (0.35 + (i % 2) * 0.25), h: 1.4 + i * 0.65, w: 1.5 });
+          }
+        }
         particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(basicMat(prof.core, 0.9, true)), 16);
         particles.frustumCulled = false;
         for (let i = 0; i < 16; i++) {
@@ -449,9 +619,29 @@
         }
         g.add(particles);
       } else if (style === 'water') {
-        column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, true)));
+        if (beamTex) {
+          column = makeCrossGroup(shared.upPlaneGeo, trackMat(makeScrollBeamMat(beamTex, 0x4ae0ff, 0, -3.2)));
+        } else {
+          column = new THREE.Mesh(shared.cylGeo, trackMat(basicMat(baseColor, 0, true)));
+        }
         column.visible = false;
         g.add(column);
+        if (flameTex) {
+          const wMat = trackMat(makeLuminancePlumeMat(flameTex, 0x16a8e8, 0xe8fcff, 0));
+          for (let i = 0; i < 5; i++) {
+            const center = i === 0;
+            const a = ((i - 1) / 4) * Math.PI * 2;
+            const rad = center ? 0 : r * 0.35;
+            const cg = makeCrossGroup(shared.upPlaneGeo, wMat);
+            cg.position.set(Math.cos(a) * rad, 0.05, Math.sin(a) * rad);
+            cg.rotation.y = a; cg.visible = false; g.add(cg);
+            nb3Sprites.push({ g: cg, mat: wMat, w: center ? r * 1.45 : r * 0.9, h: center ? 6.2 : 4.1, phase: i * 1.3 });
+          }
+        }
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0x74ecff, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.08; nb3Vortex.scale.setScalar(r * 1.15); g.add(nb3Vortex);
+        }
         particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(basicMat(prof.core, 0.85, true)), 20);
         particles.frustumCulled = false;
         for (let i = 0; i < 20; i++) {
@@ -460,6 +650,21 @@
         g.add(particles);
       } else {
         // venom
+        if (orbTex) {
+          nb3Vortex = new THREE.Mesh(shared.flatPlaneGeo, trackMat(basicMat(0x88ff36, 0, true, orbTex)));
+          nb3Vortex.position.y = 0.08; nb3Vortex.scale.setScalar(r * 1.12); g.add(nb3Vortex);
+        }
+        if (flameTex) {
+          const vMat = trackMat(makeLuminancePlumeMat(flameTex, 0x2fb822, 0xd8ff66, 0));
+          for (let i = 0; i < 4; i++) {
+            const a = (i / 4) * Math.PI * 2 + 0.4;
+            const rad = r * 0.36;
+            const cg = makeCrossGroup(shared.upPlaneGeo, vMat);
+            cg.position.set(Math.cos(a) * rad, 0.06, Math.sin(a) * rad);
+            cg.rotation.y = a; cg.visible = false; g.add(cg);
+            nb3Sprites.push({ g: cg, mat: vMat, w: r * 0.78, h: 2.4, phase: i * 1.6 });
+          }
+        }
         particles = new THREE.InstancedMesh(shared.rockGeo, trackMat(basicMat(prof.color, 0.88, false)), 18);
         particles.frustumCulled = false;
         for (let i = 0; i < 18; i++) {
@@ -535,6 +740,15 @@
               } else if (reduceMotion && !this.burstDone) {
                 bolt.update(boltLife, false);
               }
+              if (nb3Flash) {
+                nb3Flash.visible = true;
+                nb3Flash.scale.set(r * 1.15 * boltLife, prof.height, r * 1.15 * boltLife);
+                setMatOp(nb3Flash.userData.mat, 0.92 * boltLife, time);
+              }
+              if (nb3Vortex) {
+                nb3Vortex.material.opacity = 0.92 * boltLife;
+                nb3Vortex.rotation.y = time * 4.2;
+              }
               floorArcs.forEach((arc, i) => {
                 const ang = (i / floorArcs.length) * Math.PI * 2 + (reduceMotion ? 0 : t * 8);
                 placeSeg(arc, [0, 0.16, 0], [Math.cos(ang) * r * (0.65 + 0.35 * boltLife), 0.18, Math.sin(ang) * r * (0.65 + 0.35 * boltLife)], 0.07 * boltLife);
@@ -542,6 +756,8 @@
               });
             } else {
               bolt.hide();
+              if (nb3Flash) nb3Flash.visible = false;
+              if (nb3Vortex) nb3Vortex.material.opacity = 0;
               floorArcs.forEach(m => { m.visible = false; });
             }
             particles.count = pData.length;
@@ -558,29 +774,33 @@
             particles.instanceMatrix.needsUpdate = true;
           } else if ((style === 'lava' || style === 'meteor') && column) {
             const sustain = Math.min(1, snap) * fade;
-            const flicker = reduceMotion ? 1 : 0.84 + 0.24 * Math.sin(time * 32) + 0.1 * Math.cos(time * 19);
-            const h = (style === 'meteor' ? 5.6 : 7.8) * easeOut * fade * flicker;
+            const flicker = reduceMotion ? 1 : 0.86 + 0.2 * Math.sin(time * 30) + 0.08 * Math.cos(time * 19);
+            const h = (style === 'meteor' ? 6.2 : 8.4) * easeOut * fade * flicker;
             column.visible = coreCol.visible = h > 0.1;
-            column.position.y = h * 0.5;
-            column.scale.set(r * 0.64 * (0.8 + 0.26 * flicker), Math.max(0.1, h), r * 0.64 * (0.8 + 0.26 * flicker));
-            column.material.opacity = 0.76 * sustain;
-            coreCol.position.y = h * 0.45;
-            coreCol.scale.set(r * 0.32, Math.max(0.1, h * 0.94), r * 0.32);
-            coreCol.material.opacity = 0.94 * sustain;
-            if (spires) {
-              spires.material.opacity = 0.86 * sustain;
-              spires.count = sData.length;
-              sData.forEach((s, i) => {
-                const fl = reduceMotion ? 1 : 0.72 + 0.45 * Math.sin(time * 24 + s.phase);
-                const sh = s.h * easeOut * fade * fl;
-                const sw = s.w * (0.85 + 0.25 * fl) * fade;
-                stamp.position.set(Math.cos(s.a) * s.rad, 0.08, Math.sin(s.a) * s.rad);
-                stamp.rotation.set(0, -s.a, s.tilt + (reduceMotion ? 0 : Math.sin(time * 15 + s.phase) * 0.14), 'YXZ');
-                stamp.scale.set(Math.max(0.01, sw), Math.max(0.01, sh), Math.max(0.01, sw));
-                stamp.updateMatrix();
-                spires.setMatrixAt(i, stamp.matrix);
-              });
-              spires.instanceMatrix.needsUpdate = true;
+            const colIsGroup = !!column.userData?.mat;
+            if (colIsGroup) {
+              column.position.y = 0.05; coreCol.position.y = 0.05;
+              column.scale.set(r * 1.15 * flicker, Math.max(0.1, h), r * 1.15 * flicker);
+              coreCol.scale.set(r * 0.58, Math.max(0.1, h * 0.96), r * 0.58);
+              setMatOp(column.userData.mat, 0.92 * sustain, time);
+              setMatOp(coreCol.userData.mat, 0.98 * sustain, time);
+            } else {
+              column.position.y = h * 0.5;
+              column.scale.set(r * 0.64 * flicker, Math.max(0.1, h), r * 0.64 * flicker);
+              column.material.opacity = 0.76 * sustain;
+              coreCol.position.y = h * 0.45;
+              coreCol.scale.set(r * 0.32, Math.max(0.1, h * 0.94), r * 0.32);
+              coreCol.material.opacity = 0.94 * sustain;
+            }
+            if (nb3Vortex) {
+              nb3Vortex.material.opacity = 0.85 * sustain;
+              nb3Vortex.rotation.y = reduceMotion ? 0 : time * 1.8;
+            }
+            for (const sp of nb3Sprites) {
+              sp.g.visible = sustain > 0.02;
+              const fl = reduceMotion ? 1 : 0.82 + 0.28 * Math.sin(time * 22 + sp.phase);
+              sp.g.scale.set(sp.w * (0.85 + 0.2 * fl) * fade, Math.max(0.05, sp.h * easeOut * fade * fl), sp.w * (0.85 + 0.2 * fl) * fade);
+              setMatOp(sp.mat, 0.94 * sustain);
             }
             particles.material.opacity = Math.min(1, sustain * 1.15);
             particles.count = pData.length;
@@ -595,20 +815,17 @@
               particles.setMatrixAt(i, stamp.matrix);
             });
             particles.instanceMatrix.needsUpdate = true;
-          } else if (style === 'briar' && spires) {
-            spires.count = sData.length;
-            sData.forEach((s, i) => {
-              const lt = Math.max(0, t - s.delay);
+          } else if (style === 'briar') {
+            if (nb3Vortex) { nb3Vortex.material.opacity = 0.72 * fade; nb3Vortex.rotation.y = reduceMotion ? 0 : time * 1.2; }
+            for (const sp of nb3Sprites) {
+              const lt = Math.max(0, t - (sp.delay || 0));
               const pop = Math.min(1, lt / 0.14);
-              const bounce = pop < 1 ? pop * (1.2 - 0.2 * pop) : 1;
+              const bounce = pop < 1 ? pop * (1.18 - 0.18 * pop) : 1;
               const sc = Math.max(0.01, bounce * fade);
-              stamp.position.set(Math.cos(s.a) * s.rad, 0, Math.sin(s.a) * s.rad);
-              stamp.rotation.set(0, -s.a, s.tilt, 'YXZ');
-              stamp.scale.set(s.w * sc, s.h * sc, s.w * sc);
-              stamp.updateMatrix();
-              spires.setMatrixAt(i, stamp.matrix);
-            });
-            spires.instanceMatrix.needsUpdate = true;
+              sp.g.visible = sc > 0.02;
+              sp.g.scale.set(sp.w * sc, sp.h * sc, sp.w * sc);
+              setMatOp(sp.mat, 0.96 * fade);
+            }
             particles.count = pData.length;
             pData.forEach((p, i) => {
               const d = r * 0.35 + p.speed * t;
@@ -622,10 +839,18 @@
             particles.instanceMatrix.needsUpdate = true;
           } else if (style === 'quicksand' && column) {
             column.visible = true;
-            const funnelH = 1.6 * easeOut * fade;
-            column.position.y = funnelH * 0.45;
-            column.scale.set(r * 0.85, Math.max(0.1, funnelH), r * 0.85);
-            column.material.opacity = 0.28 * fade;
+            const funnelH = 2.5 * easeOut * fade;
+            if (column.userData?.mat) {
+              column.position.y = 0.05;
+              column.scale.set(r * 1.35, Math.max(0.1, funnelH), r * 1.35);
+              column.rotation.y = reduceMotion ? 0 : time * 3.2;
+              setMatOp(column.userData.mat, 0.72 * fade);
+            } else {
+              column.position.y = funnelH * 0.45;
+              column.scale.set(r * 0.85, Math.max(0.1, funnelH), r * 0.85);
+              column.material.opacity = 0.28 * fade;
+            }
+            if (nb3Vortex) { nb3Vortex.material.opacity = 0.92 * fade; nb3Vortex.rotation.y = reduceMotion ? 0 : time * 4.5; }
             particles.count = pData.length;
             particles.material.opacity = 0.82 * fade;
             pData.forEach((p, i) => {
@@ -639,19 +864,16 @@
               particles.setMatrixAt(i, stamp.matrix);
             });
             particles.instanceMatrix.needsUpdate = true;
-          } else if (style === 'ice' && spires) {
-            spires.count = sData.length;
-            sData.forEach((s, i) => {
-              const lt = Math.max(0, t - s.delay);
+          } else if (style === 'ice') {
+            if (nb3Vortex) { nb3Vortex.material.opacity = 0.82 * fade; nb3Vortex.rotation.y = reduceMotion ? 0 : -time * 1.6; }
+            for (const sp of nb3Sprites) {
+              const lt = Math.max(0, t - (sp.delay || 0));
               const pop = Math.min(1, lt / 0.12);
               const sc = Math.max(0.01, pop * fade);
-              stamp.position.set(Math.cos(s.a) * s.rad, 0, Math.sin(s.a) * s.rad);
-              stamp.rotation.set(0, -s.a, s.tilt, 'YXZ');
-              stamp.scale.set(s.w * sc, s.h * sc, s.w * sc);
-              stamp.updateMatrix();
-              spires.setMatrixAt(i, stamp.matrix);
-            });
-            spires.instanceMatrix.needsUpdate = true;
+              sp.g.visible = sc > 0.02;
+              sp.g.scale.set(sp.w * sc, sp.h * sc, sp.w * sc);
+              setMatOp(sp.mat, 0.96 * fade);
+            }
             particles.count = pData.length;
             particles.material.opacity = Math.max(0, 1 - t / 0.65);
             pData.forEach((p, i) => {
@@ -665,14 +887,27 @@
             });
             particles.instanceMatrix.needsUpdate = true;
           } else if (style === 'soul' && column) {
-            const h = prof.height * easeOut * fade;
+            const h = prof.height * 1.25 * easeOut * fade;
             column.visible = coreCol.visible = h > 0.1;
-            column.position.y = h * 0.5;
-            column.scale.set(r * 0.64, Math.max(0.1, h), r * 0.64);
-            column.material.opacity = 0.42 * fade;
-            coreCol.position.y = h * 0.5;
-            coreCol.scale.set(r * 0.28, Math.max(0.1, h * 0.96), r * 0.28);
-            coreCol.material.opacity = 0.72 * fade;
+            if (column.userData?.mat) {
+              column.position.y = 0.05; coreCol.position.y = 0.05;
+              column.scale.set(r * 1.18, Math.max(0.1, h), r * 1.18);
+              coreCol.scale.set(r * 0.56, Math.max(0.1, h * 0.98), r * 0.56);
+              setMatOp(column.userData.mat, 0.92 * fade, time);
+              setMatOp(coreCol.userData.mat, 0.96 * fade, time);
+            } else {
+              column.position.y = h * 0.5; column.scale.set(r * 0.64, Math.max(0.1, h), r * 0.64); column.material.opacity = 0.42 * fade;
+              coreCol.position.y = h * 0.5; coreCol.scale.set(r * 0.28, Math.max(0.1, h * 0.96), r * 0.28); coreCol.material.opacity = 0.72 * fade;
+            }
+            if (nb3Vortex) { nb3Vortex.material.opacity = 0.92 * fade; nb3Vortex.rotation.y = reduceMotion ? 0 : -time * 1.4; }
+            for (const sp of nb3Sprites) {
+              sp.g.visible = fade > 0.02;
+              const ang = sp.a + (reduceMotion ? 0 : time * 2.6);
+              const u = ((sp.h * 0.25 + t * 1.1) % 1);
+              sp.g.position.set(Math.cos(ang) * sp.rad * (1 - u * 0.65), 0.5 + u * 4.5, Math.sin(ang) * sp.rad * (1 - u * 0.65));
+              sp.g.scale.setScalar(sp.w * (1 - u * 0.4) * fade);
+              setMatOp(sp.mat, 0.88 * fade);
+            }
             particles.count = pData.length;
             particles.material.opacity = 0.88 * fade;
             pData.forEach((p, i) => {
@@ -687,11 +922,22 @@
             });
             particles.instanceMatrix.needsUpdate = true;
           } else if (style === 'water' && column) {
-            const h = prof.height * Math.sin(Math.min(1, t / this.totalLife) * Math.PI);
+            const h = prof.height * 1.25 * Math.sin(Math.min(1, t / this.totalLife) * Math.PI);
             column.visible = h > 0.1;
-            column.position.y = h * 0.5;
-            column.scale.set(r * 0.52, Math.max(0.1, h), r * 0.52);
-            column.material.opacity = 0.58 * fade;
+            if (column.userData?.mat) {
+              column.position.y = 0.05;
+              column.scale.set(r * 1.05, Math.max(0.1, h), r * 1.05);
+              setMatOp(column.userData.mat, 0.94 * fade, time);
+            } else {
+              column.position.y = h * 0.5; column.scale.set(r * 0.52, Math.max(0.1, h), r * 0.52); column.material.opacity = 0.58 * fade;
+            }
+            if (nb3Vortex) { nb3Vortex.material.opacity = 0.9 * fade; nb3Vortex.rotation.y = reduceMotion ? 0 : time * 3.2; }
+            for (const sp of nb3Sprites) {
+              sp.g.visible = h > 0.1;
+              const fl = reduceMotion ? 1 : 0.86 + 0.22 * Math.sin(time * 18 + sp.phase);
+              sp.g.scale.set(sp.w * fade, Math.max(0.05, sp.h * (h / (prof.height * 1.25)) * fl), sp.w * fade);
+              setMatOp(sp.mat, 0.92 * fade);
+            }
             particles.count = pData.length;
             particles.material.opacity = 0.85 * fade;
             pData.forEach((p, i) => {
@@ -704,7 +950,14 @@
             });
             particles.instanceMatrix.needsUpdate = true;
           } else if (particles) {
-            // venom bubbling acid pool
+            // venom bubbling caustic acid pool + toxic plumes
+            if (nb3Vortex) { nb3Vortex.material.opacity = 0.92 * fade; nb3Vortex.rotation.y = reduceMotion ? 0 : time * 2.2; }
+            for (const sp of nb3Sprites) {
+              sp.g.visible = fade > 0.02;
+              const fl = reduceMotion ? 1 : 0.78 + 0.3 * Math.sin(time * 12 + sp.phase);
+              sp.g.scale.set(sp.w * fade, sp.h * easeOut * fade * fl, sp.w * fade);
+              setMatOp(sp.mat, 0.82 * fade);
+            }
             particles.count = pData.length;
             particles.material.opacity = 0.88 * fade;
             pData.forEach((p, i) => {
