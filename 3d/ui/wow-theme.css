@@ -1,0 +1,641 @@
+/* ============================================================
+   DRAGONKNIGHT · FULL WORLD OF WARCRAFT THEME (wow-theme.css v2)
+   Powered by Nano Banana 3 forged obsidian, crimson, & bronze
+   surfaces in 3d/ui/wow/. Replaces ALL plum/rounded frames,
+   borders, edges, tiles, and buttons with classic WoW styling.
+   ============================================================ */
+
+:root {
+  --wow-gold: #f4d27d;
+  --wow-gold-bright: #ffeaa8;
+  --wow-gold-dim: #b68e47;
+  --wow-bronze: #9e7330;
+  --wow-bronze-hi: #cf9f48;
+  --wow-bronze-dark: #4f3715;
+  --wow-parchment: #f1e3c5;
+  --wow-parchment-dim: #cbb68e;
+  --wow-obsidian: #15100d;
+  --wow-obsidian-2: #1f1713;
+  --wow-crimson: #7e1512;
+  --wow-crimson-hi: #a9201a;
+  --wow-font-display: 'Cinzel', 'Trajan Pro', 'Palatino Linotype', Georgia, serif;
+  --wow-font-body: Georgia, 'Palatino Linotype', 'Segoe UI', serif;
+
+  /* Override legacy plum/purple CSS variables globally */
+  --dk-bg: #140f0c;
+  --dk-plum: #1b1410;
+  --dk-surface: #1d1612;
+  --dk-card: #1a1410;
+  --dk-panel: #1a1410;
+  --dk-line: rgba(182, 138, 66, 0.72);
+  --dk-line-soft: rgba(158, 115, 48, 0.42);
+  --dk-gold: #f4d27d;
+  --dk-ivory: #f1e3c5;
+  --dk-muted: #c5b089;
+  --dk-cta: linear-gradient(180deg, #a21e19 0%, #640f0d 100%);
+
+  --wow-panel-bg: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412;
+  --wow-panel-deep: url('wow/wow-panel.webp') center/256px 256px repeat, #140f0c;
+  --wow-crimson-bg: url('wow/wow-crimson.webp') center/220px auto repeat, linear-gradient(180deg, #981d18 0%, #5f0e0c 100%);
+  --wow-bronze-bg: url('wow/wow-bronze.webp') center/220px auto repeat, linear-gradient(180deg, #3c2e1f 0%, #221912 100%);
+
+  /* Double-beveled classic WoW forged frame border & inner glint */
+  --wow-frame-border: 2px solid #9e7330;
+  --wow-frame-shadow:
+    inset 0 1px 0 rgba(255, 224, 142, 0.45),
+    inset 0 0 0 1px rgba(10, 7, 4, 0.94),
+    inset 0 0 0 3px rgba(104, 72, 26, 0.42),
+    0 14px 36px rgba(0, 0, 0, 0.82);
+  --wow-subframe-shadow:
+    inset 0 1px 0 rgba(255, 222, 138, 0.25),
+    inset 0 0 0 1px rgba(10, 7, 4, 0.88),
+    0 6px 18px rgba(0, 0, 0, 0.58);
+  --wow-btn-shadow:
+    inset 0 1px 0 rgba(255, 226, 150, 0.5),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.62),
+    0 3px 8px rgba(0, 0, 0, 0.7);
+}
+
+/* ---------- Typography across ALL pages ---------- */
+body {
+  font-family: var(--wow-font-body);
+  color: var(--wow-parchment);
+  background-color: var(--wow-obsidian);
+}
+
+h1, h2, h3, h4,
+.title, .pause-title, .shop-title, .panel-title, .modal-title,
+.dk-title, .wiz-title, .bf-title, .lobby-title,
+.section-title, .card-title, .hero-name, .boss-intro, .screen-head h1, .screen-head h2 {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  letter-spacing: 0.06em;
+  text-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.96),
+    0 0 12px rgba(244, 210, 125, 0.16);
+}
+
+p, label, .hint, .sub, .shop-sub, .panel-sub, .muted, .kicker, .eyebrow {
+  color: var(--wow-parchment-dim) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+/* ---------- ALL Outer Frames, Windows, Dialogs & Cards ---------- */
+.panel, .modal, .dialog, .card, .sheet, .summary, .summary-card,
+.pause-card, .shop-card, .dk-panel, .dk-card, .dk-dialog, .dk-sheet,
+.wiz-card, .hero-card, .map-card, .bf-card, .lobby-card, .lobby-panel,
+.party-card, .armory-panel, .armory-card, .armory-sheet, .forge-card,
+.opt-panel, .pause-options, .overlay > .box, .frame, .screen-card,
+#wizard, #screen-forge .forge-card, .bf-shell, .online-card,
+dialog, .card-body, [role="dialog"] > .inner, [role="dialog"] > .panel {
+  background: var(--wow-panel-bg) !important;
+  border: var(--wow-frame-border) !important;
+  border-radius: 6px !important;
+  box-shadow: var(--wow-frame-shadow) !important;
+  color: var(--wow-parchment) !important;
+}
+
+/* Inner stages, recessed sub-panels, and character/map preview boxes */
+.stage, .preview, .hero-stage, .bf-preview, #screen-forge .forge-stage,
+.forge-detail, .details, .bf-details, .room-card, .player-card, .slot,
+.party-pane, .party-col, .lobby-box, .subcard, .panel-inner, .card-inner {
+  background:
+    radial-gradient(ellipse at 50% 62%, rgba(162, 108, 44, 0.22), rgba(24, 17, 12, 0.96) 76%),
+    var(--wow-panel-deep) !important;
+  border: 1.5px solid #8a6428 !important;
+  border-radius: 5px !important;
+  box-shadow: var(--wow-subframe-shadow) !important;
+}
+
+/* Crisp forged gold top sheen on major dialogs */
+.pause-card, .shop-card, .summary-card, .dk-panel, .dk-dialog,
+.armory-panel, .wiz-card, #wizard, .forge-card, dialog {
+  position: relative;
+}
+.pause-card::before, .shop-card::before, .summary-card::before,
+.dk-panel::before, .dk-dialog::before, .armory-panel::before,
+#wizard::before, .forge-card::before, dialog::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 10px; right: 10px; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 224, 138, 0.8), transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ---------- Selectable Tiles (Classes, Battlefields, Genders, Modes) ---------- */
+#wizard #rosterList .character,
+#wizard #swatch-gender button,
+#wizard .swatches button,
+.map-tile, .bf-tile, .bf-option, .map-option,
+.battlefield-option, .loadout-item, .hero-tile,
+.list-card, .opt-card, .mode-tile, .room-item {
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 5px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: var(--wow-subframe-shadow) !important;
+  transition: border-color 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+
+#wizard #rosterList .character:hover,
+#wizard #swatch-gender button:hover,
+#wizard .swatches button:hover,
+.map-tile:hover, .bf-tile:hover, .bf-option:hover, .map-option:hover {
+  border-color: var(--wow-bronze-hi) !important;
+  filter: brightness(1.14);
+}
+
+#wizard #rosterList .character[aria-pressed="true"],
+#wizard #swatch-gender button[aria-pressed="true"],
+#wizard .swatches button[aria-pressed="true"]:not(:empty),
+.map-tile.active, .map-tile.selected, .bf-tile.active, .bf-tile.selected,
+.bf-option[aria-pressed="true"], .bf-option.active, .bf-option.selected,
+[aria-selected="true"], .selected {
+  background: linear-gradient(180deg, rgba(164, 114, 38, 0.34), rgba(44, 30, 14, 0.96)), var(--wow-panel-bg) !important;
+  border: 2px solid var(--wow-gold-bright) !important;
+  color: var(--wow-gold-bright) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.55),
+    0 0 14px rgba(244, 210, 125, 0.34) !important;
+}
+
+/* ---------- ALL Primary Action Buttons (Hammered Crimson + Gold) ---------- */
+.btn.primary,
+button.primary,
+.btn-primary,
+.cta,
+#playBtn,
+#enterWorldBtn,
+#startBtn,
+#confirmBtn,
+#resumeBtn,
+#nextStep,
+#wizard #nextStep,
+#saveMode,
+#joinBtn,
+#createBtn,
+.dk-btn-primary,
+.wiz-next,
+.lobby-play,
+.bf-go,
+button[type="submit"] {
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-crimson-bg) !important;
+  border: 1.5px solid #cf9f48 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold-bright) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  text-shadow: 0 2px 2px rgba(0, 0, 0, 0.96) !important;
+  box-shadow: var(--wow-btn-shadow) !important;
+  transition: filter 120ms ease, transform 90ms ease, border-color 120ms ease;
+}
+
+.btn.primary:hover, button.primary:hover, .btn-primary:hover,
+.cta:hover, #playBtn:hover, #enterWorldBtn:hover, #resumeBtn:hover,
+#nextStep:hover, #wizard #nextStep:hover, #saveMode:hover,
+button[type="submit"]:hover {
+  filter: brightness(1.18) saturate(1.08);
+  border-color: #ffea9c !important;
+  color: #fff6d6 !important;
+}
+
+.btn.primary:active, button.primary:active, .btn-primary:active,
+#nextStep:active, #playBtn:active, #resumeBtn:active {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* ---------- ALL Secondary Buttons (Squared Smoked-Bronze Plates) ---------- */
+.btn:not(.primary),
+button.btn:not(.primary),
+.btn.ghost,
+.shop-close,
+.dk-btn:not(.dk-btn-primary),
+.dk-btn-ghost,
+.wiz-back,
+.back,
+.back-btn,
+.home-btn,
+#backStep,
+#forge-back,
+#menuBtn,
+#browseRooms,
+#roomCodeBtn,
+.code-btn,
+.tab,
+.chip,
+.nav-btn,
+.panel-close,
+.close-btn,
+.btn-secondary,
+.icon-btn {
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #9e7330 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold) !important;
+  letter-spacing: 0.05em !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.94) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 142, 0.3),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.5),
+    0 2px 6px rgba(0, 0, 0, 0.65) !important;
+  transition: filter 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.btn:not(.primary):hover,
+.btn.ghost:hover,
+.shop-close:hover,
+.dk-btn:not(.dk-btn-primary):hover,
+.back:hover,
+.back-btn:hover,
+.home-btn:hover,
+#forge-back:hover,
+#menuBtn:hover,
+#browseRooms:hover,
+.tab:hover {
+  border-color: var(--wow-gold-bright) !important;
+  color: var(--wow-gold-bright) !important;
+  filter: brightness(1.16);
+}
+
+/* ---------- Progress Track / Step Indicator ---------- */
+#track i {
+  background: #140f0c !important;
+  border: 1px solid #6e4e20 !important;
+  border-radius: 2px !important;
+}
+#track .lit {
+  background: linear-gradient(90deg, #b87a24, #ffd875) !important;
+  border-color: #ffe28f !important;
+  box-shadow: 0 0 6px rgba(244, 210, 125, 0.45);
+}
+
+/* ---------- Inputs, Selects, Sliders & Toggles ---------- */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="url"],
+select,
+textarea {
+  font-family: var(--wow-font-body) !important;
+  background: #110c09 !important;
+  border: 1.5px solid #8c6629 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78) !important;
+}
+
+input[type="text"]:focus,
+input[type="url"]:focus,
+select:focus,
+textarea:focus {
+  outline: none !important;
+  border-color: var(--wow-gold-bright) !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78), 0 0 0 2px rgba(244, 210, 125, 0.28) !important;
+}
+
+input[type="range"] {
+  accent-color: #d9a844;
+}
+
+.toggle .track {
+  border: 1.5px solid #8c6629 !important;
+  background: #140f0c !important;
+}
+.toggle input:checked + .track {
+  background: linear-gradient(180deg, #a21e19, #640f0d) !important;
+  border-color: var(--wow-gold) !important;
+}
+
+/* ---------- Shop, Armory, Badges & HUD Bars ---------- */
+.shop-purse, .purse, .stat-bar, .dk-bar {
+  background: rgba(12, 8, 5, 0.9) !important;
+  border: 1.5px solid #8e682a !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold) !important;
+  font-family: var(--wow-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-item, .dk-row, .list-item {
+  background: rgba(24, 17, 12, 0.92) !important;
+  border: 1px solid #6e4e20 !important;
+  border-radius: 4px !important;
+}
+
+.badge, .pill, .tag {
+  font-family: var(--wow-font-display);
+  border-color: #9e7330 !important;
+  color: var(--wow-gold-bright) !important;
+  text-shadow: 0 1px 2px #000;
+}
+
+#hud .hp-bar, #hud .bar, .bar-wrap {
+  border: 1.5px solid #9e7330 !important;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.88), 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* Custom bronze scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #140f0c; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #755320, #3f2b11);
+  border: 1px solid #a87b33;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover { background: #966c2b; }
+
+
+/* ============================================================
+   v3 · FULL-PAGE COVERAGE — removes every remaining plum/rose
+   surface (page backdrops, menu cards, stages, lobby, dialogs,
+   loading screen) and gives major windows an ornate WoW frame.
+   ============================================================ */
+:root {
+  /* Per-page legacy variables used by character-select & battlefield */
+  --panel-a: #211913;
+  --panel-b: #120d0a;
+  --border: rgba(170, 126, 52, 0.85);
+  --line-soft: rgba(150, 108, 44, 0.5);
+  --dk-rim: #a07630;
+  --dk-ink: #0c0807;
+  --text: #f1e3c5;
+  --muted: #c5b089;
+  --gold: #f4d27d;
+
+  /* Torch-lit dark keep backdrop (swapped for NB3 artwork when available) */
+  --wow-backdrop:
+    radial-gradient(60% 45% at 50% 28%, rgba(255, 178, 92, 0.20), transparent 70%),
+    radial-gradient(40% 60% at 6% 60%, rgba(255, 128, 48, 0.10), transparent 70%),
+    radial-gradient(40% 60% at 94% 60%, rgba(255, 128, 48, 0.10), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, #050302 20%, transparent 70%),
+    url('wow/wow-panel.webp') center/320px 320px repeat,
+    linear-gradient(180deg, #1d1510 0%, #110c09 60%, #070504 100%);
+}
+
+/* ---------- Page backdrops ---------- */
+body,
+.main-menu-root,
+#loading {
+  background: var(--wow-backdrop) !important;
+  background-color: #0c0807 !important;
+}
+#loading { color: var(--wow-gold) !important; }
+#loadingTip { color: var(--wow-parchment) !important; }
+#loadingTip::before { color: var(--wow-gold) !important; }
+#loadingBarOuter {
+  background: #0e0907 !important;
+  border: 1.5px solid #9e7330 !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #000 !important;
+}
+#loadingBarFill {
+  border-radius: 2px !important;
+  background: linear-gradient(90deg, #8c1a14, #d4402a 55%, #ffb447) !important;
+}
+
+/* Hide decorative rose mist so the stone backdrop reads cleanly */
+.mist { opacity: 0.35 !important; filter: sepia(1) saturate(0.6) hue-rotate(-12deg); }
+
+/* ---------- Every remaining window / card surface ---------- */
+.menu-card, .settings-card, .game-card, .forge-card,
+#selectionPanel, .world-content, .home-dialog,
+.lobby-layout .surface, .lobby-layout #home-status,
+.lobby-layout .hero-tag, .lobby-layout.live-party .emotes,
+.quest-groups > section, .forge-workshop section,
+.lobby-home #menu-hint:not(:empty), .lobby-counter small {
+  background: var(--wow-panel-bg) !important;
+  border: 2px solid #9e7330 !important;
+  border-radius: 6px !important;
+  box-shadow: var(--wow-frame-shadow) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: var(--wow-parchment) !important;
+}
+
+/* Ornate corner filigree on the major windows (pure CSS, no extra requests) */
+.menu-card, .settings-card, .game-card, .forge-card,
+#selectionPanel, .world-content, .home-dialog, dialog,
+.lobby-layout .surface, .pause-card, .shop-card, #wizard {
+  position: relative;
+  background-image:
+    linear-gradient(135deg, #e6bd62 0 7px, transparent 7px),
+    linear-gradient(225deg, #e6bd62 0 7px, transparent 7px),
+    linear-gradient(45deg,  #e6bd62 0 7px, transparent 7px),
+    linear-gradient(315deg, #e6bd62 0 7px, transparent 7px),
+    url('wow/wow-panel.webp') !important;
+  background-position: left top, right top, left bottom, right bottom, center !important;
+  background-size: 22px 22px, 22px 22px, 22px 22px, 22px 22px, 256px 256px !important;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat !important;
+  background-color: #1a1412 !important;
+}
+.menu-card::after, .settings-card::after, .game-card::after, .forge-card::after,
+#selectionPanel::after, .world-content::after, .home-dialog::after,
+.lobby-layout .surface::after, .pause-card::after, .shop-card::after, #wizard::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(226, 182, 92, 0.38);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* ---------- Recessed stages / previews ---------- */
+.character-stage, .preview-stage, .forge-stage, #screen-forge .forge-stage,
+#selectionPanel .character-stage, .forge-card .forge-detail, .preview-message {
+  background:
+    radial-gradient(ellipse at 50% 80%, rgba(255, 166, 70, 0.30), rgba(30, 20, 12, 0.6) 55%, #0d0907 100%),
+    url('wow/wow-panel.webp') center/256px repeat !important;
+  border: 1.5px solid #8a6428 !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 220, 140, 0.15) !important;
+}
+
+/* ---------- Tiles: battlefield stages, hero list, quests, inventory ---------- */
+.stage, .battlefield-tile, .character, #adventureMode,
+#selectionPanel .stage-tools button, #selectionPanel .battlefield-tile, #selectionPanel .character,
+.stage-tools button, .home-dialog .quest-card, .inv-slot-icon, .arm-bulk-btn,
+.home-dialog button, .home-dialog select, .lobby-layout nav button, .lock-notice {
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.22), 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+.stage:hover, .battlefield-tile:hover, .character:hover,
+.home-dialog button:hover, .lobby-layout nav button:hover {
+  border-color: #cf9f48 !important;
+  filter: brightness(1.12);
+}
+.stage[aria-pressed="true"], .character[aria-pressed="true"],
+.battlefield-tile[aria-pressed="true"], .battlefield-tile.active,
+.forge-card .forge-item.active, #screen-forge .forge-tab[aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(164, 114, 38, 0.38), rgba(40, 27, 12, 0.95)), url('wow/wow-panel.webp') center/256px !important;
+  border: 2px solid #ffe08a !important;
+  color: #ffeaa8 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 178, 0.55), 0 0 14px rgba(244, 210, 125, 0.35) !important;
+}
+
+/* Circular portraits get a gold ring instead of plum */
+.portrait, .portrait-crest, .emotes #emote-self img {
+  background: radial-gradient(circle at 35% 30%, #3a2a1a, #0f0a07) !important;
+  border: 1.5px solid #c99b42 !important;
+}
+.character[aria-pressed="true"] .portrait {
+  background: linear-gradient(180deg, #a21e19, #5f0e0c) !important;
+  color: #ffeaa8 !important;
+}
+
+/* ---------- Primary CTAs that used the old amber pill ---------- */
+.lobby-layout .lobby-play, .world-content .btn, .home-dialog .forge-primary,
+.home-dialog .done, .home-dialog .portrait-crop-actions .crop-confirm,
+.lobby-home .portal-cancel {
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-crimson-bg) !important;
+  border: 1.5px solid #cf9f48 !important;
+  border-radius: 4px !important;
+  color: #ffeaa8 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em !important;
+  text-shadow: 0 2px 2px #000 !important;
+  box-shadow: var(--wow-btn-shadow) !important;
+}
+.lobby-layout.live-party .lobby-play.cancel-ready {
+  background: var(--wow-bronze-bg) !important;
+  color: var(--wow-gold) !important;
+}
+
+/* Round close buttons -> squared bronze plates */
+.close, .panel-close, .close-btn {
+  border-radius: 4px !important;
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #9e7330 !important;
+  color: var(--wow-gold) !important;
+}
+
+/* Dialog backdrops */
+dialog::backdrop, .world-overlay { background: rgba(6, 4, 3, 0.86) !important; }
+
+/* Selection highlight + select options */
+::selection { background: rgba(244, 210, 125, 0.4); color: #120c08; }
+.inv-filter option, select option { background: #1a1410; color: #f1e3c5; }
+
+/* Option/class detail sub-areas */
+.summary, .forge-detail, .details { background: rgba(14, 10, 7, 0.82) !important; border-color: #7d5b25 !important; }
+
+
+/* ---------- Co-op / Party Lobby (3d/online.html & party.css) ---------- */
+#lobby:not(.joined) {
+  background: var(--wow-backdrop) !important;
+}
+#lobby:not(.joined) > .card {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#lobby:not(.joined) > .card::before,
+#lobby:not(.joined) > .card::after { display: none !important; }
+
+.party-hero, .party-connect, #joinPanel .party-hero, #joinPanel .party-connect,
+#room-tools[open], #waveHud, #bossWrap, #lobbyStatus:not(:empty) {
+  position: relative;
+  background-image:
+    linear-gradient(135deg, #e6bd62 0 7px, transparent 7px),
+    linear-gradient(225deg, #e6bd62 0 7px, transparent 7px),
+    linear-gradient(45deg,  #e6bd62 0 7px, transparent 7px),
+    linear-gradient(315deg, #e6bd62 0 7px, transparent 7px),
+    url('wow/wow-panel.webp') !important;
+  background-position: left top, right top, left bottom, right bottom, center !important;
+  background-size: 20px 20px, 20px 20px, 20px 20px, 20px 20px, 256px 256px !important;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat !important;
+  background-color: #1a1412 !important;
+  border: 2px solid #9e7330 !important;
+  border-radius: 5px !important;
+  box-shadow: var(--wow-frame-shadow) !important;
+  color: var(--wow-parchment) !important;
+}
+
+#backBtn, #partyMethods button, #joinPanel .btn:not(.primary),
+#room-tools #lobbyPlayers li {
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #9e7330 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold) !important;
+  text-shadow: 0 1px 2px #000 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 142, 0.28), 0 2px 6px rgba(0, 0, 0, 0.65) !important;
+}
+
+#joinPanel .btn.primary, #partyMethods button[aria-pressed="true"], #room-tools #room-done {
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-crimson-bg) !important;
+  border: 1.5px solid #cf9f48 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold-bright) !important;
+  text-shadow: 0 2px 2px #000 !important;
+  box-shadow: var(--wow-btn-shadow) !important;
+}
+
+#joinPanel input:not([type="checkbox"]) {
+  background: #110c09 !important;
+  border: 1.5px solid #8c6629 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+}
+
+.party-profile img {
+  border: 2px solid #d4a64a !important;
+  background: #140f0c !important;
+  box-shadow: 0 0 14px rgba(212, 166, 74, 0.32) !important;
+}
+
+#lobby:not(.joined) .party-title h1 {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  text-shadow: 0 3px 4px #000 !important;
+}
+
+
+/* ============================================================
+   v7 · CARVED 9-SLICE WORLD OF WARCRAFT FILIGREE FRAME
+   Applied directly via border-image on each major window
+   (no pseudo-element conflicts, zero overlap, all 4 corners!).
+   ============================================================ */
+.menu-card, .settings-card, .game-card, .forge-card,
+#selectionPanel, .world-content, .home-dialog,
+.lobby-layout .surface, .pause-card, .shop-card, #wizard,
+.party-hero, .party-connect, #joinPanel .party-hero, #joinPanel .party-connect,
+#room-tools[open] {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412 !important;
+  border-style: solid !important;
+  border-width: 14px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-frame-9slice.webp') !important;
+  border-image-slice: 112 !important;
+  border-image-width: 18px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85) !important;
+  color: var(--wow-parchment) !important;
+}
+
+/* Turn off legacy v3 diagonal-triangle pseudo-elements completely */
+.menu-card::before, .settings-card::before, .game-card::before, .forge-card::before,
+#selectionPanel::before, .world-content::before, .home-dialog::before,
+.lobby-layout .surface::before, .pause-card::before, .shop-card::before, #wizard::before,
+.party-hero::before, .party-connect::before, #joinPanel .party-hero::before, #joinPanel .party-connect::before,
+#room-tools[open]::before,
+.menu-card::after, .settings-card::after, .game-card::after, .forge-card::after,
+#selectionPanel::after, .world-content::after, .home-dialog::after,
+.lobby-layout .surface::after, .pause-card::after, .shop-card::after, #wizard::after,
+.party-hero::after, .party-connect::after, #joinPanel .party-hero::after, #joinPanel .party-connect::after,
+#room-tools[open]::after {
+  content: none !important;
+  display: none !important;
+}

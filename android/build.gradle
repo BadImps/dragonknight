@@ -52,8 +52,8 @@ android {
         minSdk 26
         targetSdk 35
         // The production OTA manifest reads these two literals.
-        versionCode 65
-        versionName '3.1.22'
+        versionCode 66
+        versionName '3.1.23'
         if (preview) {
             versionCode 42
             versionName '3.1.0-lan-preview'
