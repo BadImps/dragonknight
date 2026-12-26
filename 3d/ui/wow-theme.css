@@ -421,7 +421,7 @@ body,
 /* Ornate corner filigree on the major windows (pure CSS, no extra requests) */
 .menu-card, .settings-card, .game-card, .forge-card,
 #selectionPanel, .world-content, .home-dialog, dialog,
-.lobby-layout .surface, .pause-card, .shop-card, #wizard {
+.pause-card, .shop-card, #wizard {
   position: relative;
   background-image:
     linear-gradient(135deg, #e6bd62 0 7px, transparent 7px),
@@ -608,7 +608,7 @@ dialog::backdrop, .world-overlay { background: rgba(6, 4, 3, 0.86) !important; }
    ============================================================ */
 .menu-card, .settings-card, .game-card, .forge-card,
 #selectionPanel, .world-content, .home-dialog,
-.lobby-layout .surface, .pause-card, .shop-card, #wizard,
+.pause-card, .shop-card, #wizard,
 .party-hero, .party-connect, #joinPanel .party-hero, #joinPanel .party-connect,
 #room-tools[open] {
   background: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412 !important;
@@ -625,6 +625,15 @@ dialog::backdrop, .world-overlay { background: rgba(6, 4, 3, 0.86) !important; }
   color: var(--wow-parchment) !important;
 }
 
+/* Keep Main Menu HUD corner cards anchored at their authored absolute positions! */
+.lobby-layout .surface {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412 !important;
+  border: 2px solid #a07630 !important;
+  border-radius: 6px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 142, 0.35), 0 6px 18px rgba(0, 0, 0, 0.72) !important;
+  color: var(--wow-parchment) !important;
+}
+
 /* Turn off legacy v3 diagonal-triangle pseudo-elements completely */
 .menu-card::before, .settings-card::before, .game-card::before, .forge-card::before,
 #selectionPanel::before, .world-content::before, .home-dialog::before,
@@ -638,4 +647,699 @@ dialog::backdrop, .world-overlay { background: rgba(6, 4, 3, 0.86) !important; }
 #room-tools[open]::after {
   content: none !important;
   display: none !important;
+}
+
+
+/* ============================================================
+   v8 · RESTORE LIVE 3D HERO & MAP BACKGROUNDS +
+        FULL WOW THEME FOR ARMORY, SKILL TREE, QUESTS & BIO
+   ============================================================ */
+
+/* 1. Never cover the live 3D world/hero canvas or lobby map background! */
+body:has(#game),
+body:has(#lobby),
+body:has(#scene),
+.main-menu-root:has(#screen-menu:not(.hidden)) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Restore the real painted landscape behind the Party / Co-op Lobby */
+#lobby:not(.joined) {
+  background:
+    linear-gradient(180deg, rgba(20, 14, 10, 0.34), rgba(14, 9, 7, 0.62)),
+    url('lobby-background.jpg') center/cover no-repeat !important;
+}
+
+/* Keep the dark WoW stone backdrop strictly on the loading overlay */
+#loading {
+  background: var(--wow-backdrop) !important;
+  background-color: #0c0807 !important;
+}
+
+/* 2. Armory (.armory, .arm-*) */
+.home-dialog .armory,
+.arm-frame,
+.arm-detail,
+.arm-tooltip,
+.arm-menu,
+.arm-salvage-guide {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #17110d !important;
+  border: 1.5px solid #8e682a !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.18), 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+}
+.armory button.arm-tile,
+.home-body button.arm-tile,
+.arm-menu-item {
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+}
+.armory button.arm-tile:hover,
+.armory button.arm-tile.selected,
+.armory button.arm-tile[aria-pressed="true"] {
+  border-color: var(--wow-gold-bright) !important;
+  box-shadow: 0 0 10px rgba(244, 210, 125, 0.35) !important;
+}
+.arm-name, .arm-title, .arm-head, .arm-worn, .arm-compare {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  text-shadow: 0 1px 2px #000 !important;
+}
+.arm-summary, .arm-hint {
+  border-color: rgba(158, 115, 48, 0.5) !important;
+  color: var(--wow-parchment-dim) !important;
+}
+
+/* 3. Skill Tree & Attributes (.skills-panel, .skill-card, .skills-head) */
+.home-dialog[open]:has(.skills-panel) .home-heading {
+  background: linear-gradient(180deg, rgba(64, 46, 26, 0.72), rgba(22, 16, 12, 0.92)) !important;
+  border-bottom: 1.5px solid #9e7330 !important;
+}
+.home-dialog[open]:has(.skills-panel) #home-close {
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #9e7330 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold) !important;
+}
+.skills-head,
+.skills-milestones {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #18120e !important;
+  border: 1.5px solid #8e682a !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.18), 0 4px 10px rgba(0, 0, 0, 0.55) !important;
+}
+.skills-head strong, .skills-section h3 {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  text-shadow: 0 1px 2px #000 !important;
+}
+.skills-head small, .skills-section h3 span {
+  color: var(--wow-parchment-dim) !important;
+}
+.skills-badges span {
+  background: var(--wow-crimson-bg) !important;
+  border: 1px solid #c99b42 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold-bright) !important;
+  font-family: var(--wow-font-display) !important;
+  text-shadow: 0 1px 2px #000 !important;
+}
+.home-dialog[open] button.skill-card {
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.22), 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+.home-dialog[open] button.skill-card:not(:disabled) {
+  border-color: #f4d27d !important;
+  box-shadow: inset 0 1px 0 rgba(255, 238, 178, 0.4), 0 0 10px rgba(244, 210, 125, 0.28) !important;
+}
+.skill-card b { font-family: var(--wow-font-display) !important; color: var(--wow-gold-bright) !important; }
+.skill-card small { color: var(--wow-parchment-dim) !important; }
+.skill-card em { color: #ffca69 !important; }
+
+/* 4. Quests / Journal (.journal-list, .quest-card, #quest-claim, .categories) */
+.journal-list details,
+.home-dialog .quest-card,
+.quest-groups > section {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #18120e !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+}
+.journal-list details[open] {
+  border-color: var(--wow-gold-bright) !important;
+  box-shadow: 0 0 10px rgba(244, 210, 125, 0.22) !important;
+}
+.journal-list progress { accent-color: #d9a844 !important; }
+#quest-claim {
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-crimson-bg) !important;
+  border: 1.5px solid #cf9f48 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold-bright) !important;
+  text-transform: uppercase;
+  text-shadow: 0 2px 2px #000 !important;
+  box-shadow: var(--wow-btn-shadow) !important;
+}
+
+/* 5. Hero Biography (.hero-bio, .bio-fields, .hero-rename, .avatar-choices) */
+.hero-bio,
+.bio-fields,
+.hero-rename {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #18120e !important;
+  border: 1.5px solid #8e682a !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.18), 0 4px 10px rgba(0, 0, 0, 0.55) !important;
+}
+.hero-bio img {
+  border: 2px solid #d4a64a !important;
+  background: #140f0c !important;
+  box-shadow: 0 0 12px rgba(212, 166, 74, 0.3) !important;
+}
+.hero-bio strong {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  text-shadow: 0 2px 2px #000 !important;
+}
+.hero-bio progress { accent-color: #d9a844 !important; }
+.bio-fields > div { border-bottom: 1px solid rgba(158, 115, 48, 0.35) !important; }
+.bio-fields b { color: var(--wow-gold) !important; font-family: var(--wow-font-display) !important; }
+.home-dialog .bio-fields svg,
+.hero-rename svg,
+.bio-gear svg { color: var(--wow-gold) !important; }
+.home-dialog[open]:has(.hero-bio) .avatar-choices button {
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 4px !important;
+}
+.home-dialog[open]:has(.hero-bio) .avatar-choices button[aria-pressed="true"],
+.home-dialog[open]:has(.hero-bio) .avatar-choices button.active {
+  border-color: var(--wow-gold-bright) !important;
+  box-shadow: 0 0 10px rgba(244, 210, 125, 0.35) !important;
+}
+
+
+/* ============================================================
+   v9 · ACTIVE SPEC PORTRAIT BACKDROP ON TALENT TREE
+        Removes the legacy purple tint behind the wheel and
+        displays the active specialization's painted portrait.
+   ============================================================ */
+.home-dialog[open]:has(.skills-panel),
+.home-dialog[open]:has(.skills-panel) .home-body {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #15100c !important;
+}
+
+.skills-panel {
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #140f0c !important;
+}
+
+.skills-spec-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  opacity: 0.52;
+  filter: contrast(1.06) saturate(1.08);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.talent-wheel {
+  opacity: 0.75 !important;
+}
+
+.skills-panel > *:not(.skills-spec-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+.skills-page-wheel,
+.wheel-stage,
+.wheel-side,
+.wheel-inspector,
+.spec-switcher {
+  background: transparent !important;
+}
+
+.wheel-inspector,
+.skills-panel .spec-btn,
+.skills-panel .wheel-tabs,
+.skills-panel .hero-spec-pill,
+.skills-panel .wheel-actions {
+  background: rgba(18, 12, 8, 0.78) !important;
+  border: 1.5px solid #8e682a !important;
+  border-radius: 4px !important;
+}
+
+.skills-panel .wheel-node {
+  background-color: #140f0c !important;
+  border-radius: 50% !important;
+}
+
+.skills-panel .wheel-node .wn-img,
+.skills-panel .spec-icon,
+.skills-panel .spec-icon-img,
+.skills-panel .node-frame,
+.skills-panel .hero-spec-pill img {
+  border-radius: 50% !important;
+}
+
+
+/* Equal-width & equal-height bottom buttons in Talent Tree (Attributes | Specs | Done) */
+.skills-actions,
+.skills-panel .wheel-actions {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+  padding: 6px !important;
+}
+
+.skills-actions > button,
+.skills-panel .wheel-actions > button {
+  flex: none !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+
+/* ============================================================
+   v13 · MONTHLY DAILY REWARD CHEST CALENDAR (Quest Page)
+         Missed = closed & greyed out
+         Claimed = open glowing chest
+         Upcoming = closed, full vibrant color
+   ============================================================ */
+.daily-calendar-wrap {
+  position: relative !important;
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #17110d !important;
+  border: 1.5px solid #9e7330 !important;
+  border-radius: 5px !important;
+  padding: 8px 10px !important;
+  margin-bottom: 8px !important;
+  max-height: none !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  overflow: visible !important;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 142, 0.25), 0 6px 16px rgba(0, 0, 0, 0.65) !important;
+}
+
+.home-dialog[open]:has(.daily-calendar-wrap) .home-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow-y: auto !important;
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #15100c !important;
+}
+
+.home-dialog[open]:has(.daily-calendar-wrap) .bounty-row {
+  background: var(--wow-bronze-bg) !important;
+  border: 1px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+}
+
+.home-dialog[open]:has(.daily-calendar-wrap) .categories {
+  flex: 0 0 auto !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.home-dialog[open]:has(.daily-calendar-wrap) .journal-list {
+  flex: 1 0 auto !important;
+}
+
+.daily-calendar-wrap .daily-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.daily-calendar-wrap .daily-head strong {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 2px #000;
+}
+
+.daily-calendar-wrap .daily-head small {
+  color: var(--wow-parchment-dim) !important;
+  font-size: 12px;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 4px;
+  text-align: center;
+  font-family: var(--wow-font-display);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--wow-gold-dim);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 36px;
+  padding: 2px;
+  background: var(--wow-bronze-bg);
+  border: 1px solid #6e4e20;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.14);
+}
+
+.cal-cell.cal-empty {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.cal-num {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: var(--wow-font-display);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--wow-parchment-dim);
+  line-height: 1;
+}
+
+.cal-chest {
+  width: 22px;
+  height: 18px;
+  margin-top: 5px;
+  display: block;
+}
+
+/* Missed past date: closed chest, greyed out */
+.cal-cell.is-missed {
+  background: #1a1715;
+  border-color: #3f3a35;
+}
+.cal-cell.is-missed .cal-chest {
+  filter: grayscale(1) brightness(0.65);
+  opacity: 0.52;
+}
+.cal-cell.is-missed .cal-num {
+  color: #706860;
+}
+
+/* Claimed / Received date: OPEN glowing chest */
+.cal-cell.is-claimed {
+  background: linear-gradient(180deg, rgba(168, 120, 38, 0.28), rgba(28, 20, 12, 0.94));
+  border-color: #c99b42;
+}
+.cal-cell.is-claimed .cal-chest {
+  filter: drop-shadow(0 0 5px rgba(255, 214, 102, 0.65));
+}
+.cal-cell.is-claimed .cal-num {
+  color: var(--wow-gold-bright);
+}
+
+/* Upcoming future date: closed chest, vibrant NOT greyed out */
+.cal-cell.is-upcoming {
+  border-color: #8a6428;
+}
+.cal-cell.is-upcoming .cal-chest {
+  filter: saturate(1.08);
+  opacity: 0.96;
+}
+
+/* Today (unclaimed): glowing gold clickable chest! */
+.cal-cell.is-today {
+  cursor: pointer;
+  background: linear-gradient(180deg, rgba(182, 42, 30, 0.42), rgba(44, 24, 14, 0.96));
+  border: 2px solid var(--wow-gold-bright);
+  box-shadow: 0 0 12px rgba(255, 216, 106, 0.48), inset 0 1px 0 rgba(255, 238, 178, 0.55);
+}
+.cal-cell.is-today:hover {
+  filter: brightness(1.16);
+}
+.cal-cell.is-today .cal-num {
+  color: #fff2be;
+}
+
+.daily-calendar-wrap .daily-claim {
+  margin-top: 8px;
+  width: 100%;
+  font-family: var(--wow-font-display) !important;
+  background: var(--wow-crimson-bg) !important;
+  border: 1.5px solid #cf9f48 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold-bright) !important;
+  text-transform: uppercase;
+  text-shadow: 0 2px 2px #000 !important;
+  box-shadow: var(--wow-btn-shadow) !important;
+}
+
+
+/* Interactive calendar day tooltips (no tooltip on missed days) */
+button.cal-cell {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.cal-tooltip {
+  position: absolute;
+  z-index: 25;
+  max-width: 210px;
+  white-space: nowrap;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 4px;
+  border: 1.5px solid #d4a64a;
+  background: linear-gradient(180deg, rgba(36, 24, 14, 0.98), rgba(14, 10, 7, 0.99));
+  color: var(--wow-gold-bright);
+  font-family: var(--wow-font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 166, 0.4),
+    0 8px 22px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+.cal-tooltip.is-claimed {
+  border-color: #f4d27d;
+  color: #ffeaa8;
+}
+.cal-tooltip.is-upcoming {
+  border-color: #9e7330;
+  color: #f0e2c4;
+}
+.cal-tooltip[hidden] { display: none !important; }
+
+
+/* ============================================================
+   v18 · QUEST JOURNAL TOP TABS & 2-COLUMN LAYOUT (PURE WOW)
+   ============================================================ */
+.home-dialog[open]:has(.quest-journal-shell),
+.home-dialog[open]:has(.quest-journal-shell) .home-body {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #15100c !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+.quest-journal-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+}
+
+.quest-top-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: stretch;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid #8e682a;
+}
+
+.quest-tab-btn {
+  flex: 1 1 0;
+  min-width: 105px;
+  min-height: 38px !important;
+  padding: 6px 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  font-family: var(--wow-font-display) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #8a6428 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold) !important;
+  text-shadow: 0 1px 2px #000 !important;
+}
+
+.quest-tab-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.quest-tab-btn.is-active,
+.quest-tab-btn[aria-pressed="true"] {
+  background: var(--wow-crimson-bg) !important;
+  border-color: var(--wow-gold-bright) !important;
+  color: var(--wow-gold-bright) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 175, 0.45), 0 0 10px rgba(244, 210, 125, 0.3) !important;
+}
+
+.quest-cal-btn {
+  flex: 0 0 auto !important;
+  min-width: 82px !important;
+}
+
+.quest-two-cols {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  align-items: start;
+}
+
+@media (max-width: 560px) {
+  .quest-two-cols {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.quest-active-overview,
+.quest-bounties-panel,
+.quest-two-cols > section {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #18120e !important;
+  border: 1.5px solid #8a6428 !important;
+  border-radius: 5px !important;
+  padding: 10px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quest-active-overview h3,
+.quest-bounties-panel h3,
+.quest-two-cols h3 {
+  margin: 0;
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  font-size: 15px;
+}
+
+.quest-col-list {
+  display: grid;
+  gap: 8px;
+}
+
+.quest-empty-msg {
+  margin: 4px 0;
+  padding: 12px;
+  text-align: center;
+  border: 1px dashed rgba(158, 115, 48, 0.45);
+  border-radius: 4px;
+  color: var(--wow-parchment-dim) !important;
+  font-size: 13px;
+}
+
+.quest-bounties-panel .bounty-row {
+  background: var(--wow-bronze-bg) !important;
+  border: 1px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--wow-parchment) !important;
+}
+.quest-bounties-panel .bounty-row span {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.quest-bounties-panel .bounty-row b {
+  font-family: var(--wow-font-display);
+  color: var(--wow-gold-bright);
+  font-size: 13px;
+}
+.quest-bounties-panel .bounty-row progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #d9a844;
+}
+.quest-bounties-panel .bounty-row button {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  min-width: 92px !important;
+  padding: 8px 16px !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+}
+
+
+/* Calendar icon button seated immediately to the left of the Close button in Quest header */
+.home-heading:has(.home-head-cal) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.home-heading:has(.home-head-cal) h2 {
+  margin-right: auto !important;
+}
+.home-head-cal {
+  flex: none !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #9e7330 !important;
+  border-radius: 4px !important;
+  color: var(--wow-gold) !important;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 142, 0.28), 0 2px 6px rgba(0, 0, 0, 0.65) !important;
+}
+.home-head-cal:hover {
+  border-color: var(--wow-gold-bright) !important;
+  color: var(--wow-gold-bright) !important;
+  filter: brightness(1.16);
+}
+.home-head-cal svg {
+  width: 19px;
+  height: 19px;
+  display: block;
 }

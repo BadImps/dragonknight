@@ -22,6 +22,7 @@
     { id: 'boons', title: 'Claim 3 battle boons', goal: 3, coins: 160, shards: 1 },
   ]);
   const today = () => Math.floor(Date.now() / 86400000);
+  const dateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   function pickBounties(day) {
     const out = [];
     let seed = ((day * 2654435761) >>> 0);
@@ -40,7 +41,10 @@
     const bounties = sameDay ? raw.bounties.slice() : pickBounties(day);
     const progress = sameDay && raw?.progress && typeof raw.progress === 'object' ? { ...raw.progress } : {};
     const claimed = sameDay && Array.isArray(raw?.claimed) ? raw.claimed.slice() : [];
-    return { streak, lastClaim, bountyDay: day, bounties, progress, claimed };
+    const claimedDates = Array.isArray(raw?.claimedDates)
+      ? Array.from(new Set(raw.claimedDates.filter(k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k)))).slice(-90)
+      : [];
+    return { streak, lastClaim, bountyDay: day, bounties, progress, claimed, claimedDates };
   }
   function read(day = today()) {
     try { return normalize(JSON.parse(localStorage.getItem(KEY)), day); }
@@ -85,6 +89,8 @@
     if (hero && draft) Object.assign(hero, draft);
     state.lastClaim = day;
     state.streak = info.currentDay;
+    const tk = dateKey();
+    if (!state.claimedDates.includes(tk)) state.claimedDates.push(tk);
     write(state);
     return { ok: true, reward, day: info.currentDay };
   }
@@ -138,7 +144,10 @@
     const bounties = listBounties(day).filter(b => b.ready).length;
     return streak + bounties;
   }
-  const api = { KEY, STREAK, POOL, today, read, normalize, pickBounties, streakStatus, claimStreak, listBounties, record, claimBounty, readyCount };
+  function isDateClaimed(key, state = read()) {
+    return Array.isArray(state.claimedDates) && state.claimedDates.includes(key);
+  }
+  const api = { KEY, STREAK, POOL, today, dateKey, isDateClaimed, read, normalize, pickBounties, streakStatus, claimStreak, listBounties, record, claimBounty, readyCount };
   root.DailyRewards = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

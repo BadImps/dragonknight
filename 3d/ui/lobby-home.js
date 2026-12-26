@@ -68,6 +68,9 @@ window.LobbyHome = (() => {
     }
     function panel(title){
       document.querySelectorAll('.inv-popup').forEach(n=>n.remove());
+      home.querySelectorAll('.home-head-cal').forEach(n=>n.remove());
+      const closeEl=$('home-close');
+      if(closeEl) closeEl.onclick=()=>dialog.close();
       $('home-heading').textContent=title;
       body.replaceChildren();
       if(!dialog.open)dialog.showModal();
@@ -714,70 +717,148 @@ window.LobbyHome = (() => {
         link.innerHTML=icon('scroll-text')+'Hero and enemy index'+icon('chevron-right');
       }
     }
-    function quests(tab=0){
+    function quests(tab='active',showCalendar=true){
+      if(tab===0)tab='active';
+      else if(tab===1)tab='daily';
+      else if(tab===2)tab='road';
       const h=Warband.selected(),w=GameProgress.read(),q=h?.contracts?.[mapId],stage=w.shieldStage||0;
+      const goJournal=()=>{ quests('active',false); };
+      if(showCalendar && window.DailyRewards && h){
+        panel('Daily Rewards');
+        // Closing the Calendar takes you straight to the original Quest page!
+        const closeBtn=$('home-close');
+        if(closeBtn) closeBtn.onclick=goJournal;
+        const streak=DailyRewards.streakStatus();
+        const dState=DailyRewards.read();
+        const now=new Date();
+        const yr=now.getFullYear(),mo=now.getMonth(),todayDate=now.getDate();
+        const firstDow=new Date(yr,mo,1).getDay();
+        const daysInMonth=new Date(yr,mo+1,0).getDate();
+        const monthName=now.toLocaleString(undefined,{month:'long',year:'numeric'});
+        const chestClosedSvg=`<svg class="cal-chest" viewBox="0 0 36 30" aria-hidden="true"><rect x="3" y="13" width="30" height="14" rx="2" fill="#5c3519" stroke="#d4a64a" stroke-width="2"/><path d="M3 13 C3 5, 33 5, 33 13 Z" fill="#7a4722" stroke="#f0c869" stroke-width="2"/><line x1="11" y1="7" x2="11" y2="27" stroke="#c99b42" stroke-width="2"/><line x1="25" y1="7" x2="25" y2="27" stroke="#c99b42" stroke-width="2"/><rect x="15" y="11" width="6" height="6" rx="1" fill="#ffe28a" stroke="#4a2e10" stroke-width="1.2"/></svg>`;
+        const chestOpenSvg=`<svg class="cal-chest is-open" viewBox="0 0 36 30" aria-hidden="true"><path d="M4 13 L7 4 L29 4 L32 13 Z" fill="#7a4722" stroke="#f0c869" stroke-width="2"/><ellipse cx="18" cy="14" rx="11" ry="4" fill="#ffe896"/><circle cx="14" cy="12" r="2.2" fill="#ffbe33"/><circle cx="20" cy="11.5" r="2.4" fill="#ffd95a"/><circle cx="17.5" cy="13.5" r="2" fill="#fff1a8"/><rect x="3" y="14" width="30" height="13" rx="2" fill="#5c3519" stroke="#d4a64a" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="27" stroke="#c99b42" stroke-width="2"/><line x1="25" y1="14" x2="25" y2="27" stroke="#c99b42" stroke-width="2"/><rect x="15" y="17" width="6" height="5" rx="1" fill="#ffe28a" stroke="#4a2e10" stroke-width="1.2"/></svg>`;
+        const dailyBox=document.createElement('section');
+        dailyBox.className='daily-hub daily-calendar-wrap';
+        dailyBox.innerHTML=`<div class="daily-head"><strong>${monthName} · Daily Rewards</strong><small>${streak.claimedToday?'Chest opened today · Streak Day '+streak.currentDay:'Tap today’s chest to open'}</small></div><div class="cal-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="cal-grid"></div><div class="cal-tooltip" role="status" aria-live="polite" hidden></div>`;
+        const calTip=dailyBox.querySelector('.cal-tooltip');
+        const showTip=(text,kind='info',anchor=null)=>{
+          calTip.textContent=text;
+          calTip.className='cal-tooltip is-'+kind;
+          calTip.hidden=false;
+          if(anchor){
+            const boxR=dailyBox.getBoundingClientRect();
+            const cellR=anchor.getBoundingClientRect();
+            const tipW=calTip.offsetWidth||160;
+            const tipH=calTip.offsetHeight||32;
+            const centerX=(cellR.left-boxR.left)+cellR.width/2;
+            const placeLeft=centerX>boxR.width*0.58;
+            let left=placeLeft?(cellR.left-boxR.left-tipW-8):(cellR.right-boxR.left+8);
+            left=Math.max(6,Math.min(boxR.width-tipW-6,left));
+            let top=(cellR.top-boxR.top)+(cellR.height-tipH)/2;
+            top=Math.max(6,Math.min(boxR.height-tipH-6,top));
+            calTip.style.left=Math.round(left)+'px';
+            calTip.style.top=Math.round(top)+'px';
+          }
+        };
+        dailyBox.addEventListener('click',ev=>{
+          if(!ev.target.closest('.cal-cell'))calTip.hidden=true;
+        });
+        const calGrid=dailyBox.querySelector('.cal-grid');
+        for(let e=0;e<firstDow;e++){
+          const pad=document.createElement('div');pad.className='cal-cell cal-empty';calGrid.append(pad);
+        }
+        const doClaim=(btnEl)=>{
+          const res=DailyRewards.claimStreak(h);
+          if(!res.ok){showTip(res.error,'missed',btnEl);return;}
+          if(!online)actions.refresh?.();
+          quests(tab,true);
+        };
+        for(let dayNum=1;dayNum<=daysInMonth;dayNum++){
+          const key=`${yr}-${String(mo+1).padStart(2,'0')}-${String(dayNum).padStart(2,'0')}`;
+          const isClaimed=DailyRewards.isDateClaimed?DailyRewards.isDateClaimed(key,dState):(dayNum===todayDate&&streak.claimedToday);
+          const isToday=dayNum===todayDate;
+          const isPast=dayNum<todayDate;
+          const isMissed=isPast&&!isClaimed;
+          const cls='cal-cell'+(isClaimed?' is-claimed':isMissed?' is-missed':isToday?' is-today':' is-upcoming');
+          const cell=document.createElement(isMissed?'div':'button');
+          if(!isMissed){
+            cell.type='button';
+            if(isClaimed){
+              const rLabel=isToday?streak.reward.label:'Daily reward received';
+              cell.setAttribute('aria-label',`Day ${dayNum} opened: ${rLabel}`);
+              cell.onclick=()=>showTip(`Day ${dayNum} · Opened: ${rLabel}`,'claimed',cell);
+            }else if(isToday){
+              cell.setAttribute('aria-label',`Open Day ${dayNum} chest: ${streak.reward.label}`);
+              cell.onclick=()=>doClaim(cell);
+            }else{
+              const diff=dayNum-todayDate;
+              const msg=`Open in ${diff} day(s)`;
+              cell.setAttribute('aria-label',`Day ${dayNum}: ${msg}`);
+              cell.onclick=()=>showTip(`Day ${dayNum} · ${msg}`,'upcoming',cell);
+            }
+          }
+          cell.className=cls;
+          cell.innerHTML=`<span class="cal-num">${dayNum}</span>${isClaimed?chestOpenSvg:chestClosedSvg}`;
+          calGrid.append(cell);
+        }
+        const closeCalBtn=document.createElement('button');
+        closeCalBtn.type='button';
+        closeCalBtn.className='done daily-claim';
+        closeCalBtn.textContent='Close Calendar → Quests';
+        closeCalBtn.onclick=goJournal;
+        dailyBox.append(closeCalBtn);
+        body.append(dailyBox);
+        return;
+      }
+
       panel('Quests');
       if(window.DailyRewards && h){
-        const streak=DailyRewards.streakStatus();
-        const dailyBox=document.createElement('section');
-        dailyBox.className='daily-hub';
-        dailyBox.innerHTML=`<div class="daily-head"><strong>7-Day Login Streak · Day ${streak.currentDay}</strong><small>${streak.claimedToday?'Claimed today':'Today: '+streak.reward.label}</small></div><div class="streak-grid"></div>`;
-        const grid=dailyBox.querySelector('.streak-grid');
-        DailyRewards.STREAK.forEach(s=>{
-          const cell=document.createElement('div');
-          const done=s.day<streak.currentDay||(s.day===streak.currentDay&&streak.claimedToday);
-          cell.className='streak-cell'+(done?' done':'')+(s.day===streak.currentDay&&streak.canClaim?' today':'');
-          cell.innerHTML=`<b>D${s.day}</b><span>${s.tier!==null?(s.tier>=3?'Epic':'Rare'):s.shards?s.shards+' Sh':s.coins+'g'}</span>`;
-          grid.append(cell);
-        });
-        if(streak.canClaim){
-          const claimBtn=document.createElement('button');
-          claimBtn.className='done daily-claim';
-          claimBtn.textContent='Claim Day '+streak.currentDay+' · '+streak.reward.label;
-          claimBtn.onclick=()=>{
-            const res=DailyRewards.claimStreak(h);
-            if(!res.ok){claimBtn.textContent=res.error;return;}
-            if(!online)actions.refresh?.();
-            quests(tab);
-          };
-          dailyBox.append(claimBtn);
+        const closeEl=$('home-close');
+        if(closeEl && closeEl.parentElement){
+          const calIconBtn=document.createElement('button');
+          calIconBtn.type='button';
+          calIconBtn.className='home-head-cal';
+          calIconBtn.setAttribute('aria-label','Daily Reward Calendar');
+          calIconBtn.title='Daily Reward Calendar';
+          calIconBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="8" y="14" width="3" height="3" fill="currentColor" stroke="none"/><rect x="13" y="14" width="3" height="3" fill="currentColor" stroke="none"/></svg>';
+          calIconBtn.onclick=()=>quests(tab,true);
+          closeEl.parentElement.insertBefore(calIconBtn, closeEl);
         }
-        const bounties=DailyRewards.listBounties();
-        const bWrap=document.createElement('div');bWrap.className='bounty-list';
-        bWrap.innerHTML='<strong>Today’s Bounties</strong>';
-        for(const bItem of bounties){
-          const row=document.createElement('div');row.className='bounty-row'+(bItem.claimed?' claimed':'');
-          row.innerHTML=`<span><b></b><small></small><progress max="${bItem.goal}" value="${bItem.value}"></progress></span>`;
-          row.querySelector('b').textContent=bItem.title;
-          row.querySelector('small').textContent=`${bItem.value}/${bItem.goal} · ${bItem.coins}g + ${bItem.shards} shard${bItem.shards>1?'s':''}`;
-          if(bItem.ready){
-            const cb=document.createElement('button');cb.textContent='Claim';
-            cb.onclick=()=>{
-              const res=DailyRewards.claimBounty(bItem.id,h);
-              if(!res.ok){cb.textContent=res.error;return;}
-              if(!online)actions.refresh?.();
-              quests(tab);
-            };
-            row.append(cb);
-          }else if(bItem.claimed){
-            const done=document.createElement('em');done.textContent='Done';row.append(done);
-          }
-          bWrap.append(row);
-        }
-        dailyBox.append(bWrap);
-        body.append(dailyBox);
       }
       const ready=QuestBook.ready(h,mapId,w);
-      const nav=document.createElement('nav');nav.className='categories';
-      const list=document.createElement('section');list.className='journal-list';
-      body.append(nav,list);
-      [['shield-check','Roadwatch','road'],['swords','Daily Dungeon','daily'],['scroll-text','Available Quests','shield']].forEach(([symbol,title,key],i)=>{
+      const bounties=window.DailyRewards?DailyRewards.listBounties():[];
+      const bountyReady=bounties.some(b=>b.ready);
+
+      const qShell=document.createElement('div');
+      qShell.className='quest-journal-shell';
+
+      // Top bar: Active Quests (default page) + 3 dedicated tabs (Daily Dungeon, Roadwatch, Bounties)
+      const topBar=document.createElement('nav');
+      topBar.className='quest-top-tabs';
+      const tabDefs=[
+        ['active','scroll-text','Active Quests',ready.length>0||bountyReady],
+        ['daily','swords','Daily Dungeon',ready.includes('daily')],
+        ['road','shield-check','Roadwatch',ready.includes('road')||ready.includes('shield')],
+        ['bounties','sparkles','Bounties',bountyReady],
+      ];
+      for(const [id,sym,label,hasReady] of tabDefs){
         const b=document.createElement('button');
-        b.innerHTML=icon(symbol)+title+(ready.includes(key)?' ◆':'');
-        b.setAttribute('aria-pressed',i===tab);b.onclick=()=>quests(i);nav.append(b);
-      });
-      function card(title,status,info,label,run,progress){
+        b.type='button';
+        b.className='quest-tab-btn'+(tab===id?' is-active':'');
+        b.innerHTML=icon(sym)+'<span>'+label+(hasReady?' ◆':'')+'</span>';
+        b.setAttribute('aria-pressed',String(tab===id));
+        b.onclick=()=>quests(id,false);
+        topBar.append(b);
+      }
+
+      const list=document.createElement('section');
+      list.className='journal-list quest-journal-content';
+      qShell.append(topBar,list);
+      body.append(qShell);
+
+      function makeCard(title,status,info,label,run,progress,openByDefault=false){
         const d=document.createElement('details');d.className='quest-card';
+        if(openByDefault)d.open=true;
         d.innerHTML='<summary><span><strong></strong><small></small></span></summary><p></p>';
         d.querySelector('strong').textContent=title;
         d.querySelector('small').textContent=status;
@@ -787,83 +868,219 @@ window.LobbyHome = (() => {
           bar.max=progress[1];bar.value=progress[0];bar.setAttribute('aria-label',title);
           d.querySelector('summary span').append(bar);
         }
-        list.append(d);
         if(label){
-          const b=document.createElement('button');b.textContent=label;
+          const b=document.createElement('button');b.type='button';b.textContent=label;
+          if(label==='Turn in'||label==='Claim')b.className='done';
           b.onclick=()=>{
             const error=run();
             if(error){d.querySelector('p').textContent=error;return}
             if(!dialog.open)return;
             if(!online)actions.refresh();
-            quests(tab);
+            quests(tab,false);
           };
           d.append(b);
         }
+        return d;
       }
-      function mode(id,target=null){
-        const [name,desc]=Chronicle.modes[id],selected=(h?.mode||'campaign')===id;
-        card(name,online?'Solo adventure':selected?'Selected':'Available',desc,
-          !online&&h&&!selected?'Select adventure':'',()=>{if(!Warband.save({...h,mode:id}))return 'Could not save adventure.';changed(Warband.selected())});
-        if(target)target.append(list.lastChild);
+
+      function makeTwoCols(leftTitle,leftSub,rightTitle,rightSub){
+        const groups=document.createElement('div');
+        groups.className='quest-groups quest-two-cols';
+        groups.innerHTML=`<section class="pending-request-group"><h3>${leftTitle}</h3><small>${leftSub}</small><div class="quest-col-list"></div></section><section class="available-request-group"><h3>${rightTitle}</h3><small>${rightSub}</small><div class="quest-col-list"></div></section>`;
+        list.append(groups);
+        return [groups.children[0].querySelector('.quest-col-list'), groups.children[1].querySelector('.quest-col-list')];
       }
-      if(!h){card('Choose a hero','Hero required','Select a saved hero from home to track quests.');return}
-      let pendingTarget=null,availableTarget=null;
-      if(tab===0){
-        list.classList.add('quest-group-list');
-        const groups=document.createElement('div');groups.className='quest-groups';
-        groups.innerHTML='<section class="pending-request-group"><h3>Pending requests</h3><small>Accepted requests and progress</small><div></div></section><section class="available-request-group"><h3>Available requests</h3><small>Roadwatch · Daily Dungeon · Local quests</small><div></div></section>';
-        list.append(groups);pendingTarget=groups.children[0].lastElementChild;availableTarget=groups.children[1].lastElementChild;
-        const pending=QuestBook.catalog(h,mapId,w).filter(item=>item.state==='accepted'||item.state==='turn-in');
-        for(const item of pending){
-          card(item.title,item.state==='turn-in'?'Ready to turn in':item.progress,
-            item.category+' · '+item.progress+' · Reward '+item.reward,item.state==='turn-in'?'Turn in':'',
-            ()=>QuestBook.claim(h,mapId,item.id),[item.value,item.max]);
-          pendingTarget.append(list.lastChild);
+
+      function addEmpty(container,msg){
+        if(!container.childElementCount){
+          const p=document.createElement('p');
+          p.className='quest-empty-msg';
+          p.textContent=msg;
+          container.append(p);
         }
-        const done=q?.done,claim=ready.includes('road');
-        card('Keep the road clear · '+$('home-map').textContent,done?'Collected':claim?'Ready to turn in':q?q.count+' / 8 defeated':'Available',
-          'Defeat eight enemies on this battlefield in solo play. Earn 60 gold and rare gear. Turn in here, after battle, at Vale or at the guild hall.',
-          claim?'Turn in':!q?'Accept quest':'',()=>{if(claim)return QuestBook.claim(h,mapId,'road');
-            (h.contracts ||= {})[mapId]={count:0,done:false};if(!Warband.save(h))return 'Could not save contract.'},[q?.count||0,8]);
-        if(!pending.some(item=>item.id==='road')&&!done){
-          availableTarget.append(list.lastChild);
+      }
+
+      if(!h){
+        list.append(makeCard('Choose a hero','Hero required','Select a saved hero from home to track quests.','',()=>{},null,true));
+        return;
+      }
+
+      const todayDay=Chronicle.day();
+      const dailyPending=ready.includes('daily');
+      const dailyCollected=h.daily===todayDay;
+      const dailyInProgress=!dailyPending && !dailyCollected && (h.mode==='daily' || h.dailyRun?.day===todayDay);
+      const dailyCount=dailyPending||dailyCollected?3:(h.dailyRun?.day===todayDay?Math.min(3,h.dailyRun.count):0);
+
+      const roadDone=!!q?.done;
+      const roadReady=ready.includes('road');
+      const roadActive=!!q && !roadDone;
+
+      const shieldActive=stage>=1 && stage<=3;
+      const shieldReady=stage===3;
+
+      if(tab==='active'){
+        // First page: ALL active quests & their progress!
+        const sec=document.createElement('section');
+        sec.className='quest-active-overview';
+        sec.innerHTML='<h3>Active Quests &amp; Progress</h3><small>All quests currently underway for '+h.name+'</small><div class="quest-col-list"></div>';
+        const wrapList=sec.querySelector('.quest-col-list');
+        list.append(sec);
+
+        if(roadActive){
+          wrapList.append(makeCard(
+            'Roadwatch · '+$('home-map').textContent,
+            roadReady?'Ready to turn in':(q.count||0)+' / 8 defeated',
+            'Defeat eight enemies on this battlefield in solo play for 60 gold and rare gear.',
+            roadReady?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,'road'),
+            [q.count||0,8],true
+          ));
         }
-      }else if(tab===1){
-        list.classList.add('quest-group-list');
-        const groups=document.createElement('div');groups.className='quest-groups';
-        groups.innerHTML='<section class="pending-request-group"><h3>Pending requests</h3><small>Accepted requests and progress</small><div></div></section><section class="available-request-group"><h3>Available requests</h3><small>Today’s dungeon offer</small><div></div></section>';
-        list.append(groups);pendingTarget=groups.children[0].lastElementChild;availableTarget=groups.children[1].lastElementChild;
-        const pending=ready.includes('daily'),today=Chronicle.day();
-        const dungeonState=pending?'Ready to turn in':h.daily===today?'Collected today':(h.dailyRun?.day===today?h.dailyRun.count:0)+' / 3 chambers';
-        card('Daily Dungeon',dungeonState,
-          'Clear three chambers in one solo run for 500 gold. The roster changes daily. Select the dungeon and enter from home.',
-          pending?'Turn in':!online&&h.mode!=='daily'?'Select dungeon':'',()=>{
-            if(pending)return QuestBook.claim(h,mapId,'daily');
-            h.mode='daily';if(!Warband.save(h))return 'Could not save dungeon.';changed(Warband.selected())},[pending||h.daily===today?3:h.dailyRun?.day===today?h.dailyRun.count:0,3]);
-        if(pending)pendingTarget.append(list.lastChild);
-        else if(h.daily!==today&&h.dailyRun?.day!==today)availableTarget.append(list.lastChild);
+        if(dailyPending || dailyInProgress){
+          wrapList.append(makeCard(
+            'Daily Dungeon',
+            dailyPending?'Ready to turn in':dailyCount+' / 3 chambers',
+            'Clear three chambers in one solo run for 500 gold.',
+            dailyPending?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,'daily'),
+            [dailyCount,3],true
+          ));
+        }
+        if(shieldActive){
+          wrapList.append(makeCard(
+            'A shield for the watch',
+            ['Available','0 / 2 · Find the merchant','1 / 2 · Find Vale','Ready to turn in','Collected'][stage],
+            'Collect a leather strap from the plaza merchant and a buckle from Vale for 25 gold.',
+            shieldReady?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,'shield'),
+            [Math.max(0,Math.min(2,stage-1)),2],true
+          ));
+        }
+        for(const bItem of bounties){
+          if(!bItem.claimed){
+            wrapList.append(makeCard(
+              'Bounty · '+bItem.title,
+              bItem.ready?'Ready to claim':`${bItem.value} / ${bItem.goal}`,
+              `Reward: ${bItem.coins}g + ${bItem.shards} shard${bItem.shards>1?'s':''}.`,
+              bItem.ready?'Claim':'',
+              ()=>{ const res=DailyRewards.claimBounty(bItem.id,h); return res.ok?'':res.error; },
+              [bItem.value,bItem.goal],false
+            ));
+          }
+        }
+        addEmpty(wrapList,'No active quests yet — accept one in the Daily Dungeon or Roadwatch tabs above.');
+      }else if(tab==='daily'){
+        // Daily Dungeon tab: Left = Active Daily Dungeon Quests, Right = Available Daily Dungeon Quests
+        const [activeCol, availCol]=makeTwoCols(
+          'Active Daily Dungeon Quests','In progress & ready to turn in',
+          'Available Daily Dungeon Quests','Today’s dungeon offers'
+        );
+        if(dailyPending || dailyInProgress){
+          activeCol.append(makeCard(
+            'Daily Dungeon',
+            dailyPending?'Ready to turn in':dailyCount+' / 3 chambers',
+            'Clear three chambers in one solo run for 500 gold. The roster changes daily.',
+            dailyPending?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,'daily'),
+            [dailyCount,3],true
+          ));
+        }else if(!dailyCollected){
+          availCol.append(makeCard(
+            'Daily Dungeon',
+            'Available today',
+            'Clear three chambers in one solo run for 500 gold. Select the dungeon and enter from home.',
+            !online?'Select dungeon':'',
+            ()=>{ h.mode='daily'; if(!Warband.save(h))return 'Could not save dungeon.'; changed(Warband.selected()); },
+            [0,3],true
+          ));
+        }else{
+          availCol.append(makeCard(
+            'Daily Dungeon',
+            'Collected today',
+            'You already cleared today’s dungeon! Check back tomorrow for a new roster.',
+            '',()=>{},[3,3],false
+          ));
+        }
+        addEmpty(activeCol,'No active Daily Dungeon quests. Select today’s dungeon on the right.');
+        addEmpty(availCol,'Today’s Daily Dungeon is already active on the left.');
+      }else if(tab==='road'){
+        // Roadwatch tab: Left = Active Roadwatch Quests, Right = Available Roadwatch Quests
+        const [activeCol, availCol]=makeTwoCols(
+          'Active Roadwatch Quests','Accepted contracts & progress',
+          'Available Roadwatch Quests','Open contracts to accept'
+        );
+        if(roadActive){
+          activeCol.append(makeCard(
+            'Keep the road clear · '+$('home-map').textContent,
+            roadReady?'Ready to turn in':(q.count||0)+' / 8 defeated',
+            'Defeat eight enemies on this battlefield in solo play. Earn 60 gold and rare gear.',
+            roadReady?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,'road'),
+            [q.count||0,8],true
+          ));
+        }else if(!roadDone){
+          availCol.append(makeCard(
+            'Keep the road clear · '+$('home-map').textContent,
+            'Available',
+            'Defeat eight enemies on this battlefield in solo play. Earn 60 gold and rare gear.',
+            'Accept quest',
+            ()=>{ (h.contracts ||= {})[mapId]={count:0,done:false}; if(!Warband.save(h))return 'Could not save contract.'; },
+            [0,8],true
+          ));
+        }else{
+          availCol.append(makeCard(
+            'Keep the road clear · '+$('home-map').textContent,
+            'Collected',
+            'Roadwatch contract completed on this battlefield.',
+            '',()=>{},[8,8],false
+          ));
+        }
+        if(shieldActive){
+          activeCol.append(makeCard(
+            'A shield for the watch',
+            ['Available','0 / 2 · Find the merchant','1 / 2 · Find Vale','Ready to turn in','Collected'][stage],
+            'Collect a leather strap from the plaza merchant and a buckle from Vale for 25 gold.',
+            shieldReady?'Turn in':'',
+            ()=>QuestBook.claim(h,mapId,'shield'),
+            [Math.max(0,Math.min(2,stage-1)),2],true
+          ));
+        }else if(stage===0){
+          availCol.append(makeCard(
+            'A shield for the watch',
+            'Available',
+            'Collect a leather strap from the plaza merchant and a buckle from Vale for 25 gold.',
+            'Accept quest',
+            ()=>GameProgress.save({...w,shieldStage:1})?'':'Could not save errand.',
+            [0,2],true
+          ));
+        }
+        addEmpty(activeCol,'No active Roadwatch quests. Accept an open contract on the right.');
+        addEmpty(availCol,'All available Roadwatch quests are currently active or completed.');
       }else{
-        list.classList.add('quest-group-list');
-        const groups=document.createElement('div');groups.className='quest-groups';
-        groups.innerHTML='<section class="pending-request-group"><h3>Pending requests</h3><small>Accepted requests and progress</small><div></div></section><section class="available-request-group"><h3>Available requests</h3><small>All game modes and quests</small><div></div></section>';
-        list.append(groups);pendingTarget=groups.children[0].lastElementChild;availableTarget=groups.children[1].lastElementChild;
-        card('A shield for the watch',['Available','0 / 2 · Find the merchant','1 / 2 · Find Vale','Ready to turn in','Collected'][stage],
-          'Collect a leather strap from the plaza merchant and a buckle from Vale. Turn in here, after battle or at the plaza smith for 25 gold.',
-          stage===0?'Accept quest':stage===3?'Turn in':'',()=>stage===3?QuestBook.claim(h,mapId,'shield'):GameProgress.save({...w,shieldStage:1})?'':'Could not save errand.',[Math.max(0,Math.min(2,stage-1)),2]);
-        if(stage===0)availableTarget.append(list.lastChild);else if(stage===3)pendingTarget.append(list.lastChild);
-        for(const id of Object.keys(Chronicle.modes))if(id!=='daily')mode(id,availableTarget);
-        if(h.dailyPending?.length||h.dailyRun?.day===Chronicle.day()){
-          const beforeDaily=list.childElementCount,dailyReady=!!h.dailyPending?.length;
-          card('Daily Dungeon',dailyReady?'Ready to turn in':`${Math.min(3,h.dailyRun.count)} / 3 chambers`,
-            'Clear three chambers for 500 gold.',dailyReady?'Turn in':'',()=>dailyReady?QuestBook.claim(h,mapId,'daily'):'',
-            [dailyReady?3:Math.min(3,h.dailyRun.count),3]);
-          (dailyReady?pendingTarget:availableTarget).append(list.children[beforeDaily]);
+        // Bounties tab: Today's Bounties
+        const bWrap=document.createElement('section');
+        bWrap.className='bounty-list quest-bounties-panel';
+        bWrap.innerHTML='<h3>Today’s Bounties</h3><small>Rotating daily goals — earn extra gold &amp; dragon shards</small>';
+        for(const bItem of bounties){
+          const row=document.createElement('div');row.className='bounty-row'+(bItem.claimed?' claimed':'');
+          row.innerHTML=`<span><b></b><small></small><progress max="${bItem.goal}" value="${bItem.value}"></progress></span>`;
+          row.querySelector('b').textContent=bItem.title;
+          row.querySelector('small').textContent=`${bItem.value}/${bItem.goal} · ${bItem.coins}g + ${bItem.shards} shard${bItem.shards>1?'s':''}`;
+          if(bItem.ready){
+            const cb=document.createElement('button');cb.type='button';cb.className='done';cb.textContent='Claim';
+            cb.onclick=()=>{
+              const res=DailyRewards.claimBounty(bItem.id,h);
+              if(!res.ok){cb.textContent=res.error;return;}
+              if(!online)actions.refresh?.();
+              quests('bounties',false);
+            };
+            row.append(cb);
+          }else if(bItem.claimed){
+            const done=document.createElement('em');done.textContent='Done';row.append(done);
+          }
+          bWrap.append(row);
         }
-        list.classList.add('quest-group-list');
-        if(!h.dailyPending?.length&&h.daily!==Chronicle.day()){
-          card('Daily Dungeon','Available today','Complete three dungeon chambers for 500 gold.','',()=>{},[0,3]);
-          availableTarget.append(list.lastChild);
-        }
+        list.append(bWrap);
       }
     }
     function settings(){
@@ -998,6 +1215,11 @@ window.LobbyHome = (() => {
       const wrap=document.createElement('section');
       wrap.className='skills-panel';
       wrap.style.setProperty('--spec-color',activeSpec.color);
+      const specBg=document.createElement('img');
+      specBg.className='skills-spec-bg';
+      specBg.src='ui/lobby-assets/specs/'+activeSpec.id+'.webp?v=2';
+      specBg.alt='';specBg.setAttribute('aria-hidden','true');
+      wrap.append(specBg);
       const status=document.createElement('p');
       status.className='skills-status';status.setAttribute('role','status');
 
