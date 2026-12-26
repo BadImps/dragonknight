@@ -105,8 +105,9 @@ test('Stone Berserker grows the hero 8% and turns it grey while it lasts', () =>
   assert.match(game, /ch\.root\.scale\.setScalar\(abilityState\.berserkScale\)/);
 });
 
-test('Hunter & Prey summons grey wolves that move 5% faster', () => {
-  assert.match(game, /const SUMMON_WOLF_SPEED = 4\.5 \* 1\.05 \* 1\.05;/);
+test('Hunter & Prey summons grey wolves that detect infinitely and move 5% faster', () => {
+  assert.match(game, /const SUMMON_WOLF_SPEED = 4\.5 \* 1\.05 \* 1\.05 \* 1\.05;/);
+  assert.match(game, /let best = null, bd = Infinity;/);
   assert.match(game, /const ch = imported \? makeCharacter\(imported, t\.height, t\.tint, null\) : null;/);
   assert.match(game, /speed: SUMMON_WOLF_SPEED/);
   assert.match(game, /if \(w\.char\.mixer\) w\.char\.mixer\.update\(dt\);/);

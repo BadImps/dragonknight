@@ -353,7 +353,21 @@ window.CombatFX = (() => {
     }
     function trail(p){
       const arrow=p.kind==='crossbow'||p.kind==='knife', staff=p.kind==='staff';
-      const color=p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind);
+      const u=p.mesh?.userData||{};
+      const cu=p.mesh?.children?.[0]?.userData||{};
+      const hasCustom3D=!!(u.orbParts||u.shardParts||u.starParts||u.tipFlare||u.spinArc||cu.orbParts||cu.starParts||cu.shardParts);
+      const isAsh=p.kind==='dragon';
+      const color=isAsh?0x2d2428:p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind);
+      // Upgraded 3D projectiles (Ash smoke orb, Inferno/Fire orb, Ice shards, Arcane twin stars)
+      // carry their own custom shaders, trails, and embers — only draw a clean floor ring beneath them
+      // so legacy triangle wedges and front-blocking X-flares never cover up the real 3D model.
+      if(hasCustom3D){
+        if(p.owner==='enemy'||(!staff&&!arrow)){
+          ring(p.x,.2,p.z,p.r*1.08,.11,isAsh?0x3a2e32:color,isAsh?.72:.86);
+          ring(p.x,.19,p.z,p.r*1.48,.05,isAsh?0xff8a30:0xfff3cc,.42);
+        }
+        return;
+      }
       const speed=Math.hypot(p.vx,p.vz)||1, dx=p.vx/speed,dz=p.vz/speed;
       const y=p.mesh.position.y, r=arrow?.18:p.r*.88;
       const length=Math.min(arrow?5.2:4.2,p.travelled);

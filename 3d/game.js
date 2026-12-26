@@ -545,12 +545,12 @@ async function loadAllModels() {
   MODELS.goldenM = knight; MODELS.goldenF = rogueHooded; MODELS.silverM = knight;
   // Optional replacements do not stop the match if an asset cannot be fetched.
   await Promise.all(Object.entries({
-    wolf: 'Wolf.glb', bear: 'GrizzlyBear.glb', orcNew: 'OrcWarrior.glb',
+    wolf: 'Wolf.glb', archerWolf: 'ArcherWolf.glb', bear: 'GrizzlyBear.glb', orcNew: 'OrcWarrior.glb',
     reaverNew: 'Monster.glb', dragonNew: 'Dragon.glb',
     ashDragon: 'AshDragon.glb',
     dragonEvolved: 'DragonEvolved.glb',
   }).map(async ([key, filename]) => {
-    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=2'); }
+    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=3'); }
     catch (error) { console.warn('Falling back for ' + filename, error); }
   }));
   // Load lightweight UV-matched PBR reskins for Inferno (wyrm) & Ice dragons reusing AshDragon.glb
@@ -843,7 +843,7 @@ const ENEMY_TYPES = {
   greaterBrute: { model: 'reaverNew', tint: '#a5b4d6', rig: { idle: 'Idle1_Action', walk: 'Walk1_Action', run: 'Walk2_Action', attack: 'Punch_Action', hit: 'Damage_Action', death: 'Death_Action' }, height: 2.35 * 1.5, r: 1.55, hp: 310, speed: 2.3, damage: 32, xp: 38, gold: 20, name: 'Greater Mutant Weaver', role: 'Elite bruiser', blurb: 'A larger, tougher mutant with crushing reach.' },
   wolf:    { model: 'wolf', creature: 'wolf', tint: '#aeb2b8', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15, r: 0.7, hp: 36, speed: 5.2, damage: 7, xp: 12, gold: 4, name: 'Grey Wolf', role: 'Swift beast', blurb: 'A grey hunter that bounds in fast and bites before you turn.' },
   alphaWolf: { model: 'wolf', creature: 'wolf', tint: '#8c939d', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15 * 1.5, r: 0.9, hp: 165, speed: 5.6, damage: 20, xp: 21, gold: 8, name: 'Alpha Grey Wolf', role: 'Pack leader', blurb: 'The bigger, stronger grey wolf that leads the winter pack.' },
-  bear:    { model: 'bear', creature: 'bear', tint: null, rig: { idle: 'Bear_Idle', walk: 'Bear_Walk', run: 'Bear_Walk', attack: 'Bear_Attack', hit: 'Bear_Hit', death: 'Bear_Death' }, height: 2.05, r: 1.25, hp: 125, speed: 3.0, damage: 17, xp: 26, gold: 11, name: 'Grizzly Bear', role: 'Apex beast', blurb: 'A massive grizzly — slow to rise, devastating when it swings.' },
+  bear:    { model: 'bear', creature: 'bear', tint: null, rig: { idle: 'Bear_Idle', walk: 'Bear_Walk', run: 'Bear_Run', attack: 'Bear_Attack', hit: 'Bear_Hit', death: 'Bear_Death' }, height: 2.05, r: 1.25, hp: 125, speed: 3.0, damage: 17, xp: 26, gold: 11, name: 'Grizzly Bear', role: 'Apex beast', blurb: 'A massive grizzly — slow to rise, devastating when it swings.' },
 };
 
 /* Dragon bosses (spawnDragon reads these exact stats). Base health is 30%
@@ -1232,7 +1232,7 @@ function createDragonModel(kind) {
     hit:'CharacterArmature|HitReact', death:'CharacterArmature|Death',
     dash:'CharacterArmature|Fast_Flying'
   } : useAsh ? {idle:'Dragon_Walk',attack:'Dragon_Attack',attackL:'Dragon_Attack_L',
-    fire:'Dragon_Fire',hit:'Dragon_Hit',death:'Dragon_Death',dash:'Dragon_Attack2'
+    fire:'Dragon_Fire',hit:'Dragon_Hit',death:'Dragon_Death',dash:'Dragon_Run'
   } : {idle:'Dragon_Flying',attack:'Dragon_Attack',hit:'Dragon_Hit',
     death:'Dragon_Death',dash:'Dragon_Attack2'};
   let remaining=0, pose='idle';
@@ -1466,9 +1466,9 @@ function getGameVfxTex(file, repeatV = false) {
   return t;
 }
 function spawnMeleeSlashVfx(x, z, facing, range, weapon, combo = 0, tint = null) {
-  if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
+  if (typeof THREE === 'undefined' || typeof scene === 'undefined') return false;
   const tex = getGameVfxTex('vfx-slash-arc.webp');
-  if (!tex) return;
+  if (!tex) return false;
   const heavy = weapon === 'greataxe' || weapon === 'greatsword';
   const dual = weapon === 'dual-knives';
   const color = tint || (dual ? 0xcb87ff : heavy ? 0xff9237 : 0x52e6ff);
@@ -1501,6 +1501,7 @@ function spawnMeleeSlashVfx(x, z, facing, range, weapon, combo = 0, tint = null)
     else { scene.remove(group); geo.dispose(); mat.dispose(); }
   };
   requestAnimationFrame(step);
+  return true;
 }
 function spawnReactionVfx(kind, x, y, z) {
   if (typeof THREE === 'undefined' || typeof scene === 'undefined') return;
@@ -2518,8 +2519,10 @@ function fireFireball(e, ang) {
   const speed = isWyrm ? 17 : isIce ? 15 : 13;
   m.position.set(e.x + Math.sin(ang) * 2, 3.2, e.z + Math.cos(ang) * 2);
   scene.add(m);
-  burst(m.position.x,3.2,m.position.z,CombatFX.element(e.type),12,5);
-  if(combat?.impact)combat.impact(m.position.x,3.2,m.position.z,CombatFX.element(e.type),false);
+  const fxCol = isAsh ? 0x2c2226 : CombatFX.element(e.type);
+  burst(m.position.x,3.2,m.position.z,fxCol,10,5);
+  if (isAsh) burst(m.position.x,3.2,m.position.z,0xff8a30,5,4);
+  if(combat?.impact)combat.impact(m.position.x,3.2,m.position.z,isAsh?0x221a1e:fxCol,false);
   projectiles.push({ mesh: m, owner: 'enemy', kind:e.type, x: m.position.x, z: m.position.z, vx: Math.sin(ang) * speed, vz: Math.cos(ang) * speed, r: isWyrm ? 0.75 : isIce ? 0.62 : 0.5, damage: e.projectileDamage, life: 4.2, travelled: 0 });
   AudioSys.fireball();
   if(GameProgress.recordFireball(e,ang)){
@@ -3003,8 +3006,9 @@ function performPlayerStrike() {
     if (Math.abs(angleDiff(ang, player.facing)) < arc / 2 + 0.4)
       damageEnemy(e, (currentStats().attackDamage + (player.level - 1) * 5) * stealthMult, ang);
   }
-  combat.strike(player.x,player.z,player.facing,range,weapon,player.character?.combo,currentSpecHex());
-  spawnMeleeSlashVfx(player.x,player.z,player.facing,range,weapon,player.character?.combo,currentSpecHex());
+  if (!spawnMeleeSlashVfx(player.x,player.z,player.facing,range,weapon,player.character?.combo,currentSpecHex())) {
+    combat.strike(player.x,player.z,player.facing,range,weapon,player.character?.combo,currentSpecHex());
+  }
 }
 function guard(){
   if(state.town)return;
@@ -3440,15 +3444,18 @@ function clearWolves() {
   }
   abilityState.wolves = [];
 }
-const SUMMON_WOLF_SPEED = 4.5 * 1.05 * 1.05; // +5% additional walk & movement speed
+const SUMMON_WOLF_SPEED = 4.5 * 1.05 * 1.05 * 1.05; // +5% additional movement speed
 const SUMMON_WOLF_DAMAGE = 30 * 1.02; // +2% damage (30.6)
 function makeSummonWolf(x, z) {
   const t = ENEMY_TYPES.wolf;
-  const imported = MODELS.wolf;
+  const imported = MODELS.archerWolf || MODELS.wolf;
   const ch = imported ? makeCharacter(imported, t.height, t.tint, null) : null;
   const w = { x, z, r: t.r, speed: SUMMON_WOLF_SPEED, attackCd: rand(0.4, 0.9), dead: false, char: ch, anim: null };
   if (ch) {
-    w.anim = resolveRig(imported, t.rig || RIG_HUMAN);
+    const wolfRig = imported === MODELS.archerWolf
+      ? { idle: 'Wolf_Idle', walk: 'Wolf_Walk', run: 'Wolf_Run', attack: 'Wolf_Attack', death: 'Wolf_Death' }
+      : (t.rig || RIG_HUMAN);
+    w.anim = resolveRig(imported, wolfRig);
     ch.wrap.position.set(x, 0, z);
     scene.add(ch.wrap);
     playAction(ch, w.anim.idle);
@@ -3528,7 +3535,7 @@ function updateHunterWolves(dt) {
   for (const w of abilityState.wolves) {
     if (w.dead) continue;
     w.attackCd = Math.max(0, w.attackCd - dt);
-    let best = null, bd = 8;
+    let best = null, bd = Infinity;
     for (const e of enemies) {
       if (e.dead) continue;
       const d = Math.hypot(e.x - w.x, e.z - w.z);
@@ -3553,7 +3560,7 @@ function updateHunterWolves(dt) {
       w.char.wrap.position.set(w.x, 0, w.z);
       w.char.wrap.rotation.y = best || moving ? angle : player.facing;
       if (biting) playAction(w.char, w.anim.attack, { loop: false, restart: true, fade: .06 });
-      else if (moving) playAction(w.char, w.anim.run, { fade: .1, speed: 1.05 });
+      else if (moving) playAction(w.char, w.anim.run, { fade: .1, speed: 1.05 * 1.05 });
       else if (!best || !w.char.actions[w.anim.attack]?.isRunning()) playAction(w.char, w.anim.idle, { fade: .1 });
       if (w.char.mixer) w.char.mixer.update(dt);
     }
