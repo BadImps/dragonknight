@@ -35,6 +35,31 @@ test('a badly slow window still drops immediately', () => {
   assert.ok(q.scale < 1, '15 fps is not a hitch, it is load');
 });
 
+test('menu resize keeps the shared canvas matched to the viewport and play restores current size', () => {
+  const scene = new THREE.Scene(), sun = new THREE.DirectionalLight();
+  const camera = new THREE.PerspectiveCamera(60, 1, .1, 200);
+  const style = {};
+  let buffer = null;
+  const renderer = {capabilities:{isWebGL2:true,maxTextureSize:4096},shadowMap:{},
+    domElement:{style},setDrawingBufferSize(w,h){buffer={w,h}}};
+  window.innerWidth = 1280; window.innerHeight = 800;
+  const game = window.GameBudget.create(renderer,scene,camera,sun);
+  game.resize(window.innerWidth, window.innerHeight);
+  assert.deepEqual(buffer, {w:1280,h:800});
+  const menu = window.GameBudget.create(renderer,scene,camera,sun,'explorer');
+  window.innerWidth = 1440; window.innerHeight = 900;
+  menu.resize(window.innerWidth, window.innerHeight);
+  assert.equal(style.width, '1440px');
+  assert.equal(style.height, '900px');
+  assert.deepEqual(buffer, {w:1440,h:900});
+  window.innerWidth = 1024; window.innerHeight = 640;
+  game.restore();
+  assert.equal(style.width, '1024px');
+  assert.equal(style.height, '640px');
+  assert.deepEqual(buffer, {w:1024,h:640});
+  delete window.innerWidth; delete window.innerHeight;
+});
+
 test('rotating restores matching geometry and tints, including wide fog corners and shadow casters', () => {
   const scene = new THREE.Scene(), sun = new THREE.DirectionalLight();
   const camera = new THREE.PerspectiveCamera(60, 3, .1, 200);

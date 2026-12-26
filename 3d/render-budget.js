@@ -119,7 +119,9 @@ window.GameBudget = (() => {
       const ratio=Math.min(window.devicePixelRatio||1,dprCap,Math.sqrt(pixelLimit/(width*height)),
         caps.maxTextureSize/Math.max(width,height))*adaptive.scale;
       renderer.setDrawingBufferSize(width,height,ratio);
-      if(!preview&&!explorer){
+      // The menu shares the game's canvas, so every non-preview budget must
+      // keep its CSS box in sync with the viewport after a resize.
+      if(!preview){
         renderer.domElement.style.width=width+'px';
         renderer.domElement.style.height=height+'px';
       }
@@ -131,6 +133,9 @@ window.GameBudget = (() => {
     }
     function restore(){
       adaptive.reset();
+      // The explorer budget may have resized the shared renderer while the
+      // menu was open; return to play at the current window size.
+      if(!preview){width=Math.max(1,window.innerWidth||width);height=Math.max(1,window.innerHeight||height);}
       resolution();
       renderer.shadowMap.needsUpdate=true;
     }
