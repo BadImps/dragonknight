@@ -797,7 +797,6 @@ body:has(#scene),
 
 /* 2. Armory (.armory, .arm-*) */
 .home-dialog .armory,
-.arm-frame,
 .arm-detail,
 .arm-tooltip,
 .arm-menu,
@@ -807,6 +806,11 @@ body:has(#scene),
   border-radius: 4px !important;
   color: var(--wow-parchment) !important;
   box-shadow: inset 0 1px 0 rgba(255, 222, 138, 0.18), 0 4px 12px rgba(0, 0, 0, 0.65) !important;
+}
+.arm-frame {
+  background: radial-gradient(ellipse at 50% 40%, rgba(120,72,52,.18), rgba(24,16,18,.0) 68%) !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 .armory button.arm-tile,
 .home-body button.arm-tile,

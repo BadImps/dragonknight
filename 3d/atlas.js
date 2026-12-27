@@ -19,9 +19,11 @@ const Atlas = (() => {
     }
     ctx.restore();next=0;rotation=0;
   }
-  const symbol={tavern:'♨',merchant:'$',smithy:'⚒',guild:'!',house:'+'};
+  const symbol={tavern:'?',merchant:'$',smithy:'?',guild:'!',house:'+'};
   const key=d=>selectedMap+':'+d.kind;
   const visited=d=>state.hero?.visited?.includes(key(d));
+  let tracked=null;
+  function trackedDoor(){ return interior.doors.find(d=>key(d)===tracked) || null; }
   function draw(canvas,full) {
     const ctx=canvas.getContext('2d'),size=canvas.width,mid=size/2;
     const center=full?{x:0,z:0}:player;
@@ -40,9 +42,11 @@ const Atlas = (() => {
       let y=(dz*Math.cos(angle)+dx*Math.sin(angle))*scale;
       const length=Math.hypot(x,y);
       const limit=mid-r-(full?28:21);
+      let clamped=false;
       if(length>limit){
-        if(!edge)return;
-        x*=limit/length;y*=limit/length;
+        if(!edge)return {x,y,clamped:false,offscreen:true};
+        if(length>0.001){ x*=limit/length; y*=limit/length; }
+        clamped=true;
       }
       ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
       ctx.lineWidth=2;ctx.strokeStyle='#291122';ctx.stroke();
@@ -50,11 +54,34 @@ const Atlas = (() => {
         ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`bold ${r*1.5}px Segoe UI, sans-serif`;
         ctx.fillStyle='#2a1226';ctx.fillText(text,x,y+1);
       }
+      return {x,y,clamped,offscreen:false};
+    }
+    function pointDir(p,color){
+      const dx=p.x-center.x,dz=p.z-center.z;
+      let x=(dx*Math.cos(angle)-dz*Math.sin(angle))*scale;
+      let y=(dz*Math.cos(angle)+dx*Math.sin(angle))*scale;
+      const len=Math.hypot(x,y)||1;
+      const r=mid-(full?18:10);
+      if(len <= r-10) return;
+      const ux=x/len, uy=y/len;
+      const px=ux*r, py=uy*r;
+      const size=full?11:8;
+      ctx.save();
+      ctx.translate(px,py);
+      ctx.rotate(Math.atan2(uy,ux));
+      ctx.beginPath();
+      ctx.moveTo(size,0); ctx.lineTo(-size*0.8,-size*0.7); ctx.lineTo(-size*0.35,0); ctx.lineTo(-size*0.8,size*0.7); ctx.closePath();
+      ctx.fillStyle=color; ctx.strokeStyle='#291122'; ctx.lineWidth=2; ctx.fill(); ctx.stroke();
+      ctx.restore();
     }
     for(const e of enemies)if(!e.dead)mark(e,'#ff646f','',e.boss?10:5);
-    for(const d of interior.doors)mark(d,visited(d)?'#ffb670':'#f6e6dc',symbol[d.kind],full?17:13,true);
+    for(const d of interior.doors){
+      const isTracked = tracked===key(d);
+      mark(d, isTracked ? '#7ef4ff' : (visited(d)?'#ffb670':'#f6e6dc'), symbol[d.kind], full?17:13, true);
+      if(isTracked && visited(d)) pointDir(d, '#7ef4ff');
+    }
     for(const npc of Expedition.locals)if(npc.job==='Guard'&&npc.person.anchor.visible&&Expedition.quest&&!Expedition.quest.done)mark(npc,'#ffdd53','!',14,true);
-    for(const c of Expedition.caches)if(c.chest.visible&&Math.hypot(player.x-c.x,player.z-c.z)<12)mark(c,'#ffd25b','◆',11);
+    for(const c of Expedition.caches)if(c.chest.visible&&Math.hypot(player.x-c.x,player.z-c.z)<12)mark(c,'#ffd25b','?',11);
     ctx.save();ctx.rotate(angle);ctx.translate((player.x-center.x)*scale,(player.z-center.z)*scale);ctx.rotate(-player.facing);
     ctx.beginPath();ctx.moveTo(0,16);ctx.lineTo(-10,-10);ctx.lineTo(0,-5);ctx.lineTo(10,-10);ctx.closePath();
     ctx.fillStyle='#85ffec';ctx.strokeStyle='#150717';ctx.lineWidth=3;ctx.fill();ctx.stroke();ctx.restore();
@@ -83,7 +110,7 @@ const Atlas = (() => {
   }
   function open(){
     if(state.screen!=='play'||interior.active||state.intro)return;
-    const body=journalPanel(currentMap.name+' · World map');
+    const body=journalPanel(currentMap.name+' - World map');
     journal.classList.add('atlas');
     const canvas=document.createElement('canvas');canvas.width=canvas.height=640;body.append(canvas);draw(canvas,true);
     const section=journalText(body,'','div');
@@ -93,30 +120,21 @@ const Atlas = (() => {
       try{localStorage.setItem('dk3_minimap',headingUp?'heading':'north');}catch{}
     });
     const quest=Expedition.quest;
-    journalText(section,quest?quest.done?'Road watch complete':`Road watch · ${Math.min(8,state.kills-quest.start)}/8 · Report to the guard or guild`:'Accept Roadwatch from Home → Quests.');
-    journalText(section,'Visit a doorway to unlock travel. Red dots mark enemies.');
+    journalText(section,quest?quest.done?'Road watch complete':`Road watch - ${Math.min(8,state.kills-quest.start)}/8 - Report to the guard or guild`:'Accept Roadwatch from Home > Quests.');
+    journalText(section,'Select a building to track it. A direction marker will point to it on the minimap. Visit a doorway to discover it.');
+    if(tracked){
+      const t=trackedDoor();
+      journalButton(section,'Stop tracking'+(t?' '+t.name:''),()=>{ tracked=null; journal.close(); });
+    }
     for(const d of interior.doors){
-      const b=journalButton(section,symbol[d.kind]+' '+d.name,()=>{
+      const isTracked = tracked===key(d);
+      const b=journalButton(section,(isTracked?'* ':'')+symbol[d.kind]+' '+d.name+(isTracked?' (tracking)':''),()=>{
         if(!visited(d))return;
-        cancelCharge();player.dashTime=0;player.strikeTime=0;
-        player.x=d.x+Math.sin(d.yaw)*1.1;player.z=d.z+Math.cos(d.yaw)*1.1;
-        snapCamera();journal.close();
+        tracked = isTracked ? null : key(d);
+        journal.close();
       });
       b.disabled=!visited(d);
-    }
-    const progress=GameProgress.read();
-    const destinations=GameProgress.STAGES.filter(stage=>stage.id!==selectedMap&&GameProgress.isUnlocked(progress,stage.id));
-    if(destinations.length)journalText(section,'Travel keeps your gold and starts a new battle at wave 1.');
-    for(const stage of destinations){
-      const travel=journalButton(section,'Travel to '+stage.name,async()=>{
-        travel.disabled=true;
-        travel.textContent='Loading '+stage.name+'…';
-        await GameMapAssets.preload(stage.id);
-        if(!journal.open||!travel.isConnected)return;
-        setMap(stage.id);
-        if(state.hero){state.hero.map=stage.id;Warband.save(state.hero);}
-        journal.close();$('pauseScreen').classList.add('hidden');startGame();snapCamera();
-      });
+      if(isTracked) b.style.borderColor='#7ef4ff';
     }
   }
   button.onclick=open;

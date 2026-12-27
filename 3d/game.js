@@ -39,7 +39,7 @@ function saveBest() {
 
 /* ---------------- Audio synth ---------------- */
 const AudioSys = (() => {
-  let ac = null, muted = false;
+  let ac = null, muted = false, bgSuspended = false;
   const tracks = {
     menuOpen: 'audio/music/menu-open.ogg',
     menuRotate: ['audio/music/menu-return-1.ogg', 'audio/music/menu-return-2.ogg'],
@@ -244,6 +244,15 @@ const AudioSys = (() => {
     g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
     src.connect(g); g.connect(a.destination); src.start();
   }
+  const _suspendBg = () => { bgSuspended = true; if (musicEl && !musicEl.paused) { try { musicEl.pause(); } catch (e) {} } stopBuffer(); if (ac && ac.state === 'running') { try { ac.suspend().catch(() => {}); } catch (e) {} } };
+  const _resumeBg = () => { if (!bgSuspended) return; bgSuspended = false; if (typeof document !== 'undefined' && document.hidden) return; if (muted || !musicWant) return; ensure(); if (musicWant && musicEnabled()) playMusic(musicWant); };
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) _suspendBg(); else _resumeBg(); });
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', _suspendBg);
+    window.addEventListener('pageshow', () => { if (typeof document === 'undefined' || !document.hidden) _resumeBg(); });
+  }
   return {
     unlock: ensure,
     music: playMusic,
@@ -251,6 +260,20 @@ const AudioSys = (() => {
     setMusicVolume,
     setMuted(v) { muted = !!v; if (!muted && musicWant && musicEnabled()) playMusic(musicWant); },
     get muted() { return muted; },
+    suspendForBackground() {
+      bgSuspended = true;
+      if (musicEl && !musicEl.paused) { try { musicEl.pause(); } catch (e) {} }
+      stopBuffer();
+      if (ac && ac.state === 'running') { try { ac.suspend().catch(() => {}); } catch (e) {} }
+    },
+    resumeFromBackground() {
+      if (!bgSuspended) return;
+      bgSuspended = false;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (muted || !musicWant) return;
+      ensure();
+      if (musicWant && musicEnabled()) playMusic(musicWant);
+    },
     get tracks() { return tracks; },
     get current() {
       if (!musicSrc) return null;
