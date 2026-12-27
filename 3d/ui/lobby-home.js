@@ -1471,7 +1471,7 @@ window.LobbyHome = (() => {
         b.style.top=ty+'%';
         const artKey=nodeArtMap[nd.key];
         const glyph=artKey?'<img class="wn-img" src="ui/lobby-assets/specs/'+artKey+'.webp?v=4" alt="">':icon(nd.icon);
-        b.innerHTML='<span class="wn-circle'+(artKey?' is-painted':'')+'">'+glyph+'<span class="rank-pill">'+nd.pill+'</span></span><span class="wn-label">'+nd.short+'</span>';
+        b.innerHTML='<span class="wn-circle'+(artKey?' is-painted':'')+'">'+glyph+'<span class="rank-pill">'+nd.pill+'</span></span><span class="wn-label sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">'+nd.short+'</span>';
         b.onclick=()=>{
           if(nd.trainable){
             learn(nd.talent,'wheel',nd.key);
