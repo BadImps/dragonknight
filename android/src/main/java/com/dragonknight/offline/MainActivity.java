@@ -70,6 +70,8 @@ public final class MainActivity extends Activity {
             }
         });
         game.setBackgroundColor(Color.rgb(14, 13, 20));
+        game.setLongClickable(false);
+        game.setHapticFeedbackEnabled(false);
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

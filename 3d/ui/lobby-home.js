@@ -2,6 +2,7 @@
 // Shared controls for the solo menu and the connected room.
 window.LobbyHome = (() => {
   const icon = name => '<i>' + LobbyIcons[name] + '</i>';
+  const menuIcon = name => '<i class="nb3-ico"><img src="ui/lobby-assets/menu-icons/' + name + '.webp?v=1" alt="" draggable="false"></i>';
   const tile = (id, image, label) => '<button id="'+id+'">'+icon(image)+label+'</button>';
   const modelFiles = Object.freeze({
     classic:'Knight.glb', obsidian:'Knight.glb', celestial:'Knight.glb', crest:'Knight.glb',
@@ -22,26 +23,26 @@ window.LobbyHome = (() => {
           <div class="wallet">
           <button class="surface" id="home-rewards" aria-label="Convert gold">${icon('coins')}<b id="home-coins"></b></button>
           <button class="surface" id="home-gems" aria-label="Convert shards">${icon('gem')}<b id="home-shards"></b></button>
-          <button class="settings-icon" id="btn-options" aria-label="Settings" title="Settings">${icon('settings')}</button>
+          <button class="settings-icon" id="btn-options" aria-label="Settings" title="Settings">${menuIcon('settings')}</button>
           </div>
         </div>
         <button id="home-status"></button>
         <nav class="left">
-          ${tile('btn-new','shield-user','My Heroes')}
-          <button id="btn-skills">${icon('sparkles')}Skill Tree<span class="new skills-new" hidden>0</span></button>
-          <button id="btn-armory">${icon('anvil')}Armory<span class="new armory-new" hidden>0</span></button>
+          <button id="btn-new">${menuIcon('heroes')}My Heroes</button>
+          <button id="btn-skills">${menuIcon('skills')}Skill Tree<span class="new skills-new" hidden>0</span></button>
+          <button id="btn-armory">${menuIcon('armory')}Armory<span class="new armory-new" hidden>0</span></button>
         </nav>
         <nav class="right">
-          <button id="btn-coop">${icon('users-round')}Party<span id="home-count" hidden>+</span></button>
-          <button id="btn-quests">${icon('scroll-text')}Quests<span class="new" hidden></span></button>
-          <button id="btn-guild">${icon('guild')}<span>My Guild</span></button>
+          <button id="btn-coop">${menuIcon('party')}Party<span id="home-count" hidden>+</span></button>
+          <button id="btn-quests">${menuIcon('quests')}Quests<span class="new" hidden></span></button>
+          <button id="btn-guild">${menuIcon('guild')}<span>My Guild</span></button>
         </nav>
         <div class="bottom">
           ${online?'<div class="surface emotes"><button id="emote-self" aria-label="Inspect your hero"><img alt=""><span></span></button>'+emotes()+'</div>':''}
           <button class="surface rank" id="home-inspect"><span><b id="home-rank"></b><small id="home-progress"></small></span><span class="lobby-track"><em id="home-xp"></em></span></button>
-          <button class="surface map" id="home-battlefield">${icon('trees')}<span><b id="home-map"></b><small id="home-mission"></small></span>${icon('chevron-right')}</button>
+          <button class="surface map" id="home-battlefield">${menuIcon('campaign')}<span><b id="home-map"></b><small id="home-mission"></small></span>${icon('chevron-right')}</button>
           ${online?'<button class="lobby-play" id="readyBtn"></button><button class="lobby-play hidden" id="startBtn"></button>':
-            '<button class="lobby-play" id="btn-continue">'+icon('swords')+'Enter World</button>'}
+            '<button class="lobby-play" id="btn-continue">'+menuIcon('play')+'Enter World</button>'}
         </div>
       </div>
       <p id="menu-hint" role="status"></p>
@@ -54,6 +55,10 @@ window.LobbyHome = (() => {
 
   function mount(container,context,actions) {
     const home=container.querySelector('.lobby-home');
+    home.addEventListener?.('contextmenu', e => e.preventDefault());
+    home.addEventListener?.('selectstart', e => {
+      if (!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') && !e.target?.isContentEditable) e.preventDefault();
+    });
     const $=id=>home.querySelector('#'+id);
     const dialog=home.querySelector('dialog'), body=home.querySelector('.home-body');
     let roster=[],mapId;

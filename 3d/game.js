@@ -1460,7 +1460,7 @@ function getGameVfxTex(file, repeatV = false) {
   const key = file + (repeatV ? ':rv' : '');
   if (_gameVfxTex[key]) return _gameVfxTex[key];
   if (typeof THREE === 'undefined' || !THREE.TextureLoader) return null;
-  const t = new THREE.TextureLoader().load('ui/lobby-assets/' + file + '?v=1');
+  const t = new THREE.TextureLoader().load('ui/lobby-assets/' + file + '?v=1', undefined, undefined, () => { t.userData._dkFailed = true; });
   if (repeatV) { t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping; }
   _gameVfxTex[key] = t;
   return t;
@@ -1468,7 +1468,7 @@ function getGameVfxTex(file, repeatV = false) {
 function spawnMeleeSlashVfx(x, z, facing, range, weapon, combo = 0, tint = null) {
   if (typeof THREE === 'undefined' || typeof scene === 'undefined') return false;
   const tex = getGameVfxTex('vfx-slash-arc.webp');
-  if (!tex) return false;
+  if (!tex || tex.userData?._dkFailed) return false;
   const heavy = weapon === 'greataxe' || weapon === 'greatsword';
   const dual = weapon === 'dual-knives';
   const color = tint || (dual ? 0xcb87ff : heavy ? 0xff9237 : 0x52e6ff);
@@ -2936,6 +2936,9 @@ function hideJoystick() {
   }
 }
 document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('selectstart', e => {
+  if (!isTypingTarget(e.target)) e.preventDefault();
+});
 const keysDown = new Set();
 const isTypingTarget = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 if (typeof window.addEventListener === 'function') {
@@ -3657,16 +3660,18 @@ function update(dt) {
   }
   if (abilityState.breakDefence > 0) abilityState.breakDefence = Math.max(0, abilityState.breakDefence - dt);
 
-  const mv = state.shop || Hometown.busy || TownLife.busy || FieldUI.busy ? { x: 0, z: 0, active: false } : moveInput();
+  const mv = state.shop || globalThis.Hometown?.busy || globalThis.TownLife?.busy || globalThis.FieldUI?.busy ? { x: 0, z: 0, active: false } : moveInput();
   if(state.town){
     FieldUI.tick(dt,player,mv.active,interior.active);
-    const available=!interior.active&&!journal.open&&!state.shop&&!Hometown.busy&&!TownLife.busy&&!FieldUI.busy;
+    const available=!interior.active&&!journal.open&&!state.shop&&!globalThis.Hometown?.busy&&!globalThis.TownLife?.busy&&!globalThis.FieldUI?.busy;
     const shot=HuntUI.tick(player,dt,available);
     const aim=HuntUI.solo.phase==='roaming'?WatchUI.tick(player,dt,available):shot;
     if(aim!==null){
       player.facing=aim;player.attackAnim=.36;
       playAction(player.character,player.anim.attack,{loop:false,restart:true,fade:.06});
-      combat.strike(player.x,player.z,aim,3.8,'sword',0,currentSpecHex());
+      if(!spawnMeleeSlashVfx(player.x,player.z,aim,3.8,'sword',0,currentSpecHex())){
+        combat.strike(player.x,player.z,aim,3.8,'sword',0,currentSpecHex());
+      }
     }
   }
   player.moving = mv.active||!!player.job;
@@ -4114,7 +4119,7 @@ function clearInteriorRooms() {
 }
 
 function interact() {
-  if(Hometown.busy||TownLife.busy||FieldUI.busy)return true;
+  if(globalThis.Hometown?.busy||globalThis.TownLife?.busy||globalThis.FieldUI?.busy)return true;
   if(state.intro)return false;
   if (state.screen !== 'play') return false;
   if(state.field.key&&!interior.active){Wilds.vault();return true;}

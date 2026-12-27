@@ -1,3 +1,63 @@
+/* Disable press-and-hold copy/paste text selection across the entire game UI */
+html, body, body * {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Crisp NB3 painted main menu medallion icons */
+.lobby-home i.nb3-ico {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.lobby-home i.nb3-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+}
+.lobby-home nav button i.nb3-ico {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.lobby-home .settings-icon i.nb3-ico {
+  width: 30px;
+  height: 30px;
+}
+.lobby-home .lobby-play i.nb3-ico {
+  width: 32px;
+  height: 32px;
+  margin-right: 4px;
+}
+.lobby-home .map i.nb3-ico {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+}
+.lobby-layout.tall .map i.nb3-ico {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+}
+
 /* ============================================================
    DRAGONKNIGHT · FULL WORLD OF WARCRAFT THEME (wow-theme.css v2)
    Powered by Nano Banana 3 forged obsidian, crimson, & bronze
@@ -37,7 +97,7 @@
   --wow-panel-bg: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412;
   --wow-panel-deep: url('wow/wow-panel.webp') center/256px 256px repeat, #140f0c;
   --wow-crimson-bg: url('wow/wow-crimson.webp') center/220px auto repeat, linear-gradient(180deg, #981d18 0%, #5f0e0c 100%);
-  --wow-bronze-bg: url('wow/wow-bronze.webp') center/220px auto repeat, linear-gradient(180deg, #3c2e1f 0%, #221912 100%);
+  --wow-bronze-bg: url('wow/wow-tile-surface.webp') center/256px 256px repeat, linear-gradient(180deg, #2d2117 0%, #19120d 100%);
 
   /* Double-beveled classic WoW forged frame border & inner glint */
   --wow-frame-border: 2px solid #9e7330;
@@ -625,13 +685,71 @@ dialog::backdrop, .world-overlay { background: rgba(6, 4, 3, 0.86) !important; }
   color: var(--wow-parchment) !important;
 }
 
-/* Keep Main Menu HUD corner cards anchored at their authored absolute positions! */
+/* Keep Main Menu HUD corner cards anchored at their authored absolute positions with NB3 carved WoW tile frames! */
 .lobby-layout .surface {
-  background: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412 !important;
-  border: 2px solid #a07630 !important;
-  border-radius: 6px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 224, 142, 0.35), 0 6px 18px rgba(0, 0, 0, 0.72) !important;
+  background: url('wow/wow-tile-surface.webp') center/256px 256px repeat, #1a130e !important;
+  border-style: solid !important;
+  border-width: 8px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-tile-9slice.webp') !important;
+  border-image-slice: 66 !important;
+  border-image-width: 10px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.78) !important;
   color: var(--wow-parchment) !important;
+}
+.lobby-layout nav button {
+  background: url('wow/wow-tile-surface.webp') center/256px 256px repeat, #1c140e !important;
+  border-style: solid !important;
+  border-width: 8px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-tile-9slice.webp') !important;
+  border-image-slice: 66 !important;
+  border-image-width: 11px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.8) !important;
+  color: var(--wow-gold-bright) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96) !important;
+  width: 120px;
+  height: 92px;
+  padding: 4px 6px;
+}
+.lobby-layout.tall nav button {
+  border-width: 5px !important;
+  border-image-width: 7px !important;
+  width: 66px;
+  height: 68px;
+  padding: 2px;
+}
+.lobby-layout nav button:hover,
+.lobby-layout .surface:hover {
+  filter: brightness(1.18) saturate(1.06);
+  box-shadow: 0 0 14px rgba(244, 210, 125, 0.28), 0 8px 20px rgba(0, 0, 0, 0.8) !important;
+}
+.lobby-layout .bottom .map {
+  padding: 6px 14px !important;
+  gap: 11px !important;
+}
+.lobby-layout .bottom .rank {
+  padding: 8px 14px !important;
+}
+.lobby-layout .wallet button.surface {
+  padding: 4px 10px !important;
+  gap: 7px !important;
+}
+.lobby-layout .profile.surface {
+  padding: 4px 12px 4px 4px !important;
+}
+/* Ensure notification badges sit cleanly on the corner bosses without clipping */
+.lobby-layout nav button .new,
+.lobby-layout nav button #home-count {
+  right: -10px !important;
+  top: -10px !important;
+  z-index: 4;
 }
 
 /* Turn off legacy v3 diagonal-triangle pseudo-elements completely */
@@ -1342,4 +1460,38 @@ button.cal-cell {
   width: 19px;
   height: 19px;
   display: block;
+}
+
+/* ============================================================
+   v23 · NB3 ORNATE WOW 9-SLICE TILE FRAMES ACROSS ALL SUB-PAGES
+   ============================================================ */
+.stage, .battlefield-tile, .character,
+.home-dialog .quest-card,
+.armory button.arm-tile,
+.home-dialog[open] button.skill-card,
+.quest-active-overview,
+.quest-bounties-panel,
+.quest-two-cols > section,
+.journal-list details,
+.hero-bio,
+.bio-fields,
+.hero-rename {
+  background: url('wow/wow-tile-surface.webp') center/256px 256px repeat, #18120e !important;
+  border-style: solid !important;
+  border-width: 6px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-tile-9slice.webp') !important;
+  border-image-slice: 66 !important;
+  border-image-width: 8px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.65) !important;
+}
+.stage[aria-pressed="true"], .character[aria-pressed="true"],
+.battlefield-tile[aria-pressed="true"], .battlefield-tile.active,
+.armory button.arm-tile.selected, .armory button.arm-tile[aria-pressed="true"],
+.journal-list details[open] {
+  filter: brightness(1.16);
+  box-shadow: 0 0 14px rgba(244, 210, 125, 0.42), 0 5px 14px rgba(0, 0, 0, 0.7) !important;
 }
