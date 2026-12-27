@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <title>Dragonknight 3D — Slay Armies & Dragons</title>
 <link rel="stylesheet" href="ui/menu.css?v=15">
-<link rel="stylesheet" href="ui/lobby.css?v=336">
+<link rel="stylesheet" href="ui/lobby.css?v=337">
 <link rel="stylesheet" href="controls.css">
 <style>
   html, body {
@@ -87,16 +87,18 @@
   #btnPause:hover, #btnPause:focus-visible { opacity: .9; background: rgba(42,18,38,.55); }
   #btnPause:active { transform: scale(.96); }
 
-  /* boss bar — Dragonknight plum-obsidian & antique gold bezel */
+  /* boss bar - transparent so it doesn't obstruct gameplay */
   #bossWrap {
-    flex:1;min-width:0;max-width:440px;margin-inline:auto;text-align:center;
-    padding:7px 12px 9px;box-sizing:border-box;
-    background:linear-gradient(180deg,rgba(45,28,54,.92),rgba(21,12,28,.94));
-    border:1.5px solid rgba(212,163,92,.62);
-    border-radius:12px;
-    box-shadow:0 8px 24px rgba(10,5,16,.62),inset 0 1px 0 rgba(255,224,160,.28);
+    flex:1;min-width:0;max-width:360px;margin-inline:auto;text-align:center;
+    padding:2px 6px;box-sizing:border-box;
+    background:transparent;
+    border:0;
+    border-radius:0;
+    box-shadow:none;
+    align-self:flex-start;
+    pointer-events:none;
   }
-  #bossName { font-family: LobbyDisplay,'Segoe UI',system-ui,sans-serif; font-weight: 800; font-size: 12px; letter-spacing: .24em; color: #ffdfb0; margin-bottom: 5px; text-shadow: 0 2px 8px rgba(18, 8, 22, .9); }
+  #bossName { font-family: LobbyDisplay,'Segoe UI',system-ui,sans-serif; font-weight: 800; font-size: 11px; letter-spacing: .18em; color: #ffdfb0; margin-bottom: 3px; text-shadow: 0 1px 6px rgba(0,0,0,.85), 0 0 10px rgba(18,8,22,.7); }
   #bossBarOuter {
     position:relative;
     background: linear-gradient(180deg,rgba(14,8,20,.9),rgba(32,18,38,.85));
@@ -864,10 +866,10 @@
 <script src="lib/SkeletonUtils.js"></script>
 <script src="ui/lobby-assets/icons.js?v=33"></script>
 <script src="ui/lobby-effects.js?v=308"></script>
-<script src="ui/lobby-stage.js?v=312"></script>
+<script src="ui/lobby-stage.js?v=313"></script>
 <link rel="stylesheet" href="ui/panels.css?v=330">
 <script src="ui/quests.js?v=307"></script>
-<script src="ui/lobby-home.js?v=365"></script>
+<script src="ui/lobby-home.js?v=366"></script>
 <script src="lib/BufferGeometryUtils.js"></script>
 <script src="regalia.js"></script>
 <script src="grain.js"></script>
@@ -925,7 +927,7 @@
 <script src="world-hunt.js?v=1"></script>
 <script src="hometown.js?v=309"></script>
 <script src="game.js?v=368"></script>
-<script type="module" src="ui/main.js?v=314"></script>
+<script type="module" src="ui/main.js?v=315"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
   document.getElementById('startBtn').addEventListener('click', () => window.__dk3 && window.__dk3.startGame());
@@ -1025,7 +1027,7 @@
     } catch (e) {}
   });
 </script>
-<link rel="stylesheet" href="ui/wow-theme.css?v=23">
+<link rel="stylesheet" href="ui/wow-theme.css?v=24">
 </body>
 </html>
 

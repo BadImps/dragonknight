@@ -1121,7 +1121,8 @@ window.LobbyHome = (() => {
         });
       }
     };
-    $('btn-coop').onclick=actions.party;
+    else $('btn-new').onclick=heroes;
+    $('btn-coop').onclick=online?actions.party:partyInfo;
     $('home-battlefield').onclick=actions.map;
     $('btn-armory').onclick=armory;
     function skills(viewSpec,viewPage='wheel',selectedKey='ult',forcePicker=false){
@@ -1632,7 +1633,7 @@ window.LobbyHome = (() => {
       const map=GameMaps.MAPS.find(m=>m.id===id);
       $('home-portrait').src=me.avatar?.startsWith('data:image/')?me.avatar:'portraits/'+(me.avatar?.startsWith('portraits/')?me.avatar.slice(10,-5):me.loadout)+'.webp';
       $('home-name').textContent=me.name;
-      $('home-level').textContent='Level '+rank.level+' · '+role;
+      $('home-level').textContent=LobbyStage.classes[me.loadout]||role||'Knight';
       $('home-rank').textContent=role+' · Level '+rank.level;
       $('home-progress').textContent=rank.xp+' / '+rank.xpNext+' XP';
       $('home-xp').style.width=rank.xp/rank.xpNext*100+'%';
@@ -1677,6 +1678,28 @@ window.LobbyHome = (() => {
       stage.setVisible(true);
       stage.update(players,id,room || {mode:"solo"});
     }
+    function heroes(){
+      panel('My Heroes');
+      const saved=typeof Warband!=='undefined'&&Warband.list?Warband.list():[];
+      if(!saved.length) line('No heroes yet. Create one to begin your journey.');
+      for(const h of saved){
+        const lvl=typeof Warband!=='undefined'&&Warband.rank?Warband.rank(h.xp).level:1;
+        const cls=LobbyStage.classes[h.loadout]||'Knight';
+        button((h.name||'Hero')+' · '+cls+' · Level '+lvl,()=>{
+          if(!Warband.select(h.id))return line('Could not select hero.');
+          try {sessionStorage.removeItem('dk3_campaign_map')}catch{}
+          changed(Warband.selected()||h);
+        });
+      }
+      button('Create New Hero',()=>{ dialog.close(); if(actions.createHero) return actions.createHero(); try{sessionStorage.removeItem('dk3_name_draft');sessionStorage.removeItem('dk3_hero_draft');}catch{} location.assign(new URL('../character-select.html', location.href).href); }).className='done';
+      button('Done',()=>dialog.close());
+    }
+    function partyInfo(){
+      panel('Party');
+      line('Play with friends in co-op. Host a room or join with a code.');
+      button('Open Party Mode',()=>{ dialog.close(); if(actions.openParty) return actions.openParty(); location.assign(new URL('online.html', location.href).href); }).className='done';
+      button('Done',()=>dialog.close());
+    }
     let pending=null;
     function cancelEntry(){
       if(!pending)return;
@@ -1709,7 +1732,7 @@ window.LobbyHome = (() => {
         launch();
       },6500)};
     }
-    return {update,enterPortal,openArmory:armory,openSkills:()=>skills(),openQuests:()=>quests(0),emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
+    return {update,enterPortal,openArmory:armory,openSkills:()=>skills(),openQuests:()=>quests(0),openHeroes:heroes,openParty:partyInfo,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
   }
   return {markup,mount};
 })();

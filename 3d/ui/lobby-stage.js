@@ -207,6 +207,8 @@ window.LobbyStage = (() => {
         a.label.classList.toggle('leader',!!p.host);
         a.label.title=p.name+' · '+p.status;
         a.label.replaceChildren(name,detail);
+        a.solo=(room?.mode==='solo');
+        a.label.hidden=a.solo;
       }
       lastMapId = mapId;
       ensureWorld(mapId);
@@ -228,7 +230,7 @@ window.LobbyStage = (() => {
        const t=Math.min(1,(clock-a.start)/1.6);
        x+=(1-t)*(a.x>W/2?1:-1)*a.ph*.48;y-=(1-t)*a.ph*.68;
        h*=.52+.48*t;angle+=(a.x>W/2?-.32:.32)*(1-t);
-       if(t===1){a.start=null;a.walk.fadeOut(.18);a.idle.reset().fadeIn(.18).play();a.label.hidden=false}
+       if(t===1){a.start=null;a.walk.fadeOut(.18);a.idle.reset().fadeIn(.18).play();a.label.hidden=!!a.solo}
       }
       if(effects)({x,y,h,angle}=effects.place(a,state.team.indexOf(a.id),x,y,h,angle));
       const base=H/2-y;

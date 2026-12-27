@@ -17,7 +17,10 @@ export function createMenuScreen() {
     } catch { /* Cross-origin embed: navigate inside the frame. */ }
     location.assign(target);
   }
-  el.querySelector('#btn-new').addEventListener('click', () => openSelection(Warband.list().length > 0));
+  el.querySelector('#btn-new').addEventListener('click', () => {
+    if (lobby?.openHeroes) { Audio.play?.('click'); lobby.openHeroes(); return; }
+    openSelection(Warband.list().length > 0);
+  });
   el.querySelector('#btn-continue').addEventListener('click', () => enter(false));
   function enter(town) {
     const hero = Warband.selected();
@@ -57,7 +60,8 @@ export function createMenuScreen() {
     }
     if (!lobby) lobby = LobbyHome.mount(el, window.__dk3.lobbyContext, {
       refresh:refreshSaves, town:()=>enter(true),
-      party() { Audio.play('click'); location.assign('online.html'); },
+      createHero() { openSelection(Warband.list().length > 0); },
+      party() { Audio.play('click'); if (lobby?.openParty) { lobby.openParty(); return; } location.assign('online.html'); },
       map() { location.assign('battlefield.html'); },
       index() { Audio.play('click'); window.__dk3.showForge(); },
       options() { Audio.play('click'); Router.show(SCREENS.SETTINGS); },

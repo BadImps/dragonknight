@@ -602,7 +602,7 @@ dialog::backdrop, .world-overlay { background: rgba(6, 4, 3, 0.86) !important; }
 #lobby:not(.joined) > .card::after { display: none !important; }
 
 .party-hero, .party-connect, #joinPanel .party-hero, #joinPanel .party-connect,
-#room-tools[open], #waveHud, #bossWrap, #lobbyStatus:not(:empty) {
+#room-tools[open], #waveHud, #lobbyStatus:not(:empty) {
   position: relative;
   background-image:
     linear-gradient(135deg, #e6bd62 0 7px, transparent 7px),
