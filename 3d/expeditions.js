@@ -6,6 +6,7 @@ const Expedition = (() => {
   const names=['Vale','Nell','Ada','Rowan','Iona','Teo','Lina','Soren','Bea','Ash','Pip','Kira','Rye','Nia'];
   function build(map,doors) {
     nearby=null;caches=[];
+    if(map.capital){locals=[];quest=null;return}
     const town=map.villagers;
     town?.addPatrols?.();
     const people=[...(town?.patrols||[]),...(town?.people||[])];

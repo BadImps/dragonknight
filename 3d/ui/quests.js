@@ -2,7 +2,11 @@
 window.QuestBook=(()=>{
   function ready(h,map,w=GameProgress.read()){
     const q=h?.contracts?.[map];
-    return [q?.count>=8&&!q.done&&'road',h?.dailyPending?.length&&'daily',w.shieldStage===3&&'shield'].filter(Boolean);
+    const result=[q?.count>=8&&!q.done&&'road',h?.dailyPending?.length&&'daily',w.shieldStage===3&&'shield'].filter(Boolean);
+    for(const job of window.CapitalErrands?.jobs||[]){
+      if(w.capital?.[job.id]===job.readyAt)result.push(job.id);
+    }
+    return result;
   }
   const rewards={road:60,daily:500,shield:25};
   const catalog=(h,map,w=GameProgress.read())=>{
@@ -11,9 +15,10 @@ window.QuestBook=(()=>{
       {id:'road',category:'Roadwatch',title:'Keep the road clear',progress:q?.done?'Complete':`${Math.min(8,q?.count||0)} / 8 defeated`,value:Math.min(8,q?.count||0),max:8,state:q?.done?'complete':q?.count>=8?'turn-in':q?'accepted':'available',reward:rewards.road+' gold'},
       {id:'daily',category:'Daily Dungeon',title:'Clear the Daily Dungeon',progress:h?.daily===today?'Collected':`${Math.min(3,h?.dailyRun?.day===today?h.dailyRun.count:0)} / 3 chambers`,value:h?.daily===today?3:Math.min(3,h?.dailyRun?.day===today?h.dailyRun.count:0),max:3,state:h?.dailyPending?.length?'turn-in':h?.daily===today?'complete':h?.dailyRun?.day===today?'accepted':'available',reward:rewards.daily+' gold'},
       {id:'shield',category:'Available Quests',title:'A shield for the watch',progress:['Available','Find the merchant','Find Vale','Turn in','Complete'][w.shieldStage||0],value:Math.min(2,Math.max(0,(w.shieldStage||0)-1)),max:2,state:w.shieldStage===3?'turn-in':w.shieldStage>=4?'complete':w.shieldStage?'accepted':'available',reward:rewards.shield+' gold'}
-    ];
+    ].concat((window.CapitalErrands?.catalog(w)||[]).map(q=>({...q,reward:q.reward+' gold'})));
   };
   function claim(h,map,key){
+    if(window.CapitalErrands?.find(key))return CapitalErrands.claim(key);
     const w=GameProgress.read();
     if(!ready(h,map,w).includes(key))return 'No reward available.';
     const next=GameProgress.addCoins(w,rewards[key]);
@@ -35,7 +40,8 @@ window.QuestBook=(()=>{
     function update(){
       const key=ready(state.hero,map)[0];
       if(!key){b.remove();return}
-      b.textContent='Turn in · '+({road:'Roadwatch',daily:'Daily Dungeon',shield:'Watch shield'})[key]+' +'+rewards[key]+' gold';
+      const job=window.CapitalErrands?.find(key);
+      b.textContent='Turn in · '+(job?.title||({road:'Roadwatch',daily:'Daily Dungeon',shield:'Watch shield'})[key])+' +'+(job?.reward||rewards[key])+' gold';
       b.onclick=()=>{
         const error=claim(state.hero,map,key);
         if(error){b.textContent=error;return}

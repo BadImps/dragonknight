@@ -104,7 +104,11 @@ const AudioSys = (() => {
     if (!bufferCache.has(src)) {
       const pending = fetch(src)
         .then(response => response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status))))
-        .then(data => new Promise((resolve, reject) => ac.decodeAudioData(data, resolve, reject)))
+        .then(data => new Promise((resolve, reject) => {
+          // Some WebViews use callbacks, while Chrome can also reject a
+          // returned promise. Send both failures to the element fallback.
+          ac.decodeAudioData(data, resolve, reject)?.catch(reject);
+        }))
         .catch(() => { bufferCache.delete(src); return null; });
       bufferCache.set(src, pending);
     }
@@ -504,7 +508,7 @@ function setMap(id, town=false) {
   selectedMap = currentMap.id;
   try { localStorage.setItem('dk3_map', selectedMap); } catch (e) {}
   colliders = currentMap.colliders;
-  currentMap.navigation=createNavigation(colliders);
+  currentMap.navigation ||= createNavigation(colliders);
   pondInfo = currentMap.pond;
   applyMapPalette(currentMap.palette);
   window.GameClimate?.install(currentMap,scene,sun,hemi,renderer);
@@ -3115,6 +3119,7 @@ function startGame(town = false, townMap, nextMap) {
   FieldFX.reset();
   const restored = window.WorldState?.restore(selectedMap, currentMap?.navigation, townKey());
   player.x = restored?.x ?? 0; player.z = restored?.z ?? 0;
+  if(currentMap.capital&&!restored){player.x=0;player.z=425;currentMap.navigation.place(player)}
   player.hp = getLoadout().stats.maxHp; player.maxHp = player.hp; player.level = 1; player.xp = 0; player.xpNext = 40;
   player.damage = getLoadout().stats.attackDamage; player.facing = restored?.facing ?? Math.PI; player.attackCd = 0; player.attackAnim = 0; player.strikeTime = 0;
   if (state.hero) {
@@ -3134,15 +3139,16 @@ function startGame(town = false, townMap, nextMap) {
   ui.endScreen.classList.add('hidden');
   if (state.town) {
     state.field.next=Infinity;
-    if(!restored) player.facing=0;
+    if(!restored) player.facing=currentMap.capital?Math.PI:0;
     Hometown.open(interior.doors, point=>{
       if(interior.active || state.screen!=='play') return;
       delete player.job;
-      player.x=point.x; player.z=point.z;
+      if(currentMap.capital)currentMap.navigation.travel(player,point.id);
+      else {player.x=point.x;player.z=point.z;}
       currentMap.navigation.place(player);
       saveWorldCheckpoint();
-    });
-    TownLife.open(currentMap,wallet=>state.wallet=wallet);
+    },null,currentMap.capital);
+    TownLife.open(currentMap,wallet=>state.wallet=wallet,state.hero);
     FieldUI.open(currentMap,player);
     updateBanner();
   } else startWave(1);
@@ -3684,8 +3690,8 @@ function update(dt) {
   if (abilityState.breakDefence > 0) abilityState.breakDefence = Math.max(0, abilityState.breakDefence - dt);
 
   const mv = state.shop || globalThis.Hometown?.busy || globalThis.TownLife?.busy || globalThis.FieldUI?.busy ? { x: 0, z: 0, active: false } : moveInput();
-  if(state.town){
-    FieldUI.tick(dt,player,mv.active,interior.active);
+  if(state.town)FieldUI.tick(dt,player,mv.active,interior.active);
+  if(state.town&&!currentMap.capital){
     const available=!interior.active&&!journal.open&&!state.shop&&!globalThis.Hometown?.busy&&!globalThis.TownLife?.busy&&!globalThis.FieldUI?.busy;
     const shot=HuntUI.tick(player,dt,available);
     const aim=HuntUI.solo.phase==='roaming'?WatchUI.tick(player,dt,available):shot;
@@ -3711,8 +3717,12 @@ function update(dt) {
      if (player.attackAnim <= 0) player.facing = Math.atan2(mv.x, mv.z);
     player.walkPhase += dt * 11;
   }
-  // colliders
-  for (const c of colliders) {
+  // Both solo and co-op use swept movement against the Capital street grid.
+  if(currentMap?.capital&&!interior.active){
+    const dx=player.x-prevX,dz=player.z-prevZ;
+    player.x=prevX;player.z=prevZ;
+    currentMap.navigation.move(player,dx,dz);
+  }else for (const c of colliders) {
     if (c.crossing) {
       const {bridge,rx,rz} = c.crossing;
       if (Math.abs(player.x-bridge.x) <= bridge.half) continue;
@@ -3737,7 +3747,9 @@ function update(dt) {
     const d = Math.hypot(dx, dz), minD = c.r + player.r * 0.75;
     if (d < minD && d > 0.001) { player.x += (dx / d) * (minD - d); player.z += (dz / d) * (minD - d); }
   }
-  if (!interior.active) {
+  if (currentMap?.capital && !interior.active) {
+    currentMap.navigation.place(player);
+  } else if (!interior.active) {
     const dc = Math.hypot(player.x, player.z);
     if (dc > ARENA_R - player.r) { player.x *= (ARENA_R - player.r) / dc; player.z *= (ARENA_R - player.r) / dc; }
   }
@@ -3746,10 +3758,10 @@ function update(dt) {
   Wilds.animateDress();
   const ch = player.character;
   if (ch) {
-    ch.wrap.position.set(player.x, 0, player.z);
+    ch.wrap.position.set(player.x, currentMap?.capital&&!interior.active?CapitalNavigation.height(player.x,player.z):0, player.z);
     const roll=player.dashTime>0&&!state.reduceMotion ? (1-player.dashTime/.17)*TAU : 0;
     ch.wrap.rotation.set(roll,player.dashTime>0 && player.attackAnim<=0 ? player.dashDir : player.facing,0,'YXZ');
-    if(roll)ch.wrap.position.y=1-Math.cos(roll);
+    if(roll)ch.wrap.position.y+=1-Math.cos(roll);
     if (player.anim && player.attackAnim <= 0 && player.hurtFlash <= 0 && player.dashTime <= 0) {
       if(state.town&&player.job)playAction(ch,player.job.finish?player.anim.attack:player.anim.run,{fade:.1});
       else if (mv.active) {
@@ -3946,10 +3958,11 @@ function update(dt) {
 function updateCameraFollow(dt) {
   if(state.town) Hometown.bar.hidden=!!interior.active;
   if(state.town && !interior.active) {
-    Hometown.follow(camera,player);
-    HuntUI.follow(camera,player,HuntUI.solo);
-    sun.target.position.set(player.x,0,player.z);
-    sun.position.set(player.x+26,40,player.z+16);
+    Hometown.follow(camera,player,dt,!!currentMap.capital);
+    const ground=currentMap?.capital?CapitalNavigation.height(player.x,player.z):0;
+    if(!currentMap.capital)HuntUI.follow(camera,player,HuntUI.solo);
+    sun.target.position.set(player.x,ground,player.z);
+    sun.position.set(player.x+26,ground+40,player.z+16);
     return;
   }
   const offset = interior.active ? CAM_INTERIOR : CAM_OFFSET;
@@ -4145,6 +4158,7 @@ function interact() {
   if(globalThis.Hometown?.busy||globalThis.TownLife?.busy||globalThis.FieldUI?.busy)return true;
   if(state.intro)return false;
   if (state.screen !== 'play') return false;
+  if(state.town&&currentMap.capital)return TownLife.talkNearest();
   if(state.field.key&&!interior.active){Wilds.vault();return true;}
   if(interior.active?.kind==='vault'&&interior.nearCounter){
     if(interior.active.treasure.visible){
@@ -4248,7 +4262,8 @@ function updateHeroPlate() {
     return;
   }
   const height = getLoadout().height * (ability?.id === 'auric' ? 1.08 : 1);
-  const p = platePosition.set(player.x, height + .25, player.z).project(camera);
+  const ground=currentMap?.capital?CapitalNavigation.height(player.x,player.z):0;
+  const p = platePosition.set(player.x, ground+height+.25, player.z).project(camera);
   heroPlate.hidden = p.z < -1 || p.z > 1;
   if (heroPlate.textContent !== state.playerName) heroPlate.textContent = state.playerName;
   const x = Math.round((1 + p.x) * innerWidth / 2);
@@ -4309,9 +4324,9 @@ function frame(ts) {
   if (currentMap && currentMap.setThreat) {
     currentMap.setThreat(state.waveState === 'spawning' || state.waveState === 'fighting');
   }
-  if(state.town) Hometown.updateClimate(currentMap.climate,state.time);
-  else currentMap?.climate?.update(state.time);
-  if (currentMap && currentMap.update) currentMap.update(state.time, player.x, player.z);
+  const townSky=state.town?Hometown.updateClimate(currentMap.climate,state.time):null;
+  if(!state.town)currentMap?.climate?.update(state.time);
+  if (currentMap && currentMap.update) currentMap.update(state.time, player.x, player.z,townSky);
   FieldFX.tick(dt);
   if (baseCameraFov !== null && (Math.abs(cameraFovKick) > 0.02 || camera.fov !== baseCameraFov)) {
     cameraFovKick *= Math.pow(0.015, dt);
@@ -4328,6 +4343,9 @@ function frame(ts) {
     const active=state.screen==='play'&&!interior.active&&!journal.open;
     TownLife.draw(camera,player,active);
     FieldUI.draw(camera,player,active);
+  }
+  if(state.town&&!currentMap.capital){
+    const active=state.screen==='play'&&!interior.active&&!journal.open;
     WatchUI.draw(scene,WatchUI.solo,player,state.time,active?dt:0,active,HuntUI.solo);
     const hunt=HuntUI.solo;
     if(hunt)HuntUI.draw(scene,WorldHunt.snapshot(hunt),player,active,active?dt:0,MODELS,makeCharacter,m=>m.dispose(),combat);
@@ -4592,7 +4610,7 @@ window.__dk3.returnToMenu = function () {
   state.spawnQueue = []; state.bossRef = null; state.screen = 'menu';
   exitInterior(true);
   const next = LobbyStage.selectedMap(Warband.selected());
-  if (currentMap.id !== next) setMap(next);
+  if (currentMap.id !== next || currentMap.capital) setMap(next);
   ui.endScreen.classList.add('hidden');
   AudioSys.music('menu');
 };

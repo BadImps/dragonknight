@@ -95,20 +95,21 @@ window.Hometown = (() => {
     climate.update(sky.elapsed,sky.hour,sky.kind,sky.elapsed,sky.strength);
     const text=fmt(Math.floor(sky.hour*60))+' · '+sky.kind;
     if(clock.textContent!==text)clock.textContent=text;
+    return {...sky,plan,now};
   }
   function close(){window.HuntUI?.close();window.WatchUI?.close();panel.close();network=null;view="Gameplay";FieldUI.close();TownLife.close();bar.remove();bar.replaceChildren();wide=false}
-  function open(doors,travel,client){
+  function open(doors,travel,client,capital=false){
     close();
     network=client||null;plan=client?.skyPlan||cycle.create(0);now=0;
     bar.append(clock);
     bar.hidden=false;
     shared=!doors;
     focus=null;
-    if(doors){
-      const places=[{prompt:'Town square',x:0,z:0},...doors.filter((d,i)=>doors.findIndex(k=>k.kind===d.kind)===i)];
+    if(doors||capital){
+      const places=capital?CapitalNavigation.stops:[{prompt:'Town square',x:0,z:0},...doors.filter((d,i)=>doors.findIndex(k=>k.kind===d.kind)===i)];
       const select=document.createElement('select');
       select.setAttribute('aria-label','Travel around town');
-      select.add(new Option('Travel…',''));
+      select.add(new Option(capital?'Districts…':'Travel…',''));
       places.forEach((p,i)=>select.add(new Option(p.prompt.replace(/^Enter /,''),i)));
       select.onchange=()=>{
         if(select.value!=='')travel(places[Number(select.value)]);
@@ -122,7 +123,15 @@ window.Hometown = (() => {
     bar.append(zoom);
     document.body.append(bar);
   }
-  function follow(camera,hero,dt){
+  function follow(camera,hero,dt,capital=false){
+    if(capital){
+      const y=CapitalNavigation.height(hero.x,hero.z);
+      const d=(camera.aspect<1?13:9)*(wide?1.4:1);
+      const a=view==='Orbit'?angle:0;
+      camera.position.set(hero.x+Math.sin(a)*d,y+(view==='Gameplay'?(wide?8:5.2):4.1),hero.z+Math.cos(a)*d);
+      camera.lookAt(hero.x,y+1.7,hero.z-(view==='Gameplay'?3:0));
+      return;
+    }
     const r=(wide?17:shared?10:8.8)*Math.max(1,.8/camera.aspect);
     let x=hero.x,z=hero.z;
     if(shared){
@@ -146,8 +155,8 @@ window.Hometown = (() => {
     camera.position.set(x,r*.72,z+r);
     camera.lookAt(x,1.05,shared?z:z-1);
   }
-  function guide(el,hero,me,camera){
-    const v=new THREE.Vector3(hero.x,2.5,hero.z).project(camera);
+  function guide(el,hero,me,camera,ground=0){
+    const v=new THREE.Vector3(hero.x,ground+2.5,hero.z).project(camera);
     const far=hero!==me && (v.z>1 || v.z< -1 || Math.abs(v.x)>.86 || Math.abs(v.y)>.85);
     el.classList.toggle('distant',far);
     if(!far)return;

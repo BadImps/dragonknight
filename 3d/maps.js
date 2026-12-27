@@ -1333,6 +1333,7 @@ window.GameMaps = (() => {
   }
 
   function build(scene, id, arenaR, rng, town = false) {
+    if(town && id==='stormwall' && window.CapitalWorld)return CapitalWorld.build(scene);
     const m = MAPS.find(x => x.id === id) || MAPS[0];
     const root = new THREE.Group();
     root.userData.palette = m;

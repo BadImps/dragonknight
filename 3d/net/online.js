@@ -840,6 +840,10 @@
       gate.add(gem);
     }
     gate.position.y = .15;
+    if(currentMap.capital){
+      gate.position.z=421;
+      gate.position.y=CapitalNavigation.height(0,421)+.15;
+    }
     currentMap.root.add(gate);
     return gate;
   }
@@ -859,11 +863,11 @@
     clearMatchScene();
     currentMap = activity==='dungeon'?buildVault(scene,mapId):GameMaps.build(scene, mapId, Sim.ARENA_R, mulberry32(0xc0ffee),matchMode==='hub');
     if(matchMode==='hub'){
-      TownLife.open(currentMap);
+      TownLife.open(currentMap,null,Warband.selected());
       FieldUI.open(currentMap,null,id=>sendInput(id));
     }
     const world=host?.rooms.get(client.room)?.world;
-    if(world&&activity!=='dungeon')world.navigation=createNavigation(currentMap.colliders);
+    if(world&&activity!=='dungeon')world.navigation=currentMap.navigation||createNavigation(currentMap.colliders);
     gate = matchMode === 'hub' ? makeGate() : null;
     applyPalette(currentMap.palette);
     if(activity!=='dungeon')window.GameClimate?.install(currentMap,scene,sun,hemi,renderer);
@@ -1036,9 +1040,9 @@
         ? .11 : Math.max(0, (entry.stride || 0) - dt);
       const moving = entry.stride > 0 && !player.offline && !player.downed;
       entry.lastX = player.x; entry.lastZ = player.z;
-      entry.wrap.position.set(player.x, 0, player.z);
+      entry.wrap.position.set(player.x, currentMap.capital?CapitalNavigation.height(player.x,player.z):0, player.z);
       entry.wrap.rotation.z = player.downed ? Math.PI / 2 : 0;
-      if (player.downed) entry.wrap.position.y = .45;
+      if (player.downed) entry.wrap.position.y += .45;
       // Use the server's counter, not the held button or the render rate.
       // The first snapshot after joining establishes a baseline.
       if(!player.downed && player.swing>entry.swing){
@@ -1195,8 +1199,9 @@
       if (!el.classList.contains('distant') && name.textContent !== player.name + status)
         name.textContent = player.name + status;
       el.querySelector('i').style.width = clamp((player.aid || player.hp / player.maxHp) * 100, 0, 100) + '%';
-      positionLabel(el, player.x, 2.5, player.z);
-      if(me) Hometown.guide(el,player,me,camera);
+      const ground=currentMap.capital?CapitalNavigation.height(player.x,player.z):0;
+      positionLabel(el, player.x, ground+2.5, player.z);
+      if(me) Hometown.guide(el,player,me,camera,ground);
     }
     for (const enemy of state.enemies) {
       if (enemy.boss) continue; // The top HUD already tracks dragon health.
@@ -1268,20 +1273,26 @@
     if (!me) return;
     if (gate) {
       gate.rotation.y = lastTs * .0004;
-      gate.position.y = .18 + Math.sin(lastTs * .002) * .08;
+      gate.position.y = (currentMap.capital?CapitalNavigation.height(0,421):0) + .18 + Math.sin(lastTs * .002) * .08;
     }
-    if(matchMode==='hub'){Hometown.follow(camera,me,dt);HuntUI.follow(camera,me,state.hunt);}
+    if(matchMode==='hub'){
+      Hometown.follow(camera,me,dt,!!currentMap.capital);
+      if(!currentMap.capital)HuntUI.follow(camera,me,state.hunt);
+    }
     else {
       camera.position.lerp(new THREE.Vector3(me.x, 21, me.z + 16), 1 - Math.pow(0.0015, dt));
       camera.lookAt(me.x, 0.6, me.z);
     }
-    sun.target.position.set(me.x, 0, me.z);
-    sun.position.set(me.x + 26, 40, me.z + 16);
-    Hometown.updateClimate(currentMap.climate,state.time,client);
-    currentMap.update(matchMode==='hub'?Math.max(0,state.time):lastTs*.001, me.x, me.z);
+    const ground=currentMap.capital?CapitalNavigation.height(me.x,me.z):0;
+    sun.target.position.set(me.x, ground, me.z);
+    sun.position.set(me.x + 26, ground+40, me.z + 16);
+    const sky=Hometown.updateClimate(currentMap.climate,state.time,client);
+    currentMap.update(matchMode==='hub'?Math.max(0,state.time):lastTs*.001, me.x, me.z,sky);
     if(matchMode==='hub'){
-      TownLife.draw(camera,me,me.id===client.id);
+      TownLife.draw(camera,me,me.id===client.id&&!me.offline);
       FieldUI.draw(camera,me,me.id===client.id,state);
+    }
+    if(matchMode==='hub'&&!currentMap.capital){
       WatchUI.draw(scene,state.event,me,state.time,dt,me.id===client.id,state.hunt);
       HuntUI.draw(scene,state.hunt,me,me.id===client.id,dt,models,makeEntry,removeEntry,combat);
     }
@@ -1345,7 +1356,10 @@
     ui.chat.classList.remove('hidden');
     ui.chat.classList.add('collapsed');
     Hometown.close();
-    if(matchMode==='hub') Hometown.open(null,null,client);
+    if(matchMode==='hub') Hometown.open(null,stop=>{
+      resetControls();
+      client.sendInput({seq:++sequence,capitalStop:stop.id});
+    },client,message.mapId==='stormwall');
     partyChat=matchMode!=='hub';$('scope').textContent=partyChat?'Party':'Hub';
     ui.hubLeave.classList.toggle('hidden',partyChat);
     $('portalBtn').classList.toggle('hidden', matchMode !== 'hub');
@@ -1397,6 +1411,7 @@
     if (!inMatch || ended || $('portal').open || $('company').open || event.target.closest('input,select')) return;
     if (event.key === ' ' && event.target.closest('button')) return;
     const key = event.key.toLowerCase();
+    if(key==='e'&&!event.repeat&&currentMap?.capital&&!TownLife.busy){TownLife.talkNearest();return;}
     keys.add(key);
     if (event.key === ' ') { input.attack = true; event.preventDefault(); }
     if (key === 'q') input.potion = true;

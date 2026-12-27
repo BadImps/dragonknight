@@ -266,7 +266,7 @@ class Room {
     const seed = crypto.randomBytes(4).readUInt32LE(0) || 1;
     this.world = Sim.createWorld({ town: this.mode === 'hub', map: mapFor(this.mapId), difficulty: this.difficulty, seed, activity:this.activity });
     // Terrain is fixed to the exported layout; encounters retain the room seed.
-    if(this.world.activity!=='dungeon' && solids[this.mapId]){
+    if(!this.world.navigation?.capital && this.world.activity!=='dungeon' && solids[this.mapId]){
       if(!navigation.has(this.mapId))navigation.set(this.mapId,createNavigation(solids[this.mapId]));
       this.world.navigation=navigation.get(this.mapId);
     }

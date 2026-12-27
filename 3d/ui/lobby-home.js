@@ -831,6 +831,8 @@ window.LobbyHome = (() => {
         }
       }
       const ready=QuestBook.ready(h,mapId,w);
+      const capitalJobs=window.CapitalErrands?.catalog(w)||[];
+      const capitalReady=capitalJobs.some(job=>job.state==='turn-in');
       const bounties=window.DailyRewards?DailyRewards.listBounties():[];
       const bountyReady=bounties.some(b=>b.ready);
 
@@ -843,7 +845,7 @@ window.LobbyHome = (() => {
       const tabDefs=[
         ['active','scroll-text','Active Quests',ready.length>0||bountyReady],
         ['daily','swords','Daily Dungeon',ready.includes('daily')],
-        ['road','shield-check','Roadwatch',ready.includes('road')||ready.includes('shield')],
+        ['road','shield-check','Roadwatch',ready.includes('road')||ready.includes('shield')||capitalReady],
         ['bounties','sparkles','Bounties',bountyReady],
       ];
       for(const [id,sym,label,hasReady] of tabDefs){
@@ -922,6 +924,23 @@ window.LobbyHome = (() => {
 
       const shieldActive=stage>=1 && stage<=3;
       const shieldReady=stage===3;
+      function addCapitalRequests(active,available){
+        for(const job of capitalJobs){
+          const open=job.state==='available',complete=job.state==='complete',turnIn=job.state==='turn-in';
+          const container=open||complete?available:active;
+          if(!container)continue;
+          const locked=open&&!GameProgress.isUnlocked(w,'stormwall');
+          const status=locked?'Unlock Stormwall City':open?'Eastern Royal Capital · '+job.reward+' gold':
+            complete?'Collected · '+job.reward+' gold':job.value+' / 2 · '+job.progress;
+          const card=makeCard(job.title,status,
+            'Stormwall City · Eastern Royal Capital. '+job.description+' Earn '+job.reward+' gold.',
+            turnIn?'Turn in':open&&!locked?'Accept quest':'',
+            ()=>turnIn?QuestBook.claim(h,mapId,job.id):CapitalErrands.accept(job.id),
+            open?null:[job.value,job.max]);
+          card.dataset.capitalQuest=job.id;
+          container.append(card);
+        }
+      }
 
       if(tab==='active'){
         // First page: ALL active quests & their progress!
@@ -961,6 +980,7 @@ window.LobbyHome = (() => {
             [Math.max(0,Math.min(2,stage-1)),2],true
           ));
         }
+        addCapitalRequests(wrapList);
         for(const bItem of bounties){
           if(!bItem.claimed){
             wrapList.append(makeCard(
@@ -1059,7 +1079,8 @@ window.LobbyHome = (() => {
             [0,2],true
           ));
         }
-        addEmpty(activeCol,'No active Roadwatch quests. Accept an open contract on the right.');
+        addCapitalRequests(activeCol,availCol);
+        addEmpty(activeCol,'No active Roadwatch quests. Choose an available contract.');
         addEmpty(availCol,'All available Roadwatch quests are currently active or completed.');
       }else{
         // Bounties tab: Today's Bounties

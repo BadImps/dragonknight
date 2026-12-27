@@ -28,6 +28,12 @@
     const wallet={ coins, cleared, earned, legacy };
     if(Number.isInteger(raw?.shieldStage) && raw.shieldStage>0 && raw.shieldStage<=4)wallet.shieldStage=raw.shieldStage;
     if(Number.isSafeInteger(raw?.herbs) && raw.herbs>0)wallet.herbs=raw.herbs;
+    // Like the existing watch errand, Capital requests and herbs belong to
+    // the local campaign. Keep their progress and gold in one atomic write.
+    for(const [id,max] of [['seal',4],['canals',5],['remedy',4]]){
+      const step=raw?.capital?.[id];
+      if(Number.isInteger(step)&&step>0&&step<=max)(wallet.capital||={})[id]=step;
+    }
     return wallet;
   }
   function read() {

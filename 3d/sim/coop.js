@@ -98,7 +98,7 @@
     const map = options.map || DEFAULT_MAP;
     const difficulty = DIFFICULTY[options.difficulty] ? options.difficulty : 'Normal';
     const seed = (Number(options.seed) >>> 0) || 1;
-    return {
+    const world = {
       skies: skies.create(Date.now()),
       town: options.town === true,
       hunt: options.town ? hunt.create() : null,
@@ -118,6 +118,13 @@
       fireballs: [], nextShotId: 1,
       score: 0, gold: 0,
     };
+    if(world.town&&world.map.id==='stormwall'){
+      world.navigation=typeof module!=='undefined'&&module.exports
+        ?require('./capital-navigation.js'):root.CapitalNavigation;
+      // The Capital uses its own districts, without arena-scale encounters.
+      world.hunt=world.event=null;
+    }
+    return world;
   }
 
   function addPlayer(world, data) {
@@ -147,7 +154,8 @@
       const row = Math.floor(slot / 4);
       player.x = [-1.35,1.35,-.95,1.75][slot % 4];
       player.z = (slot % 4 >= 2 ? -1.25 : 1.25) + [0, 6, -6][row];
-      player.facing = 0;
+      if(world.navigation?.capital){player.z=425+player.z;player.facing=Math.PI}
+      else player.facing = 0;
       world.navigation?.place(player);
     }
     world.players.set(player.id, player);
@@ -162,6 +170,11 @@
     const player = world.players.get(id);
     if (!player) return false;
     input = input || {};
+    if(world.town&&world.navigation?.capital&&!player.offline&&!player.downed&&
+      typeof input.capitalStop==='string'&&world.navigation.travel(player,input.capitalStop)){
+      delete player.job;
+      player.trip=(player.trip||0)+1;
+    }
     if(world.field)field.request(world,player,input.fieldAction);
     const axis = value => Number.isFinite(+value) ? clamp(+value, -1, 1) : 0;
     let moveX = axis(input.moveX), moveZ = axis(input.moveZ);
@@ -333,7 +346,7 @@
       }
       const distance = Math.hypot(player.x, player.z);
       const limit = (world.activity==='dungeon'?16:ARENA_R) - HERO.radius;
-      if (distance > limit) {
+      if (!world.navigation?.capital && distance > limit) {
         player.x *= limit / distance;
         player.z *= limit / distance;
       }
@@ -441,6 +454,7 @@
       won: world.waveState === 'won',
       players: [...world.players.values()].map(player => ({
         id: player.id, name: player.name, loadout: player.loadout,
+        ...(player.trip?{trip:player.trip}:{}),
         ...(player.job?{job:{id:player.job.id,finish:player.job.finish}}:{}),
         relic: player.relic,
         x: round2(player.x), z: round2(player.z), facing: round2(player.facing),

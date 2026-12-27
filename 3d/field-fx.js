@@ -62,6 +62,7 @@ const FieldFX = (() => {
     burst(p.x,.9,p.z,0xffba44,14,5);
   }
   function step(dx,dz){
+    if(currentMap?.capital)return;
     stride+=Math.hypot(dx,dz);
     if(stride<.94)return;
     stride=0;
@@ -88,7 +89,7 @@ const FieldFX = (() => {
   }
   function contact(actor,r){
     if(shadow.count>=shadow.instanceMatrix.count)return;
-    dummy.position.set(actor.x,.042,actor.z);
+    dummy.position.set(actor.x,(currentMap?.capital?CapitalNavigation.height(actor.x,actor.z):0)+.042,actor.z);
     dummy.rotation.set(-Math.PI/2,0,0);
     dummy.scale.set(r,r*.76,1);
     dummy.updateMatrix();
@@ -101,6 +102,9 @@ const FieldFX = (() => {
     shadow.count=0;
     if(outdoor){
       if(ability?.id!=='auricf')contact(player,1.08);
+      if(currentMap?.capital){
+        for(const v of currentMap.villagers.people)if(v.anchor.visible)contact(v,.7);
+      }
       for(const e of enemies)if(!e.dead)contact(e,e.boss?3.7:e.r*1.55);
     }
     shadow.visible=shadow.count>0;

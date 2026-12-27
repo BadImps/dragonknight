@@ -2,14 +2,19 @@
 // Local persistence for the open-world checkpoint and explored regions.
 window.WorldState = (() => {
   const KEY = 'dk3_world_state_v1';
+  function coordinate(value,axis,key,map) {
+    const capital=key.startsWith('dk3_town_300_')&&map==='stormwall';
+    const limit=capital?(axis==='x'?275:430):72;
+    return Math.max(-limit,Math.min(limit,value));
+  }
   function read(key = KEY) {
     try {
       const value = JSON.parse(localStorage.getItem(key) || 'null');
       if (!value || typeof value.map !== 'string' || !Number.isFinite(value.x) || !Number.isFinite(value.z)) return null;
       return {
         map: value.map,
-        x: Math.max(-72, Math.min(72, value.x)),
-        z: Math.max(-72, Math.min(72, value.z)),
+        x: coordinate(value.x,'x',key,value.map),
+        z: coordinate(value.z,'z',key,value.map),
         facing: Number.isFinite(value.facing) ? value.facing : Math.PI,
         heroId: typeof value.heroId === 'string' ? value.heroId : '',
         visited: Array.isArray(value.visited) ? [...new Set(value.visited.filter(id => typeof id === 'string'))] : [],
@@ -23,8 +28,8 @@ window.WorldState = (() => {
     const visited = [...new Set([...(previous?.visited || []), ...(checkpoint.visited || []), checkpoint.map])];
     const value = {
       map: checkpoint.map,
-      x: Math.max(-72, Math.min(72, checkpoint.x)),
-      z: Math.max(-72, Math.min(72, checkpoint.z)),
+      x: coordinate(checkpoint.x,'x',key,checkpoint.map),
+      z: coordinate(checkpoint.z,'z',key,checkpoint.map),
       facing: Number.isFinite(checkpoint.facing) ? checkpoint.facing : Math.PI,
       heroId: typeof checkpoint.heroId === 'string' ? checkpoint.heroId : '',
       visited,

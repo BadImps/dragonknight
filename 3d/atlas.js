@@ -7,6 +7,30 @@ const Atlas = (() => {
   try{headingUp=localStorage.getItem('dk3_minimap')==='heading';}catch{}
   function build(map) {
     const ctx=terrain.getContext('2d');
+    if(map.capital){
+      // Use the same coordinates as collision and travel. The old atlas
+      // is only 172 units across, smaller than a single Capital terrace.
+      ctx.fillStyle='#211725';ctx.fillRect(0,0,512,512);
+      ctx.save();ctx.translate(256,256);ctx.scale(.5,.5);
+      ctx.fillStyle='#53583c';ctx.fillRect(-275,-430,550,860);
+      ctx.fillStyle='#b99c6e';ctx.fillRect(-10,-430,20,860);
+      for(const x of [-144,144])ctx.fillRect(x-4,-401,8,802);
+      for(const z of [-361.5,-216,0,216,361.5])ctx.fillRect(-260,z-5,520,10);
+      ctx.fillStyle='#197f98';
+      for(const x of [-54,54]){
+        ctx.fillRect(x-9,-395,18,790);
+        for(const z of [-361.5,-216,0,216,361.5]){
+          ctx.fillStyle='#cfb189';ctx.fillRect(x-10,z-5,20,10);ctx.fillStyle='#197f98';
+        }
+      }
+      for(const c of map.colliders){
+        if(Math.abs(c.x)===54&&c.hx===8.5)continue;
+        ctx.fillStyle=c.hx>16||c.hz>16?'#d5b789':'#704131';
+        ctx.fillRect(c.x-c.hx,c.z-c.hz,c.hx*2,c.hz*2);
+      }
+      ctx.fillStyle='#dbb05f';ctx.fillRect(-21,-386.5,42,33);
+      ctx.restore();next=0;rotation=0;return;
+    }
     const ground=map.root.children.find(o=>o.geometry?.parameters?.width===172 && o.material?.map);
     ctx.fillStyle='#332538';ctx.fillRect(0,0,512,512);
     if(ground)ctx.drawImage(ground.material.map.image,0,0,512,512);
@@ -19,7 +43,7 @@ const Atlas = (() => {
     }
     ctx.restore();next=0;rotation=0;
   }
-  const symbol={tavern:'?',merchant:'$',smithy:'?',guild:'!',house:'+'};
+  const symbol={tavern:'\u2668',merchant:'$',smithy:'\u2692',guild:'!',house:'+'};
   const key=d=>selectedMap+':'+d.kind;
   const visited=d=>state.hero?.visited?.includes(key(d));
   let tracked=null;
@@ -29,13 +53,14 @@ const Atlas = (() => {
     const center=full?{x:0,z:0}:player;
     // The battle camera faces north. Keep map and screen aligned by default.
     const angle=full||!headingUp?0:rotation;
-    const scale=mid/(full?78:35);
+    const scale=mid/(full?(currentMap.capital?545:78):35);
     ctx.clearRect(0,0,size,size);
     ctx.save();ctx.translate(mid,mid);
     ctx.beginPath();ctx.arc(0,0,mid-1,0,Math.PI*2);ctx.clip();
     ctx.fillStyle='#1a0b18';ctx.fillRect(-mid,-mid,size,size);
     ctx.save();ctx.rotate(angle);ctx.scale(scale,scale);ctx.translate(-center.x,-center.z);
-    ctx.drawImage(terrain,-86,-86,172,172);ctx.restore();
+    const radius=currentMap.capital?512:86;
+    ctx.drawImage(terrain,-radius,-radius,radius*2,radius*2);ctx.restore();
     function mark(p,color,text,r,edge=false){
       const dx=p.x-center.x,dz=p.z-center.z;
       let x=(dx*Math.cos(angle)-dz*Math.sin(angle))*scale;
@@ -73,6 +98,26 @@ const Atlas = (() => {
       ctx.moveTo(size,0); ctx.lineTo(-size*0.8,-size*0.7); ctx.lineTo(-size*0.35,0); ctx.lineTo(-size*0.8,size*0.7); ctx.closePath();
       ctx.fillStyle=color; ctx.strokeStyle='#291122'; ctx.lineWidth=2; ctx.fill(); ctx.stroke();
       ctx.restore();
+    }
+    if(currentMap.capital){
+      const people=currentMap.villagers.people;
+      if(full){
+        for(const [i,stop] of CapitalNavigation.stops.entries()){
+          const active=people.some(p=>p.spec.ward===stop.id&&TownLife.targets.has(p.role));
+          mark(stop,active?'#ffd45c':'#ffedd5',String(i+1),14);
+        }
+      }else{
+        for(const person of people){
+          const target=TownLife.targets.has(person.role),vendor=person.spec.shop;
+          if(!target&&!vendor)continue;
+          mark(person,target?'#ffdc62':'#aef8c8',target?'!':'$',target?13:10);
+        }
+      }
+      const canal=state.wallet.capital?.canals;
+      if(canal>0&&canal<4&&!full){
+        if(canal!==2)mark({x:-54,z:0},'#ffe06e','!',12);
+        if(canal!==3)mark({x:54,z:0},'#ffe06e','!',12);
+      }
     }
     for(const e of enemies)if(!e.dead)mark(e,'#ff646f','',e.boss?10:5);
     for(const d of interior.doors){
@@ -119,6 +164,17 @@ const Atlas = (() => {
       headingUp=!headingUp;toggle.textContent=mode();rotation=player.facing-Math.PI;
       try{localStorage.setItem('dk3_minimap',headingUp?'heading':'north');}catch{}
     });
+    if(currentMap.capital){
+      journalText(section,'Use Districts to travel. Gold marks a request and green marks a shop.');
+      for(const [i,stop] of CapitalNavigation.stops.entries()){
+        const names=currentMap.villagers.people.filter(v=>v.spec.ward===stop.id).map(v=>v.spec.name);
+        journalText(section,(i+1)+' · '+stop.prompt+' — '+names.join(', '));
+      }
+      for(const job of CapitalErrands.catalog(state.wallet)){
+        if(job.state==='accepted'||job.state==='turn-in')journalText(section,job.title+' · '+job.progress);
+      }
+      return;
+    }
     const quest=Expedition.quest;
     journalText(section,quest?quest.done?'Road watch complete':`Road watch - ${Math.min(8,state.kills-quest.start)}/8 - Report to the guard or guild`:'Accept Roadwatch from Home > Quests.');
     journalText(section,'Select a building to track it. A direction marker will point to it on the minimap. Visit a doorway to discover it.');

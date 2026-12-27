@@ -47,6 +47,8 @@
       const before = new Map((previous || []).map(entity => [entity.id, entity]));
       return (next || []).map(entity => {
         const from = before.get(entity.id) || entity;
+        // A fast-travel arrival is a cut. Interpolation would fly through walls.
+        if(from.trip!==entity.trip)return {...entity};
         return {
           ...entity,
           ...(Number.isFinite(entity.y)?{y:lerp(from.y??entity.y,entity.y,t)}:{}),

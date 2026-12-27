@@ -1,0 +1,124 @@
+'use strict';
+// The Stormwall hometown uses the approved Eastern Royal Capital scene.
+window.CapitalWorld=(()=>{
+  const clock={value:0};
+  const palette={kind:'grass',fog:0xbadeda,fogNear:85,fogFar:320,
+    sun:0xffedcf,sunI:1.05,hemiSky:0xfff5df,hemiGround:0xb9b3cf,hemiI:.9,
+    exposure:1,loading:'RAISING THE ROYAL CAPITAL…',lanes:[],laneHalf:2};
+  function loadScene(){
+    return fetch('models/capital/capital-scene.json.gz').then(async response=>{
+      if(!response.ok)throw Error('Capital scene could not be downloaded');
+      if(typeof DecompressionStream==='undefined')throw Error('Update Android System WebView to load the Capital');
+      const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+      return new Response(stream).json()
+    }).then(json=>new Promise((resolve,reject)=>{
+      try{new THREE.ObjectLoader().parse(json,resolve)}catch(e){reject(e)}
+    }))
+  }
+  function restoreEffects(root){
+    const seen=new Set();
+    root.traverse(o=>{
+      if(!o.isMesh||!o.material||seen.has(o.material))return;
+      const m=o.material;seen.add(m);
+      if(m.vertexColors&&o.geometry.attributes.position.count===(CapitalLayout.nx+1)*(CapitalLayout.nz+1)){
+        m.onBeforeCompile=s=>{
+          s.vertexShader='varying vec2 capGround;\n'+s.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\n capGround=(modelMatrix*vec4(position,1.)).xz;');
+          s.fragmentShader=`varying vec2 capGround;
+            float capHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+            float capNoise(vec2 p){
+              vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+              return mix(mix(capHash(i),capHash(i+vec2(1,0)),f.x),
+                mix(capHash(i+vec2(0,1)),capHash(i+1.),f.x),f.y);
+            }`+s.fragmentShader.replace('#include <color_fragment>',`
+            #include <color_fragment>
+            float broad=capNoise(capGround*.047),fine=capNoise(capGround*.79);
+            diffuseColor.rgb*=.86+.17*broad+.08*step(.42,fine)+.07*step(.76,fine);
+          `);
+        }
+      }
+      if(m.userData.dkCapitalWater)m.onBeforeCompile=s=>{
+        s.uniforms.royalTime=clock;
+        s.vertexShader='varying vec3 waterPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n waterPoint=(modelMatrix*vec4(position,1.)).xyz;');
+        s.fragmentShader='uniform float royalTime;varying vec3 waterPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          float wave=sin(waterPoint.z*1.8+waterPoint.x*.43+royalTime*1.5+
+            sin(waterPoint.x*.8+royalTime*.7));
+          diffuseColor.rgb=mix(diffuseColor.rgb*.94,vec3(.46,.83,.87),smoothstep(.78,.98,wave)*.28);
+        `)
+      };
+      if(m.userData.dkCapitalWind)m.onBeforeCompile=s=>{
+        s.uniforms.windTime=clock;
+        s.vertexShader='uniform float windTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          transformed.x+=max(position.y,0.)*.025*sin(windTime*1.7+instanceMatrix[3].x*.4+position.z);
+        `)
+      }
+    })
+  }
+  function prepareLOD(root){
+    const jobs=[];
+    root.traverse(mesh=>{
+      const spec=mesh.userData.dkCapitalLOD;
+      if(!mesh.isInstancedMesh||!spec)return;
+      mesh.userData.dynamic=true; // GameBudget must leave these instance buffers alone.
+      const matrices=mesh.instanceMatrix.array.slice();
+      const colors=mesh.instanceColor?.array.slice();
+      mesh.frustumCulled=false;
+      jobs.push({mesh,spec,matrices,colors})
+    });
+    let last=-100,oldTier=-1,ox=Infinity,oz=Infinity;
+    return (time,x,z,tier=1)=>{
+      if(time-last<.35&&tier===oldTier&&(x-ox)**2+(z-oz)**2<16)return;
+      last=time;oldTier=tier;ox=x;oz=z;
+      const y=CapitalNavigation.height(x,z)+5;
+      for(const {mesh,spec,matrices,colors} of jobs){
+        const near=Array.isArray(spec.near)?spec.near[tier]:spec.near;
+        const far=Array.isArray(spec.far)?spec.far[tier]:spec.far;
+        const out=mesh.instanceMatrix.array,co=mesh.instanceColor?.array;
+        let n=0;
+        for(let i=0;i<spec.centers.length;i++){
+          const c=spec.centers[i],d=(c[0]-x)**2+(c[1]-y)**2+(c[2]-z)**2;
+          if(d<near*near||d>=far*far)continue;
+          out.set(matrices.subarray(i*16,i*16+16),n*16);
+          if(colors&&co)co.set(colors.subarray(i*3,i*3+3),n*3);
+          n++
+        }
+        mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=true;
+        if(co)mesh.instanceColor.needsUpdate=true
+      }
+    }
+  }
+  function build(scene){
+    const root=new THREE.Group();root.userData.plots=[];root.userData.solids=CapitalLayout.solids;
+    scene.add(root);
+    const villagers=GameVillagers.installCapital(root);
+    const notice=document.createElement('div');
+    notice.setAttribute('role','status');
+    notice.style.cssText='position:fixed;inset:0;z-index:1000;display:grid;place-content:center;gap:14px;text-align:center;background:#20162a;color:#ffe0a3;font:bold 16px system-ui;padding:24px';
+    notice.textContent='Loading Eastern Royal Capital…';document.body.append(notice);
+    let updateLOD=null,px=0,pz=425;
+    loadScene().then(model=>{
+      if(!root.parent){disposeObject(model);notice.remove();return}
+      restoreEffects(model);root.add(model);updateLOD=prepareLOD(model);
+      updateLOD(0,px,pz);notice.remove()
+    }).catch(error=>{
+      if(!root.parent){notice.remove();return}
+      console.error('Capital load failed',error);notice.textContent='Could not load the Capital. '+error.message;
+      const retry=document.createElement('button');retry.textContent='Return to game menu';
+      retry.onclick=()=>location.reload();notice.append(retry)
+    });
+    return {id:'stormwall',name:'Eastern Royal Capital',capital:true,root,villagers,
+      colliders:CapitalLayout.solids,palette,pond:null,navigation:CapitalNavigation,
+      update(time,x,z,sky){
+        px=x;pz=z;clock.value=sky?.elapsed??time;
+        updateLOD?.(time,x,z,root.userData.renderTier>2?0:1);
+        if(sky){this.sky=sky;villagers.update(sky,x,z)}
+      }}
+  }
+  function disposeObject(root){
+    root.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+  }
+  return {build};
+})();

@@ -565,6 +565,112 @@ window.GameVillagers = (() => {
     return g;
   }
 
+  function attachGear(anchor,merchant){
+    const pack=new THREE.Mesh(merchant?new THREE.BoxGeometry(.62,.72,.34):new THREE.CylinderGeometry(.44,.44,.11,8),
+      new THREE.MeshToonMaterial({color:merchant?0x915634:0x476991,gradientMap:window.Toon?.init()}));
+    if(!merchant)pack.rotation.x=Math.PI/2;
+    const clasp=new THREE.Mesh(merchant?new THREE.BoxGeometry(.16,.16,.05):new THREE.OctahedronGeometry(.15),
+      new THREE.MeshToonMaterial({color:0xffbd59,gradientMap:window.Toon?.init()}));
+    if(merchant)clasp.position.z=-.19;
+    else{
+      clasp.position.y=-.075;
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(.404,.035,5,10),clasp.material);
+      rim.rotation.x=Math.PI/2;rim.position.y=-.06;pack.add(rim);
+    }
+    pack.add(clasp);
+    pack.position.set(0,1.12,-.28);anchor.add(pack);
+  }
+
+  function placeAnvils(root,anvils){
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x30353f, roughness: 0.52, metalness: 0.3 });
+    const group = new THREE.Group();
+    group.name = 'foundry-anvils';
+    const geos = [
+      [new THREE.BoxGeometry(0.48, 0.42, 0.4), 0, 0.21, 0],
+      [new THREE.BoxGeometry(0.22, 0.28, 0.22), 0, 0.56, 0],
+      [new THREE.BoxGeometry(0.78, 0.16, 0.32), 0, 0.78, 0],
+      [new THREE.BoxGeometry(0.16, 0.09, 0.15), 0.45, 0.79, 0],
+    ];
+    for (const a of anvils) {
+      const one = new THREE.Group();
+      for (const [geo, x, y, z] of geos) {
+        const mesh = new THREE.Mesh(geo, ironMat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        one.add(mesh);
+      }
+      one.position.set(a.x, a.y||0, a.z);
+      group.add(one);
+    }
+    root.add(group);
+  }
+
+  // Capital actors reuse the settlement rigs and poses. Only animate nearby
+  // skeletons. Logical positions still advance across all five terraces.
+  function installCapital(root) {
+    initTmp();
+    const schedule=CapitalLife.timeline(),people=[];
+    const mats={
+      wood:new THREE.MeshStandardMaterial({color:0x7a4a2a,roughness:.85}),
+      iron:new THREE.MeshStandardMaterial({color:0x3a4048,roughness:.5,metalness:.35}),
+      straw:new THREE.MeshStandardMaterial({color:0xc9a65a,roughness:.9})
+    };
+    CapitalLife.residents.forEach((spec,index)=>{
+      const height=spec.watch?1.94:spec.model==='woman'?1.73:1.82;
+      const limb=GameMapAssets.person(spec.model,height);
+      if(!limb)return;
+      const anchor=limb.anchor;
+      anchor.name='capital-'+spec.id;anchor.visible=false;root.add(anchor);
+      const tool=spec.tool?makeTool(spec.tool,mats):null;
+      if(tool)anchor.add(tool);
+      if(spec.watch||spec.id==='pip')attachGear(anchor,!spec.watch);
+      if(spec.work==='hammer'){
+        const {x,z}=spec.points.at(-1);
+        placeAnvils(root,[{x,z:z+.8,y:CapitalNavigation.height(x,z+.8)}]);
+      }
+      people.push({anchor,rig:makeRig(limb),role:spec.id,spec,index,height,tool,
+        seed:spec.seed,clock:0,phase:0,poseAt:-1,x:spec.points[0].x,z:spec.points[0].z});
+    });
+    function update(sky,x,z){
+      if(!sky)return;
+      const poses=schedule(sky.plan,sky.now),time=sky.elapsed;
+      const far=root.userData.renderTier>2?45:72;
+      for(const v of people){
+        const pos=poses[v.index],spec=v.spec;
+        v.x=pos.x;v.z=pos.z;v.y=CapitalNavigation.height(v.x,v.z);
+        v.yaw=pos.yaw;v.status=CapitalLife.activity(spec,sky);
+        v.state=pos.walking?'walk':v.status==='At work'||spec.watch?'work':'idle';
+        v.anchor.position.set(v.x,v.y,v.z);
+        const d2=(x-v.x)**2+(z-v.z)**2;
+        if(d2>far*far){v.anchor.visible=false;continue;}
+        const wasVisible=v.anchor.visible;
+        v.anchor.visible=true;
+        const turn=pos.yaw-v.anchor.rotation.y;
+        v.anchor.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*
+          (wasVisible?Math.min(1,Math.max(0,time-v.clock)*10):1);
+        v.clock=time;
+        if(wasVisible&&d2>20*20&&time-v.poseAt<.1)continue;
+        v.poseAt=time;
+        const p=v.rig.pose;
+        if(pos.walking){
+          const run=pos.speed>2.45;
+          v.phase=time*TAU*(run?2.15:1.45)+v.seed;
+          poseWalk(p,v,run);
+        }else if(v.state==='work'&&WORK_POSE[spec.work])WORK_POSE[spec.work](p,v,time);
+        else poseIdle(p,v,time,v.status==='On rounds');
+        applyPose(v.rig,p);
+        if(v.tool){
+          v.tool.visible=v.state==='work'||(spec.tool==='broom'&&v.status==='On rounds'&&!pos.walking);
+          if(v.tool.visible){
+            v.tool.position.copy(v.rig.P.HandR).multiplyScalar(v.rig.scale);
+            v.tool.quaternion.copy(v.rig.Q.HandR);
+          }
+        }
+      }
+    }
+    return {people,update,get peopleCount(){return people.length}};
+  }
+
   /* ---------------- install ---------------- */
   function install(root, m, opts) {
     const A = window.GameMapAssets;
@@ -795,19 +901,8 @@ window.GameVillagers = (() => {
         const v={role,route,patrol:true,anchor,rig:makeRig(limb),rng:rngFrom(78+i),home:route[0],clock:0,
           x:route[1].x,z:route[1].z,yaw:route[0].yaw,phase:0,seed:i,dir:1,from:1,to:1,state:'walk'};
         anchor.position.set(v.x,0,v.z);
-        const pack=new THREE.Mesh(i?new THREE.BoxGeometry(.62,.72,.34):new THREE.CylinderGeometry(.44,.44,.11,8),
-          new THREE.MeshToonMaterial({color:i?0x915634:0x476991,gradientMap:window.Toon?.init()}));
-        if(!i)pack.rotation.x=Math.PI/2;
-        const clasp=new THREE.Mesh(i?new THREE.BoxGeometry(.16,.16,.05):new THREE.OctahedronGeometry(.15),
-          new THREE.MeshToonMaterial({color:0xffbd59,gradientMap:window.Toon?.init()}));
-        if(i)clasp.position.z=-.19;
-        else{
-          clasp.position.y=-.075;
-          const rim=new THREE.Mesh(new THREE.TorusGeometry(.404,.035,5,10),clasp.material);
-          rim.rotation.x=Math.PI/2;rim.position.y=-.06;pack.add(rim);
-        }
-        pack.add(clasp);
-        pack.position.set(0,1.12,-.28);anchor.add(pack);root.add(anchor);patrols.push(v);
+        attachGear(anchor,!!i);
+        root.add(anchor);patrols.push(v);
       }
     }
     // Pair neighbours. The visitor stops short of the threshold while the
@@ -913,31 +1008,8 @@ window.GameVillagers = (() => {
     cells = queue = parent = null;
 
     /* ---- original foundry anvils ---- */
-    if (anvils.some(Boolean)) {
-      const ironMat = new THREE.MeshStandardMaterial({ color: 0x30353f, roughness: 0.52, metalness: 0.3 });
-      const group = new THREE.Group();
-      group.name = 'foundry-anvils';
-      const geos = [
-        [new THREE.BoxGeometry(0.48, 0.42, 0.4), 0, 0.21, 0],
-        [new THREE.BoxGeometry(0.22, 0.28, 0.22), 0, 0.56, 0],
-        [new THREE.BoxGeometry(0.78, 0.16, 0.32), 0, 0.78, 0],
-        [new THREE.BoxGeometry(0.16, 0.09, 0.15), 0.45, 0.79, 0],
-      ];
-      for (const a of anvils) {
-        if (!a) continue;
-        const one = new THREE.Group();
-        for (const [geo, x, y, z] of geos) {
-          const mesh = new THREE.Mesh(geo, ironMat);
-          mesh.position.set(x, y, z);
-          mesh.castShadow = true; mesh.receiveShadow = true;
-          one.add(mesh);
-        }
-        one.position.set(a.x, 0, a.z);
-        group.add(one);
-        report.anvils++;
-      }
-      root.add(group);
-    }
+    report.anvils=anvils.filter(Boolean).length;
+    if(report.anvils)placeAnvils(root,anvils.filter(Boolean));
 
     /* ---- roaming livestock and wildlife ---- */
     function inRegion(reg, x, z) {
@@ -1284,5 +1356,5 @@ window.GameVillagers = (() => {
     };
   }
 
-  return { install };
+  return { install, installCapital };
 })();

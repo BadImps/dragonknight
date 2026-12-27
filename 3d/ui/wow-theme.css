@@ -800,7 +800,8 @@ body:has(#scene),
 .arm-detail,
 .arm-tooltip,
 .arm-menu,
-.arm-salvage-guide {
+.arm-salvage-guide,
+.arm-bulk {
   background: url('wow/wow-panel.webp') center/256px 256px repeat, #17110d !important;
   border: 1.5px solid #8e682a !important;
   border-radius: 4px !important;
