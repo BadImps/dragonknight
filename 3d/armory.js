@@ -48,7 +48,7 @@ window.Armory = (() => {
     const heading=node(right,'div','arm-head');
     const controls=node(right,'div','inv-controls arm-controls');
     controls.innerHTML = '<input id="armSearch" class="inv-search" type="search" placeholder="Search items..." aria-label="Search items"><select id="armFilter" class="inv-filter" aria-label="Filter items"><option value="all">All items</option><option value="weapon">Weapons</option><option value="armor">Armor</option><option value="helm">Helms / Crowns</option><option value="gloves">Gloves / Grasps</option><option value="boots">Boots</option><option value="signet">Signets / Rings</option><option value="amulet">Amulets</option><option value="cloak">Cloaks</option></select>';
-    const bulkBar=node(right,'div','arm-bulk hidden');
+    const bulkBar=node(dialog,'div','arm-bulk hidden');
     bulkBar.innerHTML = '<span class="arm-bulk-count">0 selected</span><div class="arm-bulk-actions"><button type="button" class="arm-bulk-btn" data-bulk="sell-gold">Sell for gold</button><button type="button" class="arm-bulk-btn" data-bulk="sell-shards">Sell for shards</button><button type="button" class="arm-bulk-btn danger" data-bulk="discard">Discard</button><button type="button" class="arm-bulk-btn ghost" data-bulk="cancel">Cancel</button></div>';
     const grid=node(right,'div','arm-grid');
     const status=node(right,'div','arm-status');

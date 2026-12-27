@@ -92,7 +92,7 @@
 .arm-frame #modelStage::before,.arm-frame #modelStage::after,.arm-frame .stage-tools {display:none}
 .arm-frame #heroCanvas {display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .arm-frame #modelMessage:not([hidden]) {position:absolute;inset:20% 0 auto;font-size:12px;text-align:center;overflow-wrap:anywhere}
-.arm-slots {display:grid;gap:var(--margin);align-content:center;justify-items:center}
+.arm-slots {display:grid;gap:var(--margin);align-content:space-evenly;justify-items:center;align-self:stretch;min-height:100%;padding:8px 0}
 .armory button.arm-tile {
   position:relative;border:none;background:none;display:grid;justify-items:center;min-height:0;padding:0;gap:2px;
   width:var(--cell);color:var(--dim);
@@ -189,3 +189,20 @@ body:not(.inGame) .loot-notice:not([hidden]) {display:none}
  .arm-salvage-guide th{color:#f9d79c}
  .armory.read-only .arm-grid,.armory.read-only .arm-salvage-guide{display:none}
  .armory.read-only .arm-head{color:#f9d79c}
+
+
+/* Bulk select actions: shown near top-right close button to keep bag visible */
+.arm-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:0 0 8px;border:1px solid #d4aa6455;border-radius:10px;background:#1b1524d8}
+.arm-bulk.hidden{display:none!important}
+.arm-bulk-count{font:700 12px LobbyUI,system-ui,sans-serif;color:#ffd795;margin-right:auto}
+.arm-bulk-actions{display:flex;gap:6px;flex-wrap:wrap}
+.arm-bulk-btn{font:700 12px LobbyUI,system-ui,sans-serif;min-height:34px;padding:6px 10px;border-radius:999px;border:1px solid #d4aa6455;background:linear-gradient(155deg,#42324b,#241c2f);color:#ffe9cf;cursor:pointer}
+.arm-bulk-btn.danger{color:#ffb0aa}
+.arm-bulk-btn.ghost{color:#ffd795;background:none}
+#infoDialog.inspecting,#journal.inspecting,.home-dialog.inspecting{position:relative;}
+#infoDialog.inspecting .arm-bulk,.home-dialog.inspecting .arm-bulk,#journal.inspecting .arm-bulk,.journal.inspecting .arm-bulk{
+  position:absolute;top:8px;right:56px;left:auto;max-width:calc(100% - 140px);margin:0;z-index:5;padding:6px 8px;
+}
+@media(max-width:700px){
+  #infoDialog.inspecting .arm-bulk,.home-dialog.inspecting .arm-bulk,#journal.inspecting .arm-bulk,.journal.inspecting .arm-bulk{position:static;max-width:none;margin:0 0 8px}
+}

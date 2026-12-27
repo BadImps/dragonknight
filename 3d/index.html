@@ -44,7 +44,7 @@
   #topBar {
     position: fixed; top: max(12px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
-    z-index: 20; display: flex; padding-right:var(--mm);
+    z-index: 20; display: flex; padding-right:calc(var(--mm) + 18px);
     align-items: start; gap: 6px; pointer-events: none;
   }
   /* Compact HUD width: grows with the short viewport side up to 236px, never
@@ -75,12 +75,12 @@
   }
   /* No tile: the pause glyph sits on the lower rim of the minimap. */
   #btnPause {
-    pointer-events: auto; position: absolute; top: 0px; right: 0px; left: auto; bottom: auto; transform: none;
-    z-index: 22; width: 22px; height: 22px; padding: 0;
+    pointer-events: auto; position: absolute; top: -2px; right: -2px; left: auto; bottom: auto; transform: none;
+    z-index: 22; width: 28px; height: 28px; padding: 0;
     display: flex; align-items: center; justify-content: center; gap: 3px;
-    border: 0; border-radius: 6px; background: rgba(42,18,38,.18); box-shadow: none; color: #ffe9f2; cursor: pointer;
-    opacity: .5;
-    filter: drop-shadow(0 1px 2px #160815) drop-shadow(0 0 4px #160815aa);
+    border: 1px solid rgba(255,202,150,.28); border-radius: 8px; background: rgba(42,18,38,.55); box-shadow: 0 2px 8px rgba(0,0,0,.25); color: #ffe9f2; cursor: pointer;
+    opacity: .85;
+    filter: drop-shadow(0 1px 2px #160815);
     touch-action: manipulation;
   }
   #btnPause span { display: block; width: 3px; height: 10px; background: currentColor; border-radius: 1px; }
@@ -469,16 +469,14 @@
     overflow-y: auto;
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     background: rgba(14,5,13,.22);
-    align-items: flex-start;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: center;
   }
   .pause-card {
     box-sizing: border-box;
     width: min(340px, calc(100vw - 16px));
     max-height: calc(100dvh - 16px);
     overflow-y: auto; margin: 0;
-    margin-top: max(4px, env(safe-area-inset-top));
-    margin-right: max(4px, env(safe-area-inset-right));
     padding: clamp(16px, 4vw, 28px) clamp(16px, 5vw, 24px);
   }
   .pause-title { font: 300 clamp(25px, 7vw, 42px)/1.1 'Segoe UI', system-ui, sans-serif; color: #ffe9f2; margin: 0; letter-spacing: .08em; }
@@ -536,7 +534,7 @@
   #journal .btn::before {display:none}
   #journalBody {display:grid;gap:8px;margin:12px 0}
   :root{--mm:clamp(76px,23vmin,108px)}
-  #compassWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));z-index:21;width:var(--mm);height:var(--mm);overflow:visible}
+  #compassWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(18px,calc(env(safe-area-inset-right) + 14px));z-index:21;width:var(--mm);height:var(--mm);overflow:visible}
   #compassWrap[hidden]{display:none}
   /* Minimap hidden inside interiors: keep a compact pause glyph reachable top right. */
   #compassWrap:has(#compass[hidden]){width:44px;height:44px}
@@ -907,10 +905,10 @@
   <canvas id="heroCanvas" aria-label="Rotate your hero"></canvas>
   <div id="modelMessage"><span id="modelStatus"></span><button id="previewRetry" hidden>Retry</button></div>
 </div></div>
-<link rel="stylesheet" href="armory.css?v=4">
+<link rel="stylesheet" href="armory.css?v=5">
 <script src="character-preview.js?v=11"></script>
 <script src="relic-art.js?v=307"></script>
-<script src="armory.js?v=13"></script>
+<script src="armory.js?v=14"></script>
 <script src="atlas.js?v=307"></script>
 <link rel="stylesheet" href="threats.css">
 <script src="threats.js"></script>
