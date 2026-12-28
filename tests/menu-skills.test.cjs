@@ -239,11 +239,36 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.equal(ctx.Warband.selected().talents.class, 1);
   assert.equal(skDot.textContent, '4');
 
-  // Switch Knight from Paladin to Dark Knight and verify dual-spec memory + auto-open on reopen.
+  // Verify top-left class/spec tile is removed on Talents page & Attributes page has no spec switcher.
+  assert.equal(findAll(body, '.skills-hero-tag').length, 0, 'top-left class/spec tile should be removed');
+  assert.equal(findAll(findAll(body, '.skills-page-attrs')[0], 'button').filter(b => b.dataset.specTab).length, 0, 'attributes page should not allow switching specialization');
+
+  // Switch Knight from Paladin to Dark Knight: requires 5,000 gold and 100 shards.
   const specTabs = findAll(findAll(body, '.skills-page-wheel')[0], 'button').filter(b => b.dataset.specTab);
   assert.deepEqual(specTabs.map(s => s.dataset.specTab), ['paladin', 'darkknight']);
   specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
+  assert.equal(ctx.Warband.selected().spec, 'paladin', 'switching spec without 5,000g and 100 shards must be blocked');
+
+  // Grant 5,000 gold and 100 shards: clicking switch opens confirmation popup; Cancel keeps Paladin, Confirm deducts & switches.
+  ctx.GameProgress.save(ctx.GameProgress.addCoins(ctx.GameProgress.read(), 5000));
+  const richHero = ctx.Warband.selected();
+  richHero.shards = 120;
+  ctx.Warband.save(richHero);
+  specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
+  assert.equal(ctx.Warband.selected().spec, 'paladin', 'spec must not switch until popup is confirmed');
+  const cancelBtn = findAll(dialog, 'button').find(b => b.dataset.cancelSpec === 'darkknight');
+  assert.ok(cancelBtn, 'confirmation popup should render a Cancel button');
+  cancelBtn.onclick();
+  assert.equal(ctx.GameProgress.read().coins, 5000, 'cancelling must not spend gold');
+  assert.equal(ctx.Warband.selected().shards, 120, 'cancelling must not spend shards');
+
+  specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
+  const confirmBtn = findAll(dialog, 'button').find(b => b.dataset.confirmSpec === 'darkknight');
+  assert.ok(confirmBtn, 'confirmation popup should render a Confirm button');
+  confirmBtn.onclick();
   assert.equal(ctx.Warband.selected().spec, 'darkknight');
+  assert.equal(ctx.GameProgress.read().coins, 0, '5,000 gold should be deducted on spec switch');
+  assert.equal(ctx.Warband.selected().shards, 20, '100 shards should be deducted on spec switch');
   assert.equal(ctx.Warband.selected().specTalents.paladin.class, 1);
   assert.match(makeId('home-heading').textContent, /Dark Knight · Talent Tree/);
   const dkTalentBtn = findAll(findAll(body, '.skills-page-wheel')[0], 'button').find(b => b.dataset.talent === 'class');

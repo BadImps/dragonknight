@@ -13,7 +13,7 @@ window.Hometown = (() => {
     .move-right #townTools,.move-right #touch #portalBtn{left:max(16px,env(safe-area-inset-left));right:auto}
     .move-right #townTools{justify-content:flex-start}
     #townTools :is(button,select){font:bold 12px system-ui;color:#ffe3a9;background:#291d30ed;border:1px solid #d5a96a;border-radius:14px;min-height:38px;padding:6px 10px;max-width:100%;box-shadow:0 3px 8px #170c2477;cursor:pointer}
-    #townTools[hidden],body:not(.hometown) #townTools,body:has(#pauseScreen:not(.hidden)) #townTools{display:none}
+    #townTools[hidden],body:not(.hometown):not(:has(#chat)) #townTools,body:has(#pauseScreen:not(.hidden)) #townTools{display:none}
     #labels .player.distant{background:#201729e8;color:#ffdf97;padding:4px 8px;border-radius:12px}
     #labels .player.distant .bar{display:none}
   `;
@@ -50,6 +50,8 @@ window.Hometown = (() => {
     #highlandSkies label:last-child{justify-content:flex-start}
     @media(orientation:portrait){body:has(#chat) #townTools{flex-direction:column;align-items:flex-end;max-width:35vw}body.move-right:has(#chat) #townTools{align-items:flex-start}}
     #townTools #skyClock{font-variant-numeric:tabular-nums;color:#ffda8e}
+    @media(orientation:portrait){body:has(#townTools) #chat.collapsed{top:max(75px,env(safe-area-inset-top));bottom:auto}}
+    @media(orientation:landscape){body:has(#chat) #townTools{max-width:30vw;flex-wrap:wrap}}
     @media(max-height:480px){#highlandSkies{width:min(680px,96vw);padding:10px 16px}#highlandSkies fieldset{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}#highlandSkies :is(label,div,p){margin:4px 0}}
   `;
   const find=id=>panel.querySelector('#sky'+id);
@@ -123,12 +125,23 @@ window.Hometown = (() => {
     bar.append(zoom);
     document.body.append(bar);
   }
+  function highlight(stops){
+    const options=bar.querySelector('select')?.options;
+    if(!options)return;
+    CapitalNavigation.stops.forEach((s,i)=>{
+      if(options[i+1])options[i+1].text=(stops.has(s.id)?'◆ ':'')+(i+1)+' · '+s.prompt;
+    });
+  }
   function follow(camera,hero,dt,capital=false){
     if(capital){
       const y=CapitalNavigation.height(hero.x,hero.z);
-      const d=(camera.aspect<1?13:9)*(wide?1.4:1);
+      // Both sides of Crown Gardens must fit in a slim phone viewport.
+      // Party members arrive in staggered rows, so allow for their offsets.
+      const framing=Math.min(24,Math.max(9,(shared?10.1:8.9)/camera.aspect));
+      const d=framing*(wide?1.4:1);
       const a=view==='Orbit'?angle:0;
-      camera.position.set(hero.x+Math.sin(a)*d,y+(view==='Gameplay'?(wide?8:5.2):4.1),hero.z+Math.cos(a)*d);
+      const lift=Math.max(0,framing-10)*.26;
+      camera.position.set(hero.x+Math.sin(a)*d,y+(view==='Gameplay'?(wide?8:5.2)+lift:4.1),hero.z+Math.cos(a)*d);
       camera.lookAt(hero.x,y+1.7,hero.z-(view==='Gameplay'?3:0));
       return;
     }
@@ -170,5 +183,5 @@ window.Hometown = (() => {
     const text=arrow+' '+hero.name+' · '+Math.round(Math.hypot(dx,dz))+'m';
     if(label.textContent!==text)label.textContent=text;
   }
-  return {open,close,follow,guide,bar,updateClimate,get busy(){return panel.open}};
+  return {open,close,follow,guide,highlight,bar,updateClimate,get busy(){return panel.open}};
 })();

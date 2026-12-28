@@ -40,7 +40,10 @@ window.LobbyHome = (() => {
         <div class="bottom">
           ${online?'<div class="surface emotes"><button id="emote-self" aria-label="Inspect your hero"><img alt=""><span></span></button>'+emotes()+'</div>':''}
           <button class="surface rank" id="home-inspect"><span><b id="home-rank"></b><small id="home-progress"></small></span><span class="lobby-track"><em id="home-xp"></em></span></button>
-          <button class="surface map" id="home-battlefield">${menuIcon('campaign')}<span><b id="home-map"></b><small id="home-mission"></small></span>${icon('chevron-right')}</button>
+          <div class="map-split">
+            <button class="surface map map-part" id="home-battlefield">${menuIcon('campaign')}<span><small class="part-kicker">Map</small><b id="home-map"></b></span></button>
+            <button class="surface map mode-part" id="home-mode"><i class="nb3-ico"><img id="home-mode-icon" src="ui/lobby-assets/mode-icons/campaign.webp?v=1" alt="" draggable="false"></i><span><small class="part-kicker">Mode</small><b id="home-mission"></b></span></button>
+          </div>
           ${online?'<button class="lobby-play" id="readyBtn"></button><button class="lobby-play hidden" id="startBtn"></button>':
             '<button class="lobby-play" id="btn-continue">'+menuIcon('play')+'Enter World</button>'}
         </div>
@@ -865,7 +868,16 @@ window.LobbyHome = (() => {
 
       function makeCard(title,status,info,label,run,progress,openByDefault=false){
         const d=document.createElement('details');d.className='quest-card';
-        if(openByDefault)d.open=true;
+        // With the Capital requests the Roadwatch list can be longer than
+        // the screen. Only expand the contract the player selects.
+        if(openByDefault&&tab!=='road')d.open=true;
+        d.addEventListener('toggle',()=>{
+          if(!d.open||!d.isConnected||tab!=='road')return;
+          for(const other of d.parentElement.querySelectorAll('details[open]')){
+            if(other!==d)other.open=false;
+          }
+          d.scrollIntoView({block:'nearest'});
+        });
         d.innerHTML='<summary><span><strong></strong><small></small></span></summary><p></p>';
         d.querySelector('strong').textContent=title;
         d.querySelector('small').textContent=status;
@@ -933,7 +945,7 @@ window.LobbyHome = (() => {
           const status=locked?'Unlock Stormwall City':open?'Eastern Royal Capital · '+job.reward+' gold':
             complete?'Collected · '+job.reward+' gold':job.value+' / 2 · '+job.progress;
           const card=makeCard(job.title,status,
-            'Stormwall City · Eastern Royal Capital. '+job.description+' Earn '+job.reward+' gold.',
+            job.description+(open?' Visit Stormwall City → Hometown.':' Reward · '+job.reward+' gold.'),
             turnIn?'Turn in':open&&!locked?'Accept quest':'',
             ()=>turnIn?QuestBook.claim(h,mapId,job.id):CapitalErrands.accept(job.id),
             open?null:[job.value,job.max]);
@@ -946,7 +958,8 @@ window.LobbyHome = (() => {
         // First page: ALL active quests & their progress!
         const sec=document.createElement('section');
         sec.className='quest-active-overview';
-        sec.innerHTML='<h3>Active Quests &amp; Progress</h3><small>All quests currently underway for '+h.name+'</small><div class="quest-col-list"></div>';
+        sec.innerHTML='<h3>Active Quests &amp; Progress</h3><small></small><div class="quest-col-list"></div>';
+        sec.querySelector('small').textContent='All quests currently underway for '+h.name;
         const wrapList=sec.querySelector('.quest-col-list');
         list.append(sec);
 
@@ -1145,6 +1158,8 @@ window.LobbyHome = (() => {
     else $('btn-new').onclick=heroes;
     $('btn-coop').onclick=online?actions.party:partyInfo;
     $('home-battlefield').onclick=actions.map;
+    const modeBtn=$('home-mode');
+    if(modeBtn) modeBtn.onclick=actions.mode||actions.map;
     $('btn-armory').onclick=armory;
     function skills(viewSpec,viewPage='wheel',selectedKey='ult',forcePicker=false){
       const hero=Warband.selected();
@@ -1174,18 +1189,82 @@ window.LobbyHome = (() => {
         }
       };
 
-      const chooseSpec=specId=>{
+      const SPEC_SWITCH_GOLD=5000, SPEC_SWITCH_SHARDS=100;
+      const applySpecSwitch=(specId,statusEl)=>{
         const latest=Warband.selected();
         if(!latest)return;
         const draft=JSON.parse(JSON.stringify(latest));
-        if(specList.some(s=>s.id===draft.spec)){
-          Chronicle.setSpec(draft,specId);
-        }else{
-          draft.spec=specId;
+        const curWallet=GameProgress.read();
+        const curShards=draft.shards||0;
+        if((curWallet.coins||0)<SPEC_SWITCH_GOLD||curShards<SPEC_SWITCH_SHARDS){
+          if(statusEl)statusEl.textContent='Switching specialization costs 5,000 gold and 100 shards.';
+          return;
         }
-        if(!Warband.save(draft))return;
+        const nextWallet=GameProgress.spend(curWallet,SPEC_SWITCH_GOLD);
+        if(!nextWallet||!GameProgress.save(nextWallet)){
+          if(statusEl)statusEl.textContent='Could not save gold for specialization switch.';
+          return;
+        }
+        draft.shards=curShards-SPEC_SWITCH_SHARDS;
+        Chronicle.setSpec(draft,specId);
+        if(!Warband.save(draft)){
+          GameProgress.save(curWallet);
+          if(statusEl)statusEl.textContent='Could not save specialization switch.';
+          return;
+        }
         syncLobby();
         skills(specId,'wheel','ult',false);
+      };
+      const chooseSpec=(specId,statusEl)=>{
+        const latest=Warband.selected();
+        if(!latest)return;
+        const isSwitch=specList.some(s=>s.id===latest.spec)&&latest.spec!==specId;
+        if(!isSwitch){
+          if(!specList.some(s=>s.id===latest.spec)){
+            const draft=JSON.parse(JSON.stringify(latest));
+            draft.spec=specId;
+            if(!Warband.save(draft))return;
+            syncLobby();
+          }
+          skills(specId,'wheel','ult',false);
+          return;
+        }
+        const curWallet=GameProgress.read();
+        const curShards=latest.shards||0;
+        if((curWallet.coins||0)<SPEC_SWITCH_GOLD||curShards<SPEC_SWITCH_SHARDS){
+          if(statusEl)statusEl.textContent='Switching specialization costs 5,000 gold and 100 shards.';
+          return;
+        }
+        const targetSpec=specList.find(s=>s.id===specId);
+        dialog.querySelectorAll?.('.spec-confirm-overlay').forEach(n=>n.remove?.());
+        const overlay=document.createElement('section');
+        overlay.className='spec-confirm-overlay';
+        overlay.setAttribute('role','dialog');
+        overlay.setAttribute('aria-modal','true');
+        overlay.setAttribute('aria-label','Confirm specialization switch');
+        const card=document.createElement('div');
+        card.className='spec-confirm-card';
+        const heading=document.createElement('strong');
+        heading.textContent='Switch to '+(targetSpec?.name||specId)+'?';
+        const msg=document.createElement('p');
+        msg.textContent='Are you sure you want to pay 5,000 Gold and 100 Shards to switch your specialization?';
+        const actions=document.createElement('div');
+        actions.className='spec-confirm-actions';
+        const cancelBtn=document.createElement('button');
+        cancelBtn.type='button';
+        cancelBtn.dataset.cancelSpec=specId;
+        cancelBtn.textContent='Cancel';
+        const closePopup=()=>{if(overlay.remove)overlay.remove();else if(dialog.children){const i=dialog.children.indexOf(overlay);if(i>=0)dialog.children.splice(i,1);}};cancelBtn.onclick=closePopup;
+        const confirmBtn=document.createElement('button');
+        confirmBtn.type='button';
+        confirmBtn.className='done';
+        confirmBtn.dataset.confirmSpec=specId;
+        confirmBtn.textContent='Pay 5,000g & 100sh';
+        confirmBtn.onclick=()=>{closePopup();applySpecSwitch(specId,statusEl);};
+        actions.append(cancelBtn,confirmBtn);
+        card.append(heading,msg,actions);
+        overlay.append(card);
+        dialog.append(overlay);
       };
 
       // First-time WoW-style Specialization Selection screen (big 2-card collage).
@@ -1193,15 +1272,20 @@ window.LobbyHome = (() => {
         panel('Choose '+baseName+' Specialization');
         const pickerWrap=document.createElement('section');
         pickerWrap.className='skills-panel spec-picker-panel';
+        const pickerStatus=document.createElement('p');
+        pickerStatus.className='skills-status';pickerStatus.setAttribute('role','status');
         const sub=document.createElement('p');
         sub.className='spec-picker-sub';
-        sub.textContent=hero.name+' · Level '+level+' '+baseName+' — choose your path. You can switch anytime inside your Talent Tree.';
+        sub.textContent=hasValidSpec
+          ? hero.name+' · Level '+level+' '+baseName+' — switching specialization costs 5,000 gold and 100 shards.'
+          : hero.name+' · Level '+level+' '+baseName+' — choose your path. Switching later costs 5,000 gold and 100 shards.';
         const grid=document.createElement('div');
         grid.className='spec-picker';
         for(const sp of specList){
+          const isCurrent=hasValidSpec&&hero.spec===sp.id;
           const card=document.createElement('button');
           card.type='button';
-          card.className='spec-choice';
+          card.className='spec-choice'+(isCurrent?' is-active':'');
           card.dataset.chooseSpec=sp.id;
           card.style.setProperty('--spec-color',sp.color);
           const bgImg=document.createElement('img');
@@ -1221,13 +1305,13 @@ window.LobbyHome = (() => {
           const tal=document.createElement('span');tal.className='spec-choice-talent';
           tal.textContent=sp.talent[0]+' · '+sp.talent[1];
           const cta=document.createElement('span');cta.className='spec-choice-cta';
-          cta.textContent='Choose '+sp.name;
+          cta.textContent=isCurrent?'Active':hasValidSpec?'Switch · 5,000g + 100sh':'Choose '+sp.name;
           info.append(title,role,ult,tal,cta);
           card.append(bgImg,art,info);
-          card.onclick=()=>chooseSpec(sp.id);
+          card.onclick=()=>chooseSpec(sp.id,pickerStatus);
           grid.append(card);
         }
-        pickerWrap.append(sub,grid);
+        pickerWrap.append(sub,pickerStatus,grid);
         body.append(pickerWrap);
         return;
       }
@@ -1280,10 +1364,10 @@ window.LobbyHome = (() => {
           sb.style.setProperty('--spec-color',sp.color);
           sb.setAttribute('role','tab');
           sb.setAttribute('aria-pressed',String(isCurrent));
-          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':'Switch')+'</em>';
+          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':'5,000g · 100sh')+'</em>';
           sb.onclick=()=>{
             if(sp.id===heroSpec.id){skills(sp.id,activePage,selectedKey,false);return;}
-            chooseSpec(sp.id);
+            chooseSpec(sp.id,status);
           };
           specBar.append(sb);
         }
@@ -1293,10 +1377,6 @@ window.LobbyHome = (() => {
       // Top bar: current hero class badge + 3 zero-scroll page tabs (no other classes shown!)
       const topBar=document.createElement('div');
       topBar.className='skills-topbar';
-
-      const heroTag=document.createElement('div');
-      heroTag.className='skills-hero-tag';
-      heroTag.innerHTML='<img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+activeSpec.id+'.webp?v=4" alt=""><span>'+baseName+' · '+activeSpec.name+'</span>';
 
       const switchPage=nextPage=>{
         wheelPage.hidden=nextPage!=='wheel';
@@ -1324,7 +1404,7 @@ window.LobbyHome = (() => {
         pb.onclick=()=>switchPage(pid);
         pageTabs.append(pb);
       }
-      topBar.append(heroTag,pageTabs);
+      topBar.append(pageTabs);
       wrap.append(topBar);
 
       // Define all 10 wheel nodes (1 center + 3 inner trainable + 6 outer milestones)
@@ -1536,7 +1616,7 @@ window.LobbyHome = (() => {
       const badges2=document.createElement('div');badges2.className='skills-badges';
       badges2.innerHTML='<span>'+free.attributes+' attr pt'+(free.attributes===1?'':'s')+'</span><span>'+free.talents+' skill pt'+(free.talents===1?'':'s')+'</span>';
       head2.append(who2,badges2);
-      attrsPage.append(head2,makeSpecBar());
+      attrsPage.append(head2);
 
       const attrSec=document.createElement('div');attrSec.className='skills-section';
       attrSec.innerHTML='<h3>Attributes <span>'+free.attributes+' available · 1 per level after Lv 1</span></h3>';
@@ -1662,8 +1742,11 @@ window.LobbyHome = (() => {
       $('home-coins').textContent=amount(GameProgress.read().coins);
       $('home-shards').textContent=amount(hero?.shards||0);
       $('home-map').textContent=map.name;
+      const modeId=(!room && hero?.mode && window.Chronicle?.modes?.[hero.mode]) ? hero.mode : 'campaign';
+      const modeImg=$('home-mode-icon');
+      if(modeImg) modeImg.src='ui/lobby-assets/mode-icons/'+modeId+'.webp?v=1';
       $('home-mission').textContent=room?((room.mode==='hub'?'Hometown':'Arena')+' · '+room.difficulty):
-        ((hero?.mode&&hero.mode!=='campaign'?Chronicle.modes[hero.mode]?.[0]:'10 waves')+' · '+GamePreferences.read().difficulty);
+        (window.Chronicle?.modes?.[modeId]?.[0]||'Campaign');
       $('home-status').textContent=room?'Room '+room.room+' · '+players.length+' / '+room.maxPlayers+' connected':'Visit Hometown  ›';
       if(room){
         $('home-count').textContent=players.length+'/'+room.maxPlayers;

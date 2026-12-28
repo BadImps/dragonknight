@@ -40,11 +40,12 @@ window.FieldUI=(()=>{
       solo={hero,field:pack,time:0,players:new Map([[0,hero]]),navigation:map.navigation};
       players=[hero];
     }
-    menu=button(Hometown.bar,'Fieldcraft',()=>{signature='';render();desk.showModal();menu.blur()});
+    menu=map.capital?null:button(Hometown.bar,'Fieldcraft',openDesk);
     const keys=['tree1','rock2','flower1'];
     nodes=keys.map((key,i)=>{
-      const site=F.sites[i],group=new THREE.Group();
-      group.userData.fieldSite=true;group.position.set(site.x,0,site.z);map.root.add(group);
+      const site=F.sitesFor(map.navigation)[i],group=new THREE.Group();
+      group.userData.fieldSite=true;
+      group.position.set(site.x,map.capital?map.navigation.height(site.x,site.z):0,site.z);map.root.add(group);
       const place=(k,items)=>GameMapAssets.place(group,k,items);
       const h=[3.6,1.6,1.15][i];
       place(key,[{x:0,z:0,h}]);
@@ -56,6 +57,9 @@ window.FieldUI=(()=>{
       const tag=button(document.body,'',()=>choose(i));tag.className='fieldTag';tag.hidden=true;
       return {group,tag,h,site};
     });
+  }
+  function openDesk(){
+    signature='';render();desk.showModal();menu?.blur();
   }
   function choose(id){
     desk.close();
@@ -124,7 +128,7 @@ window.FieldUI=(()=>{
       group.visible=!!pack;
       if(!pack){tag.hidden=true;return;}
       group.scale.setScalar(pack.until[i]>time ? .22 : 1);
-      point.set(site.x,Math.max(2,h+.3),site.z).project(camera);
+      point.set(site.x,(group.position.y||0)+Math.max(2,h+.3),site.z).project(camera);
       tag.hidden=!visible||point.z>1||point.z< -1||Math.abs(point.x)>.93||Math.abs(point.y)>.8||Math.hypot(hero.x-site.x,hero.z-site.z)>10;
       if(tag.hidden)return;
       const lock=availability(i),str=site.name+(lock?' · '+lock:'');
@@ -133,5 +137,5 @@ window.FieldUI=(()=>{
       tag.style.transform='translate('+((1+point.x)*innerWidth/2)+'px,'+((1-point.y)*innerHeight/2)+'px) translate(-50%,-100%)';
     });
   }
-  return {open,close,tick,draw,label,get busy(){return desk.open}};
+  return {open,close,openDesk,tick,draw,label,get busy(){return desk.open}};
 })();

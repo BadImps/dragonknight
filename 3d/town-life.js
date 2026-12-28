@@ -18,7 +18,8 @@ window.TownLife=(()=>{
   #town-chat.capital p{font-size:14px;margin:10px 0;line-height:1.4}
   #town-chat.capital button{min-height:40px;touch-action:manipulation}
   #town-chat.capital .offer{display:flex;align-items:center;text-align:left;width:100%;margin:6px 0;padding:6px 10px;gap:10px;color:#ffda90;background:#160f17aa;border:1px solid #a87b45}
-  #town-chat.capital .offer span{flex:1;min-width:0}
+  #town-chat.capital .offer>span:not(.relic-art){flex:1;min-width:0}
+  #town-chat.capital .offer>.relic-art{flex:0 0 36px;width:36px;height:36px}
   #town-chat.capital .offer small{font-weight:400;font-size:12px}
   #town-chat.capital .offer svg{height:32px;width:32px;flex:none}
   #town-chat.capital .offer:disabled{opacity:.65}
@@ -47,12 +48,18 @@ window.TownLife=(()=>{
   const point=new THREE.Vector3();
   let people=[],wallet,changed,hero,capital,visitor,speaker,note,noteTimer,lastBridge;
   const shieldContacts=[null,'nell','vale','lina'];
-  const targets=new Set();
+  const targets=new Set(),districts=new Set();
+  let speakerStatus;
   function refreshTargets(){
-    targets.clear();
+    targets.clear();districts.clear();
     if(!capital)return;
     for(const q of CapitalErrands.catalog(wallet))if(q.who)targets.add(q.who);
     if(shieldContacts[wallet.shieldStage])targets.add(shieldContacts[wallet.shieldStage]);
+    for(const id of targets)districts.add(CapitalLife.byId.get(id).ward);
+    const canals=wallet.capital?.canals;
+    if(canals===1||canals===3)districts.add('west');
+    if(canals===1||canals===2)districts.add('east');
+    Hometown.highlight(districts);
   }
   function refreshWallet(){
     wallet=GameProgress.read();changed?.(wallet);refreshTargets();
@@ -62,7 +69,7 @@ window.TownLife=(()=>{
     for(const p of people)p.button.remove();
     clearTimeout(noteTimer);note?.remove();note=null;
     people=[];hero=null;changed=null;wallet=null;capital=null;visitor=null;speaker=null;lastBridge=0;
-    targets.clear();
+    targets.clear();districts.clear();
   }
   function open(map,onChange,selectedHero){
     close();
@@ -113,11 +120,18 @@ window.TownLife=(()=>{
     }
     if(capital){
       const spec=v.spec,shop=spec.shop;
+      speakerStatus=v.status;
       const detail=document.createElement('small');
       const district=CapitalNavigation.stops.find(s=>s.id===spec.ward);
       detail.textContent=[district?.prompt,v.status].filter(Boolean).join(' · ');
       title.after(detail);
       line.textContent=spec.line;
+      if(!reply&&['mara','iona','ada'].includes(spec.id)&&
+        CapitalErrands.jobs.some(q=>(q.steps?.[0].who||q.receiver)===spec.id&&!wallet.capital?.[q.id])){
+        const hint=document.createElement('small');
+        hint.textContent='Accept this request at Home → Quests → Roadwatch.';
+        dialog.append(hint);
+      }
       function finish(error,text){
         refreshWallet();
         talk(v,error||text,!!error);
@@ -144,6 +158,7 @@ window.TownLife=(()=>{
             finish(QuestBook.claim(visitor,'stormwall',q.id),q.title+' · +'+q.reward+' gold'));
         }else{
           line.textContent=q.action.text;
+          if(q.id==='remedy'&&v.role==='ada')line.textContent+=' You have '+herbs+' market herbs.';
           action(q.action.action,()=>{
             const error=CapitalErrands.advance(q.id,v.role);
             const next=CapitalErrands.catalog(GameProgress.read()).find(job=>job.id===q.id);
@@ -208,6 +223,7 @@ window.TownLife=(()=>{
     if(!wallet||!people.length)return;
     hero=active?me:null;
     if(dialog.open&&(!active||(capital&&!near(speaker))))dialog.close();
+    else if(dialog.open&&capital&&speaker.status!==speakerStatus)talk(speaker);
     if(capital&&active){
       const bridge=Math.abs(me.z)<=3&&Math.abs(Math.abs(me.x)-54)<=3?Math.sign(me.x):0;
       if(bridge&&bridge!==lastBridge){
@@ -235,7 +251,10 @@ window.TownLife=(()=>{
       point.set(v.x,(v.y||0)+(v.height||1.9)+.35,v.z).project(camera);
       let x=(point.x+1)*innerWidth/2;
       let y=(1-point.y)*innerHeight/2;
-      if(point.z>1||point.z< -1||x<0||x>innerWidth||y>innerHeight-45){button.hidden=true;continue;}
+      if(capital&&chat)y-=32;
+      const edge=capital&&v.spec.ward&&Math.abs(point.x)<=1.65;
+      if(point.z>1||point.z< -1||(!edge&&(x<0||x>innerWidth))||y>innerHeight-45){button.hidden=true;continue;}
+      const direction=x<0?'‹ ':x>innerWidth?'› ':'';
       const pad=capital?Math.min(87,innerWidth*.24):63;
       x=Math.max(pad,Math.min(innerWidth-pad,x));
       if(chat && x<chat.right+62 && y>chat.top && y<chat.bottom+32)y=chat.bottom+32;
@@ -244,12 +263,12 @@ window.TownLife=(()=>{
       if(y>innerHeight-40){button.hidden=true;continue;}
       occupied.push({x,y});
       const marked=capital?targets.has(v.role):tasks[wallet.shieldStage||0]===v.role;
-      const label=(marked?'◆ ':'')+title;
+      const label=direction+(marked?'◆ ':'')+title;
       if(capital)button.toggleAttribute('data-target',marked);
       if(button.textContent!==label)button.textContent=label;
       button.hidden=false;
       button.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';
     }
   }
-  return {open,close,draw,talk,talkNearest,targets,get busy(){return dialog.open}};
+  return {open,close,draw,talk,talkNearest,targets,districts,get busy(){return dialog.open}};
 })();

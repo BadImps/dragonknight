@@ -51,7 +51,9 @@ export function createForgeScreen() {
   let preview = null, renderer = null, scene = null, camera = null, frame = 0, lastTime = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+  let previewRequest=0;
   function clearPreview() {
+    previewRequest++;
     if (preview) {
       scene.remove(preview.object);
       preview.dispose();
@@ -83,9 +85,13 @@ export function createForgeScreen() {
       }
     }
   }
-  function showPreview(entry) {
+  async function showPreview(entry) {
     clearPreview();
     if (!window.__dk3forge?.createPreview) return;
+    const request=previewRequest;
+    const loading=window.__dk3forge.preparePreview?.(entry);
+    if(loading)await loading;
+    if(request!==previewRequest)return;
     if (!renderer) {
       try {
         renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });

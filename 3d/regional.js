@@ -145,13 +145,20 @@
     Attack:[0.5,0.51293,0.52252,0.52886,0.53243,0.53398,0.53431,0.53418,0.53407,0.53418,0.53431,0.53398,0.53243,0.52886,0.52252,0.51293,0.5,0.52131,0.54453,0.56381,0.57867,0.58941,0.59653,0.60056,0.60185,0.60056,0.59653,0.58941,0.57867,0.56381,0.54453,0.52131,0.5],
     Death:[0.5,0.5,0.52183,0.53135,0.53878,0.54414,0.54741,0.54881,0.54872,0.54658,0.54241,0.53623,0.52807,0.51795,0.50592,0.49201,0.47625,0.4587,0.43941,0.41842,0.3958,0.3716,0.34589,0.31872,0.29018,0.26034,0.22925,0.19702,0.1637,0.12939,0.09417,0.07804,0.06216],
   };
-  const templates=new Map();
-  async function preload(load){
-    await Promise.all(Object.entries(files).map(async ([id,file])=>{
-      try{
-        const g=await load('models/fantasy/creatures/'+file+'.glb');
-        templates.set(id,g);
-      }catch(error){console.warn('Using fallback for '+file,error);}
+  const templates=new Map(),pending=new Map();
+  // A Forge preview, the lobby countdown and the arena can request the
+  // same rig. Share the work and retry failed downloads on the next visit.
+  function preload(load,ids=Object.keys(files)){
+    return Promise.all(ids.map(id=>{
+      if(templates.has(id)||!Object.hasOwn(files,id))return;
+      const file=files[id];
+      if(!pending.has(id)){
+        pending.set(id,Promise.resolve().then(()=>load('models/fantasy/creatures/'+file+'.glb'))
+          .then(g=>templates.set(id,g))
+          .catch(error=>console.warn('Using fallback for '+file,error))
+          .finally(()=>pending.delete(id)));
+      }
+      return pending.get(id);
     }));
   }
   function instance(id){

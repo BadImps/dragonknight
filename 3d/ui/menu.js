@@ -63,6 +63,7 @@ export function createMenuScreen() {
       createHero() { openSelection(Warband.list().length > 0); },
       party() { Audio.play('click'); if (lobby?.openParty) { lobby.openParty(); return; } location.assign('online.html'); },
       map() { location.assign('battlefield.html'); },
+      mode() { location.assign('battlefield.html#mode'); },
       index() { Audio.play('click'); window.__dk3.showForge(); },
       options() { Audio.play('click'); Router.show(SCREENS.SETTINGS); },
       quit() {

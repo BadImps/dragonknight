@@ -639,7 +639,8 @@ window.GameVillagers = (() => {
         const pos=poses[v.index],spec=v.spec;
         v.x=pos.x;v.z=pos.z;v.y=CapitalNavigation.height(v.x,v.z);
         v.yaw=pos.yaw;v.status=CapitalLife.activity(spec,sky);
-        v.state=pos.walking?'walk':v.status==='At work'||spec.watch?'work':'idle';
+        const working=v.status==='At work'||spec.watch||(v.status==='On rounds'&&spec.tool==='broom');
+        v.state=pos.walking?'walk':working?'work':'idle';
         v.anchor.position.set(v.x,v.y,v.z);
         const d2=(x-v.x)**2+(z-v.z)**2;
         if(d2>far*far){v.anchor.visible=false;continue;}
@@ -660,7 +661,7 @@ window.GameVillagers = (() => {
         else poseIdle(p,v,time,v.status==='On rounds');
         applyPose(v.rig,p);
         if(v.tool){
-          v.tool.visible=v.state==='work'||(spec.tool==='broom'&&v.status==='On rounds'&&!pos.walking);
+          v.tool.visible=v.state==='work';
           if(v.tool.visible){
             v.tool.position.copy(v.rig.P.HandR).multiplyScalar(v.rig.scale);
             v.tool.quaternion.copy(v.rig.Q.HandR);

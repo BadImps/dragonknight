@@ -103,8 +103,9 @@ const Atlas = (() => {
       const people=currentMap.villagers.people;
       if(full){
         for(const [i,stop] of CapitalNavigation.stops.entries()){
-          const active=people.some(p=>p.spec.ward===stop.id&&TownLife.targets.has(p.role));
-          mark(stop,active?'#ffd45c':'#ffedd5',String(i+1),14);
+          const active=TownLife.districts.has(stop.id);
+          const shop=people.some(p=>p.spec.ward===stop.id&&p.spec.shop);
+          mark(stop,active?'#ffd45c':shop?'#aef8c8':'#ffedd5',String(i+1),11);
         }
       }else{
         for(const person of people){
@@ -168,7 +169,7 @@ const Atlas = (() => {
       journalText(section,'Use Districts to travel. Gold marks a request and green marks a shop.');
       for(const [i,stop] of CapitalNavigation.stops.entries()){
         const names=currentMap.villagers.people.filter(v=>v.spec.ward===stop.id).map(v=>v.spec.name);
-        journalText(section,(i+1)+' · '+stop.prompt+' — '+names.join(', '));
+        journalText(section,(TownLife.districts.has(stop.id)?'◆ ':'')+(i+1)+' · '+stop.prompt+' — '+names.join(', '));
       }
       for(const job of CapitalErrands.catalog(state.wallet)){
         if(job.state==='accepted'||job.state==='turn-in')journalText(section,job.title+' · '+job.progress);

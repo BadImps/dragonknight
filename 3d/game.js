@@ -595,7 +595,9 @@ async function loadAllModels() {
     wyrm: infAlb ? { map: infAlb, emissiveMap: infEmi, emissive: 0xff8a24, emissiveIntensity: 1.15 } : null,
     ice:  iceAlb ? { map: iceAlb, emissiveMap: iceEmi, emissive: 0x6ce8ff, emissiveIntensity: 1.05 } : null,
   };
-  await Regional.preload(loadGLB);
+  // A normal home visit can lead straight to the peaceful Capital. Avoid
+  // decoding all of the 2K creature maps just to display that scene.
+  if(direct)await Regional.preload(loadGLB);
 }
 /* Bake-pack weapons share one finger bone. Pick one, then reseat and resize it
    so the grip sits in the hand instead of towering over the shoulder. */
@@ -977,6 +979,8 @@ const burst = combat.burst;
 const fallenDragons = [];
 const cameraKick = new THREE.Vector3();
 // The Forge uses the same equipped rigs as gameplay, never a second model list.
+window.__dk3forge.preparePreview = entry => Regional.files[entry.id]
+  ? Regional.preload(loadGLB,[entry.id]) : null;
 window.__dk3forge.createPreview = function (entry) {
   if (!entry || !MODELS || !Object.keys(MODELS).length) return null;
   const lo = LOADOUTS.find(item => item.id === entry.id && item.heroName);
@@ -3082,6 +3086,8 @@ function startGame(town = false, townMap, nextMap) {
   } else if (requestedMap && GameProgress.isUnlocked(GameProgress.read(), requestedMap)) setMap(requestedMap);
   else if (savedWorld && GameProgress.isUnlocked(GameProgress.read(), savedWorld.map)) setMap(savedWorld.map);
   if(!state.town && currentMap.town)setMap(currentMap.id);
+  // Legacy in-page starts and other towns also use regional creatures.
+  if(!direct&&!currentMap.capital)Regional.preload(loadGLB);
   MAX_WAVE=Chronicle.limit(state.mode);
   if (!GameProgress.isUnlocked(GameProgress.read(), selectedMap)) setMap('highland');
   exitInterior(true);
@@ -4815,22 +4821,44 @@ function dismissTip(_id){
   const el=$('tipBanner');if(el)el.hidden=true;
   activeTipId='';
 }
+let selectedBoonIndex=-1;
+function selectBoon(index){
+  const b=boonChoices[index];
+  if(!state.boonOpen||!b)return;
+  selectedBoonIndex=index;
+  const host=$('boonCards');
+  if(host){
+    Array.from(host.children).forEach((el,idx)=>{
+      const sel=idx===index;
+      el.classList.toggle('is-selected',sel);
+      el.setAttribute('aria-pressed',String(sel));
+    });
+  }
+  const actions=$('boonActions'), accept=$('boonAcceptBtn');
+  if(accept) accept.textContent='Accept · '+b.name;
+  if(actions) actions.hidden=false;
+}
 function openBoonPicker(){
   boonChoices=Boons.roll(state.runBoons,3);
   if(!boonChoices.length){state.nextWaveIn=1.6;return;}
   state.boonOpen=true;
+  selectedBoonIndex=-1;
   cancelCharge();
   touch.joyId=-1;touch.joyX=0;touch.joyY=0;hideJoystick();
   const host=$('boonCards');host.replaceChildren();
+  const actions=$('boonActions'), accept=$('boonAcceptBtn');
+  if(actions) actions.hidden=true;
+  if(accept) accept.onclick=()=>{ if(selectedBoonIndex>=0) chooseBoon(selectedBoonIndex); };
   boonChoices.forEach((b,i)=>{
     const cur=(state.runBoons?.[b.id]||0);
     const btn=document.createElement('button');
     btn.type='button';btn.className='boon-card';btn.dataset.rarity=b.rarity;
-    btn.innerHTML=`<span class="boon-icon">${b.icon}</span><div class="boon-body"><small>${b.rarity} · Key ${i+1}</small><strong>${b.name}</strong><span>${b.desc}</span><em>Rank ${cur+1} / ${b.max}</em></div>`;
-    btn.onclick=()=>chooseBoon(i);
+    btn.setAttribute('aria-pressed','false');
+    btn.innerHTML=`<span class="boon-icon"><img src="ui/lobby-assets/boon-icons/${b.id}.webp?v=1" alt="" draggable="false"></span><div class="boon-body"><small>${b.rarity} · Key ${i+1}</small><strong>${b.name}</strong><span>${b.desc}</span><em>Rank ${cur+1} / ${b.max}</em></div>`;
+    btn.onclick=()=>selectBoon(i);
     host.append(btn);
   });
-  $('boonSub').textContent=`Wave ${state.wave} cleared — pick 1 boon for this run`;
+  $('boonSub').textContent=`Wave ${state.wave} cleared — select 1 boon, then press Accept`;
   $('boonOverlay').classList.remove('hidden');
   AudioSys.boon();
   host.firstChild?.focus();
@@ -4842,7 +4870,8 @@ function chooseBoon(index){
   if(next)state.runBoons=next;
   if(b.id==='iron'){player.maxHp+=25;player.hp=Math.min(player.maxHp,player.hp+25);}
   if(b.id==='flask'){player.maxPotions+=1;player.potions=player.maxPotions;player.hp=player.maxHp;}
-  state.boonOpen=false;boonChoices=[];
+  state.boonOpen=false;boonChoices=[];selectedBoonIndex=-1;
+  const actions=$('boonActions'); if(actions) actions.hidden=true;
   $('boonOverlay').classList.add('hidden');
   window.DailyRewards?.record('boons',1);
   addFloater(player.x,3.2,player.z,b.name+'!','#ffe08a',22);
@@ -4852,7 +4881,8 @@ function chooseBoon(index){
 }
 document.addEventListener('keydown', event => {
   if (state.boonOpen) {
-    if (['1','2','3'].includes(event.key) && !event.repeat) chooseBoon(Number(event.key)-1);
+    if (['1','2','3'].includes(event.key) && !event.repeat) selectBoon(Number(event.key)-1);
+    else if (event.key === 'Enter' && !event.repeat && selectedBoonIndex >= 0) { event.preventDefault(); chooseBoon(selectedBoonIndex); }
     return;
   }
   if (journal.open) return;

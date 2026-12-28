@@ -7,6 +7,9 @@
     {name:'Herbs',verb:'Picking',x:3.25,z:-14},
     {name:'Forge',verb:'Forging',x:0,z:-3.2}
   ];
+  // Reachable work yard immediately outside Lina's shop on Merchants' Rise.
+  const yard=sites.map((site,i)=>({...site,x:[23,37,39,30][i],z:[190,188,194,187.8][i]}));
+  const sitesFor=nav=>nav?.capital?yard:sites;
   const recipes=[
     ['Iron hatchet',[2,2,0],'Double timber yield'],
     ['Miner’s pick',[2,2,0],'Double ore yield'],
@@ -32,7 +35,8 @@
     if(id<3){
       if(f.until[id]>w.time||[...w.players.values()].some(q=>q.job?.id===id))return;
     }else if(!can(f,id-3))return;
-    const s=sites[Math.min(3,id)];
+    const s=sitesFor(w.navigation)[Math.min(3,id)];
+    if(w.navigation?.capital&&Math.hypot(p.x-s.x,p.z-s.z)>22)return;
     const goal={x:s.x,z:s.z+1.25};
     if(id>=3){
       const slot=(p.slot||0)%4;
@@ -46,7 +50,7 @@
     const j=p.job;
     if(!j)return;
     if(p.offline||p.downed||w.time>j.expires||p.input?.moveX||p.input?.moveZ){delete p.job;return;}
-    const {id,goal}=j,s=sites[Math.min(id,3)],f=w.field;
+    const {id,goal}=j,s=sitesFor(w.navigation)[Math.min(id,3)],f=w.field;
     const dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);
     if(d>.24){
       j.finish=0;
@@ -77,7 +81,7 @@
   function snapshot(f,time){
     return {...f,items:f.items.slice(),made:f.made.slice(),until:f.until.slice(),events:f.events.filter(e=>e.end>time)};
   }
-  const api={sites,recipes,create,request,step,can,snapshot};
+  const api={sites,sitesFor,recipes,create,request,step,can,snapshot};
   if(typeof module!=='undefined')module.exports=api;
   else root.Fieldcraft=api;
 })(globalThis);

@@ -205,8 +205,19 @@
     const list=$('modeList');list.replaceChildren();
     $('modeTitle').textContent=$('mapName').textContent+' · Choose mode';
     for(const [id,[name,description]] of Object.entries(Chronicle.modes)){
-      const b=document.createElement('button'),hint=document.createElement('small');
-      b.textContent=name;hint.textContent=description;b.append(hint);
+      const b=document.createElement('button');
+      b.type='button';
+      b.className='mode-tile';
+      b.dataset.mode=id;
+      const ico=document.createElement('span');
+      ico.className='mode-icon';
+      ico.innerHTML='<img src="ui/lobby-assets/mode-icons/'+id+'.webp?v=1" alt="" draggable="false">';
+      const meta=document.createElement('span');
+      meta.className='mode-meta';
+      const title=document.createElement('strong');title.textContent=name;
+      const hint=document.createElement('small');hint.textContent=description;
+      meta.append(title,hint);
+      b.append(ico,meta);
       b.setAttribute('aria-pressed',id===mode);
       b.onclick=()=>{mode=id;for(const item of list.children)item.setAttribute('aria-pressed',item===b)};
       list.append(b);
@@ -228,4 +239,7 @@
     location.assign(home.href);
   };
   showMap(selectedId);
+  if (location.hash === '#mode' && Progress.isUnlocked(progressNow(), selectedId)) {
+    $('chooseBtn').click();
+  }
 })();

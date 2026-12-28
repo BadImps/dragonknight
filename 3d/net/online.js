@@ -455,6 +455,7 @@
         ui.lobby.classList.remove('hidden');
       }
       lastLobby=message;
+      if(message.countdown)prepareEncounter(message);
       Promise.all([modelsReady,mapAssetsReady]).then(()=>{
         if(c===client&&!inMatch&&lastLobby===message)renderLobby(message);
       }).catch(error=>{console.error(error);ui.leaveBtn.click();setStatus('Could not load the room. Please try again.',true)});
@@ -909,8 +910,11 @@
   const loadGLB = url => new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
   const modelsReady = Promise.all(Object.entries(MODEL_FILES).map(([key, file]) =>
     loadGLB(file).then(gltf => { models[key] = gltf; })
-      .catch(() => console.warn('Could not load ' + file))))
-    .then(()=>Regional.preload(loadGLB));
+      .catch(() => console.warn('Could not load ' + file))));
+  function prepareEncounter(message){
+    if(message.mode==='hub'&&message.mapId==='stormwall')return null;
+    return Regional.preload(loadGLB);
+  }
   const mapAssetsReady = window.GameMapAssets
     ? window.GameMapAssets.preload().catch(() => null) : Promise.resolve(null);
   Promise.all([modelsReady, mapAssetsReady]).then(() => ui.loading.classList.add('hidden'));
@@ -1369,7 +1373,9 @@
     ui.chatLog.replaceChildren();
     ui.end.classList.add('hidden');
     ui.banner.classList.add('hidden');
-    Promise.all([modelsReady, mapAssetsReady]).then(() => {
+    const entering=buffer;
+    Promise.all([modelsReady, mapAssetsReady, prepareEncounter(message)]).then(() => {
+      if(!inMatch||buffer!==entering)return;
       initArena(message.mapId, message.seed);
       clearInterval(inputTimer);
       inputTimer = setInterval(sendInput, 50);

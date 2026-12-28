@@ -1290,6 +1290,91 @@ button.cal-cell {
   gap: 8px !important;
 }
 
+/* Keep the title, calendar, tabs and exit in place as a contract expands.
+   The two landscape lists have independent scroll positions. */
+.home-dialog[open]:has(.quest-journal-shell) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(100vw,1100px);
+  max-width: none;
+  height: min(100dvh,900px);
+  max-height: none;
+  padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  overflow: hidden;
+}
+.home-dialog:has(.quest-journal-shell) .home-heading {
+  margin: 0;
+  flex: none;
+}
+.home-dialog:has(.quest-journal-shell) .home-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.quest-journal-shell .quest-top-tabs {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  flex: none;
+}
+.quest-journal-shell .quest-tab-btn {
+  min-width: 0;
+  text-align: center;
+  padding: 6px 3px !important;
+}
+.quest-journal-shell .quest-journal-content {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+.quest-journal-shell .quest-card summary span { min-width: 0; flex: 1; }
+.quest-journal-shell .quest-card progress { display: block; width: 100%; height: 6px; margin-top: 6px; }
+.quest-journal-shell .quest-card button { box-sizing: border-box; text-align: center; margin: 0 12px 8px; }
+.quest-journal-shell .quest-col-list {
+  grid-template-columns: minmax(0,1fr);
+  align-content: start;
+  min-width: 0;
+}
+.quest-journal-shell .quest-card { margin: 0; scroll-margin: 5px; }
+@media (max-width: 560px) {
+  .quest-journal-shell .quest-tab-btn { flex-direction: column; gap: 4px; font-size: 11px !important; }
+  .quest-journal-shell .quest-two-cols > section { gap: 5px; padding: 7px !important; }
+  .quest-journal-shell .quest-two-cols > section > small { display: none; }
+}
+@media (min-width: 561px) {
+  .quest-journal-shell .quest-two-cols {
+    height: 100%;
+    grid-template-rows: minmax(0,1fr);
+    align-items: stretch;
+  }
+  .quest-journal-shell .quest-two-cols > section { min-height: 0; }
+  .quest-journal-shell .quest-two-cols .quest-col-list {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding: 3px;
+  }
+}
+@media (max-height: 480px) {
+  .home-dialog[open]:has(.quest-journal-shell) { gap: 4px !important; padding-block: 4px; }
+  .quest-journal-shell .quest-two-cols > section { padding: 5px !important; gap: 2px; }
+  .quest-journal-shell .quest-two-cols > section > small { display: none; }
+  .quest-journal-shell .quest-two-cols h3 { font-size: 13px; text-align: center; }
+  .quest-journal-shell .quest-card summary { padding: 6px 9px; line-height: 1.2; }
+  .quest-journal-shell .quest-card summary strong { font-size: 13px; }
+  .home-dialog .quest-journal-shell .quest-card p { line-height: 1.25; font-size: 13px; margin: 0 9px 6px; }
+  .home-dialog .quest-journal-shell .quest-card button { min-height: 36px; padding: 5px 7px; }
+}
+
 .quest-journal-shell {
   display: flex;
   flex-direction: column;
@@ -1469,10 +1554,11 @@ button.cal-cell {
 
 /* ============================================================
    v23 · NB3 ORNATE WOW 9-SLICE TILE FRAMES ACROSS ALL SUB-PAGES
+   (Excludes .armory button.arm-tile so weapon/item slots keep
+    exact --cell sizing with zero left-side clipping!)
    ============================================================ */
 .stage, .battlefield-tile, .character,
 .home-dialog .quest-card,
-.armory button.arm-tile,
 .home-dialog[open] button.skill-card,
 .quest-active-overview,
 .quest-bounties-panel,
@@ -1495,8 +1581,401 @@ button.cal-cell {
 }
 .stage[aria-pressed="true"], .character[aria-pressed="true"],
 .battlefield-tile[aria-pressed="true"], .battlefield-tile.active,
-.armory button.arm-tile.selected, .armory button.arm-tile[aria-pressed="true"],
 .journal-list details[open] {
   filter: brightness(1.16);
   box-shadow: 0 0 14px rgba(244, 210, 125, 0.42), 0 5px 14px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* ============================================================
+   v28 · ARMORY / INSPECT EXACT ITEM & WEAPON SLOT SPACING +
+         TALENT WHEEL EXPANDED SPACE (NO TOP-LEFT CLASS TILE)
+   ============================================================ */
+.armory .arm-frame {
+  padding: 0 6px !important;
+  column-gap: 6px !important;
+  box-sizing: border-box !important;
+}
+.armory button.arm-tile,
+.home-body button.arm-tile {
+  background: transparent !important;
+  border: none !important;
+  border-image: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  width: var(--cell) !important;
+  min-width: var(--cell) !important;
+  max-width: var(--cell) !important;
+  overflow: visible !important;
+}
+.armory button.arm-tile .relic-art,
+.home-body button.arm-tile .relic-art {
+  width: var(--cell) !important;
+  height: var(--cell) !important;
+  box-sizing: border-box !important;
+  border-radius: 5px !important;
+  box-shadow:
+    inset 0 0 0 2px #140c08,
+    0 0 0 1px rgba(158, 115, 48, 0.65),
+    0 3px 8px rgba(0, 0, 0, 0.7) !important;
+}
+.armory button.arm-tile:hover .relic-art,
+.armory button.arm-tile.selected .relic-art,
+.armory button.arm-tile[aria-pressed="true"] .relic-art {
+  box-shadow:
+    inset 0 0 0 2px #140c08,
+    0 0 0 2px var(--wow-gold-bright),
+    0 0 12px rgba(244, 210, 125, 0.42) !important;
+}
+.armory .arm-grid {
+  gap: 10px !important;
+  padding: 6px !important;
+}
+.inv-slot-icon {
+  box-sizing: border-box !important;
+  border-width: 1.5px !important;
+  border-image: none !important;
+}
+
+/* Talent page: top-left class/spec tile removed -> center tabs & enlarge wheel */
+.skills-panel .skills-topbar {
+  justify-content: flex-end !important;
+}
+.skills-panel .talent-wheel {
+  width: min(98cqw, 98cqh) !important;
+  height: min(98cqw, 98cqh) !important;
+  max-width: 98% !important;
+  max-height: 98% !important;
+}
+
+/* Specialization switch confirmation popup */
+.spec-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(6, 4, 3, 0.78);
+}
+.spec-confirm-card {
+  width: min(380px, 92vw);
+  padding: 18px 20px;
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412 !important;
+  border-style: solid !important;
+  border-width: 10px !important;
+  border-color: transparent !important;
+  border-image-source: url('wow/wow-tile-9slice.webp') !important;
+  border-image-slice: 66 !important;
+  border-image-width: 12px !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.9);
+  text-align: center;
+  display: grid;
+  gap: 12px;
+}
+.spec-confirm-card strong {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  font-size: 18px;
+  text-shadow: 0 2px 3px #000;
+}
+.spec-confirm-card p {
+  margin: 0;
+  color: var(--wow-parchment) !important;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.spec-confirm-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.spec-confirm-actions button {
+  min-height: 40px !important;
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+}
+
+/* ============================================================
+   v30 · NB3 WOW BOON PICKER + ACCEPT TILE + SLIM DRAGON HEALTH BAR
+   ============================================================ */
+#boonOverlay {
+  background: radial-gradient(circle at 50% 28%, rgba(56, 34, 16, 0.90), rgba(9, 6, 4, 0.96)) !important;
+  gap: 12px !important;
+}
+#boonOverlay h2 {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold) !important;
+  letter-spacing: 0.1em !important;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.95) !important;
+}
+#boonOverlay > p {
+  color: var(--wow-parchment-dim) !important;
+}
+#boonCards .boon-card {
+  background: url('wow/wow-tile-surface.webp') center/256px 256px repeat, #1a130e !important;
+  border-style: solid !important;
+  border-width: 8px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-tile-9slice.webp') !important;
+  border-image-slice: 66 !important;
+  border-image-width: 10px !important;
+  border-image-repeat: round !important;
+  padding: 14px 12px !important;
+  color: var(--wow-parchment) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85) !important;
+}
+#boonCards .boon-card[data-rarity="rare"] {
+  box-shadow: 0 0 16px rgba(90, 178, 255, 0.34), 0 10px 24px rgba(0, 0, 0, 0.85) !important;
+}
+#boonCards .boon-card[data-rarity="epic"] {
+  box-shadow: 0 0 18px rgba(210, 132, 255, 0.42), 0 10px 24px rgba(0, 0, 0, 0.85) !important;
+}
+#boonCards .boon-card.is-selected {
+  transform: translateY(-4px) scale(1.02);
+  filter: brightness(1.16);
+  box-shadow: 0 0 22px rgba(255, 214, 106, 0.65), 0 12px 28px rgba(0, 0, 0, 0.9) !important;
+}
+#boonCards .boon-card .boon-icon {
+  width: 72px;
+  height: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 72px;
+}
+#boonCards .boon-card .boon-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+#boonCards .boon-card strong {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold-bright) !important;
+  text-shadow: 0 2px 3px #000 !important;
+}
+#boonCards .boon-card small {
+  color: var(--wow-gold-dim) !important;
+}
+#boonCards .boon-card span {
+  color: var(--wow-parchment) !important;
+}
+#boonCards .boon-card em {
+  color: #ffd57a !important;
+}
+@media (max-width: 600px) {
+  #boonCards .boon-card .boon-icon {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+  }
+}
+.boon-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 2px;
+}
+.boon-actions[hidden] {
+  display: none !important;
+}
+.boon-accept-btn {
+  min-width: 148px !important;
+  min-height: 40px !important;
+  padding: 8px 22px !important;
+  font-size: 13px !important;
+  letter-spacing: 0.08em !important;
+}
+
+/* Slim, non-intrusive Dragon Health Tile in both Landscape & Portrait */
+#bossWrap {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+#bossWrap #bossName {
+  font-family: var(--wow-font-display) !important;
+  font-size: 10px !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0.14em !important;
+  margin-bottom: 3px !important;
+  color: var(--wow-gold-bright) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85) !important;
+}
+#bossWrap #bossBarOuter,
+#bossWrap #bossBar {
+  height: 8px !important;
+  border: 1px solid rgba(212, 166, 74, 0.72) !important;
+  background: rgba(14, 9, 7, 0.86) !important;
+}
+#bossWrap #staggerOuter {
+  height: 4px !important;
+  margin-top: 3px !important;
+}
+@media (orientation: landscape) {
+  #bossWrap {
+    position: fixed !important;
+    top: max(4px, env(safe-area-inset-top)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: clamp(165px, 26vw, 240px) !important;
+    max-width: 240px !important;
+    margin: 0 !important;
+    padding: 2px 6px !important;
+    z-index: 20 !important;
+  }
+}
+@media (orientation: portrait) {
+  #bossWrap {
+    width: min(54vw, 200px) !important;
+    max-width: calc(100vw - var(--mm, 84px) - 34px) !important;
+    padding: 2px 4px !important;
+    margin: 0 !important;
+  }
+}
+
+/* ============================================================
+   v31 · NB3 BATTLE MODE MEDALLIONS & WOW 9-SLICE MODE TILES
+   ============================================================ */
+#modePicker {
+  background: url('wow/wow-panel.webp') center/256px 256px repeat, #1a1412 !important;
+  border-style: solid !important;
+  border-width: 12px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-frame-9slice.webp') !important;
+  border-image-slice: 112 !important;
+  border-image-width: 16px !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.9) !important;
+  color: var(--wow-parchment) !important;
+}
+#modePicker header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#modeList {
+  gap: 10px !important;
+  padding: 2px;
+}
+#modeList button.mode-tile {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 10px 12px !important;
+  text-align: left !important;
+  background: url('wow/wow-tile-surface.webp') center/256px 256px repeat, #1a130e !important;
+  border-style: solid !important;
+  border-width: 7px !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  border-image-source: url('wow/wow-tile-9slice.webp') !important;
+  border-image-slice: 66 !important;
+  border-image-width: 9px !important;
+  border-image-repeat: round !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.72) !important;
+  cursor: pointer;
+}
+#modeList button.mode-tile:hover {
+  filter: brightness(1.14);
+}
+#modeList button.mode-tile[aria-pressed="true"] {
+  filter: brightness(1.18);
+  box-shadow: 0 0 18px rgba(255, 214, 106, 0.55), 0 8px 20px rgba(0, 0, 0, 0.85) !important;
+}
+#modeList .mode-icon {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#modeList .mode-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+}
+#modeList .mode-meta {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+#modeList .mode-meta strong {
+  font-family: var(--wow-font-display) !important;
+  color: var(--wow-gold-bright) !important;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 3px #000;
+}
+#modeList .mode-meta small {
+  margin: 0 !important;
+  color: var(--wow-parchment-dim) !important;
+  font-size: 12.5px !important;
+  line-height: 1.3;
+}
+
+/* ============================================================
+   v32 · BRAWL STARS-STYLE TWO-PART BATTLEFIELD + MODE TILE
+   ============================================================ */
+.lobby-layout .bottom .map-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  align-items: stretch;
+}
+.lobby-layout .bottom .map-split .map {
+  min-width: 0 !important;
+  padding: 6px 9px !important;
+  gap: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+.lobby-layout .bottom .map-split .map > span {
+  min-width: 0;
+  flex: 1;
+}
+.lobby-layout .bottom .map-split .part-kicker {
+  display: block;
+  font-size: 10px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--wow-gold-dim) !important;
+  margin: 0 0 1px !important;
+}
+.lobby-layout .bottom .map-split b {
+  font-size: 15px !important;
+  color: var(--wow-gold-bright) !important;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lobby-layout .bottom .map-split i.nb3-ico {
+  width: 40px !important;
+  height: 40px !important;
+  flex: 0 0 40px !important;
+}
+.lobby-layout.tall .bottom .map-split {
+  grid-column: 1 / -1;
+}
+.lobby-layout.tall .bottom .map-split i.nb3-ico {
+  width: 34px !important;
+  height: 34px !important;
+  flex: 0 0 34px !important;
+}
+.lobby-layout.tall .bottom .map-split b {
+  font-size: 14px !important;
 }
