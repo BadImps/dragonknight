@@ -582,7 +582,7 @@ async function loadAllModels() {
     giantCrab: 'GiantTideCrab.glb', darkKnightBoss: 'DreadKnight.glb',
     iceYeti: 'IceYeti.glb',
   }).map(async ([key, filename]) => {
-    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=4'); }
+    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=5'); }
     catch (error) { console.warn('Falling back for ' + filename, error); }
   }));
   // Load lightweight UV-matched PBR reskins for Inferno (wyrm) & Ice dragons reusing AshDragon.glb
@@ -597,8 +597,12 @@ async function loadAllModels() {
     loadSkinTex('models/fantasy/creatures/ash_dragon_ice_emissive.jpg?v=1'),
   ]);
   MODELS.dragonSkins = {
-    wyrm: infAlb ? { map: infAlb, emissiveMap: infEmi, emissive: 0xff8a24, emissiveIntensity: 1.15 } : null,
-    ice:  iceAlb ? { map: iceAlb, emissiveMap: iceEmi, emissive: 0x6ce8ff, emissiveIntensity: 1.05 } : null,
+    dragon: { map: iceAlb, tint: 0xf326ff, emissiveMap: iceEmi, emissive: 0xd975ff },
+    wyrm: { map: infAlb, tint: 0x483031, emissiveMap: infEmi, emissive: 0xff6a24 },
+    sandKing: { map: iceAlb, tint: 0xff5508, emissiveMap: infEmi, emissive: 0xffc24a },
+    storm: { map: iceAlb, tint: 0x1659be, emissiveMap: iceEmi, emissive: 0x42efff },
+    ice: { map: iceAlb, tint: 0xffffff, emissiveMap: iceEmi, emissive: 0x6ce8ff },
+    black: { map: infAlb, tint: 0x110d1b, emissiveMap: infEmi, emissive: 0xff174e },
   };
   // A normal home visit can lead straight to the peaceful Capital. Avoid
   // decoding all of the 2K creature maps just to display that scene.
@@ -696,6 +700,7 @@ function makeCharacter(gltf, targetH, tint, weapon) {
     if (disposed) return;
     disposed = true;
     scene.remove(wrap);mixer.stopAllAction();mixer.uncacheRoot(root);
+    window.KnightGear?.release(root);
     root.getObjectByName('WarbandPortrait')?.geometry.dispose();
     const skins=new Set();
     root.traverse(o=>{if(o.isMesh)o.material.dispose();if(o.isSkinnedMesh)skins.add(o.skeleton);});
@@ -894,9 +899,12 @@ const ENEMY_TYPES = {
 /* Dragon bosses (spawnDragon reads these exact stats). Base health is 30%
    above the original design and attacks hit 12% harder. */
 const DRAGON_TYPES = {
-  dragon: { name: 'Ash Dragon', r: 2.6, hp: 806, speed: 4.0, damage: 28, xp: 120, gold: 80, encounter: 'Boss · Wave 5', weapon: 'Fire breath', role: 'Boss dragon', blurb: 'The ash-scaled dragon of the early waves, breathing cinders over the vale.', swatch: 'linear-gradient(160deg,#ffb08a,#8a3324)' },
-  wyrm:   { name: 'Inferno Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, encounter: 'Boss · Wave 10', weapon: 'Inferno breath', role: 'Boss dragon', blurb: 'The inferno wyrm of the ironworks — larger, faster and far hotter.', swatch: 'linear-gradient(160deg,#ff9a45,#7a1406)' },
-  ice:    { name: 'Ice Dragon', r: 3.0, hp: 1716, speed: 4.0, damage: 32.48, xp: 280, gold: 170, encounter: 'Boss · WinterFell', weapon: 'Frost breath', role: 'Boss dragon', blurb: 'A frostbound dragon of WinterFell, the hardiest boss in the vale.', swatch: 'linear-gradient(160deg,#ffffff,#5f9cc4)' },
+  dragon: { name: 'Arcane Dragon', r: 2.6, hp: 806, speed: 4.0, damage: 28, xp: 120, gold: 80, loot: 'arcane', encounter: 'Boss · Highland Q', weapon: 'Arcane pulse', role: 'Boss dragon', blurb: 'Violet runes blaze across its wings as it gathers power above the highlands.', swatch: 'linear-gradient(160deg,#d975ff,#a047ff)' },
+  wyrm: { name: 'Ash Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, loot: 'ash', encounter: 'Boss · Forged', weapon: 'Ashfall', role: 'Boss dragon', blurb: 'A charcoal-scaled dragon that scatters embers from the furnaces of Forged.', swatch: 'linear-gradient(160deg,#ff6a24,#483031)' },
+  sandKing: { name: 'Sand King Dragon', r: 2.6, hp: 806, speed: 4.0, damage: 28, xp: 120, gold: 80, loot: 'sandKing', encounter: 'Boss · Desert Lands', weapon: 'Dune eruption', role: 'Boss dragon', blurb: 'The king of the dunes raises pillars of sand beneath its prey.', swatch: 'linear-gradient(160deg,#ffc24a,#ffac36)' },
+  storm: { name: 'Storm Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, loot: 'storm', encounter: 'Boss · Stormwall City', weapon: 'Chain lightning', role: 'Boss dragon', blurb: 'Blue scales crackle with lightning as it circles the harbor.', swatch: 'linear-gradient(160deg,#42efff,#1659be)' },
+  ice: { name: 'Ice Dragon', r: 3.0, hp: 1716, speed: 4.0, damage: 32.48, xp: 280, gold: 170, loot: 'ice', encounter: 'Boss · WinterFell', weapon: 'Frost breath', role: 'Boss dragon', blurb: 'A frostbound dragon guarding the mountain passes of WinterFell.', swatch: 'linear-gradient(160deg,#6ce8ff,#ffffff)' },
+  black: { name: 'Black Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, loot: 'black', encounter: 'Boss · Castleville', weapon: 'Shadow rift', role: 'Boss dragon', blurb: 'A black dragon with crimson fissures guards the gates of Castleville.', swatch: 'linear-gradient(160deg,#ff174e,#110d1b)' },
 };
 const MODEL_FILES = {
   knight: 'Knight.glb', silverM: 'Knight.glb', goldenM: 'Knight.glb',
@@ -987,7 +995,7 @@ function buildForgeIndex(loadouts, enemyTypes, dragonTypes, maps, minibossMaps) 
     enemies.push({
       id: kind, name: d.name, role: d.role, blurb: d.blurb,
       boss: true, encounter: d.encounter,
-       modelKey: 'dragon', modelFile: 'Dragon.glb',
+       modelKey: 'ashDragon', modelFile: 'AshDragon.glb',
       weapon: d.weapon, weaponLabel: d.weapon,
       height: null, r: d.r,
       hp: d.hp, speed: d.speed, damage: d.damage, xp: d.xp, gold: d.gold,
@@ -1121,7 +1129,7 @@ function waveScale(){
   return base*(state.mode==='nightmare'?1.8:1)*(1+Math.max(0,state.wave-10)*.08);
 }
 function spawnEnemy(type,warden=false) {
-  if (type === 'dragon' || type === 'wyrm' || type === 'ice') return spawnDragon(type);
+  if (Object.hasOwn(DRAGON_TYPES,type)) return spawnDragon(type);
   const t = ENEMY_TYPES[type];
   const imported = MODELS[t.model];
   const replacement = ['wolf', 'bear', 'orcNew', 'reaverNew'].includes(t.model);
@@ -1199,11 +1207,14 @@ function createDragonModel(kind) {
   const useAsh = !!MODELS.ashDragon;
   const model = useAsh ? MODELS.ashDragon : MODELS.dragonNew;
   if (!model) return DragonFactory.create(kind);
-  const ch = makeCharacter(model, kind === 'wyrm' ? 7.0 : 6, null, null);
+  const ch = makeCharacter(model, DRAGON_TYPES[kind].r > 3 ? 7.0 : 6, null, null);
   const palettes = {
-    dragon: { Main: '#2e292e', Wings: '#181418', Belly: '#5c4b43', Claws: '#0d0b0d' },
-    wyrm: { Main: '#e64c19', Wings: '#85201b', Belly: '#ffd064', Claws: '#361910' },
-    ice: { Main: '#a9cee6', Wings: '#648eae', Belly: '#e3f4ff', Claws: '#283d54' },
+    dragon: { Main: 0xa047ff, Wings: 0xa047ff, Belly: 0xd975ff, Claws: 0x302532 },
+    wyrm: { Main: 0x483031, Wings: 0x483031, Belly: 0xff6a24, Claws: 0x302532 },
+    sandKing: { Main: 0xffac36, Wings: 0xffac36, Belly: 0xffc24a, Claws: 0x302532 },
+    storm: { Main: 0x1659be, Wings: 0x1659be, Belly: 0x42efff, Claws: 0x302532 },
+    ice: { Main: 0xffffff, Wings: 0xffffff, Belly: 0x6ce8ff, Claws: 0x302532 },
+    black: { Main: 0x110d1b, Wings: 0x110d1b, Belly: 0xff174e, Claws: 0x302532 },
   };
   // Apply UV-matched Inferno / Ice dragon PBR reskins when reusing AshDragon.glb
   const skin = useAsh && MODELS.dragonSkins && MODELS.dragonSkins[kind];
@@ -1211,12 +1222,12 @@ function createDragonModel(kind) {
     ch.root.traverse(o => {
       if (o.isMesh && o.material) {
         const m = o.material.clone();
-        m.map = skin.map;
-        m.color.set(0xffffff);
+        m.map = skin.map || m.map;
+        m.color.setHex(skin.tint);
         if (skin.emissiveMap) {
           m.emissiveMap = skin.emissiveMap;
           m.emissive.setHex(skin.emissive);
-          m.emissiveIntensity = skin.emissiveIntensity;
+          m.emissiveIntensity = 1.1;
         }
         m.needsUpdate = true;
         o.material = m;
@@ -1235,14 +1246,14 @@ function createDragonModel(kind) {
         o.material.emissive.set(name === 'Belly' ? '#ff9a24' : '#d8380a').convertSRGBToLinear();
         o.material.emissiveIntensity = name === 'Belly' ? 0.32 : 0.22;
       } else if (kind === 'dragon' && o.material.emissive) {
-        o.material.emissive.set(name === 'Belly' ? '#d9581a' : '#5e2410').convertSRGBToLinear();
+        o.material.emissive.set(name === 'Belly' ? '#d975ff' : '#7020a0').convertSRGBToLinear();
         o.material.emissiveIntensity = name === 'Belly' ? 0.28 : 0.14;
       }
     }
   });
   // Ash Dragon: shrouded in live billowing dark smoke & rising embers ("rose from the ashes").
   let ashDispose = null, ashTick = null;
-  if (kind === 'dragon') {
+  if (kind === 'wyrm') {
     const ashGroup = new THREE.Group();
     const smokeMats = [0x151114, 0x262023, 0x3f383a].map((hex, idx) => new THREE.ShaderMaterial({
       uniforms: { uColor: { value: new THREE.Color(hex) }, uOpacity: { value: 0.62 - idx * 0.1 } },
@@ -1301,9 +1312,13 @@ function createDragonModel(kind) {
     idle:'CharacterArmature|Flying_Idle', attack:'CharacterArmature|Headbutt',
     hit:'CharacterArmature|HitReact', death:'CharacterArmature|Death',
     dash:'CharacterArmature|Fast_Flying'
-  } : useAsh ? {idle:'Dragon_Walk',attack:'Dragon_Attack',attackL:'Dragon_Attack_L',
-    fire:'Dragon_Fire',hit:'Dragon_Hit',death:'Dragon_Death',dash:'Dragon_Run'
-  } : {idle:'Dragon_Flying',attack:'Dragon_Attack',hit:'Dragon_Hit',
+  } : useAsh ? {
+    idle: kind === 'sandKing' ? 'Dragon_Flying' : 'Dragon_Walk',
+    fly: 'Dragon_Flying',
+    attack:'Dragon_Attack',attackL:'Dragon_Attack_L',
+    fire:'Dragon_Fire',hit:'Dragon_Hit',death:'Dragon_Death',
+    dash: kind === 'sandKing' ? 'Dragon_Flying' : 'Dragon_Run'
+  } : {idle:'Dragon_Flying',fly:'Dragon_Flying',attack:'Dragon_Attack',hit:'Dragon_Hit',
     death:'Dragon_Death',dash:'Dragon_Attack2'};
   let remaining=0, pose='idle';
   playAction(ch,clips.idle);
@@ -1314,6 +1329,13 @@ function createDragonModel(kind) {
     pose=name;remaining=duration;
     playAction(ch,clipName,{loop:false,restart:true,fade:.07,speed:action.getClip().duration/duration});
   }
+  function setFlight(active){
+    if(pose==='death')return;
+    const clipName = active ? (clips.fly || clips.idle) : clips.idle;
+    if(!ch.actions[clipName])return;
+    remaining=0; pose=active?'fly':'idle';
+    playAction(ch,clipName,{fade:.14,speed:active?1.25:1});
+  }
   function update(dt){
     ch.mixer.update(dt);
     if(ashTick) ashTick(dt);
@@ -1321,7 +1343,7 @@ function createDragonModel(kind) {
       playAction(ch,clips.idle,{fade:.14});pose='idle';
     }
   }
-  return {group:ch.wrap,update,react,head:ch.root.getObjectByName('Head'),dispose:()=>{if(ashDispose)ashDispose();ch.dispose();},imported:true};
+  return {group:ch.wrap,update,react,setFlight,head:ch.root.getObjectByName('Head'),dispose:()=>{if(ashDispose)ashDispose();ch.dispose();},imported:true};
 }
 function spawnDragon(kind) {
   AudioSys.music('dragon');
@@ -1345,6 +1367,7 @@ function spawnDragon(kind) {
     hitFlash: 0, walkPhase: 0, fireCd: 1.2,
     ...GameProgress.dragonFocus(),
     dash: DIFFICULTY.name === 'Hard' ? GameProgress.createDragonDash() : null,
+    flight: GameProgress.canFlyPhase(kind) ? GameProgress.createFlightPhase() : null,
     kbX: 0, kbZ: 0, dead: false, animTime: 0,
   };
   const scaling = waveScale();
@@ -1777,17 +1800,201 @@ function updateCombat(dt) {
     }
   }
 }
+const aerialStrikes = [];
+const sandstorms = [];
+function clearAerialStrikes() {
+  for (const s of aerialStrikes) {
+    scene.remove(s.group);
+    s.ringGeo.dispose(); s.ringMat.dispose();
+    s.fillGeo.dispose(); s.fillMat.dispose();
+    s.orbGeo.dispose(); s.orbMat.dispose();
+  }
+  aerialStrikes.length = 0;
+  for (const v of sandstorms) {
+    scene.remove(v.group);
+    v.parts.forEach(pt => { pt.geo.dispose(); pt.mat.dispose(); });
+  }
+  sandstorms.length = 0;
+}
+function spawnSandstormVortex(e, radius, speed, life, enraged) {
+  const group = new THREE.Group();
+  const ang = angleTo(e.x, e.z, player.x, player.z);
+  const sx = e.x + Math.sin(ang) * 2.4;
+  const sz = e.z + Math.cos(ang) * 2.4;
+  group.position.set(sx, 0, sz);
+  const parts = [];
+  // Stacked swirling golden-sand vortex funnel rings
+  const layers = 7;
+  for (let i = 0; i < layers; i++) {
+    const frac = i / (layers - 1);
+    const r = radius * (0.42 + frac * 0.72);
+    const geo = new THREE.TorusGeometry(r, 0.22 + frac * 0.14, 8, 22);
+    const mat = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? 0xffc24a : 0xd99136,
+      transparent: true,
+      opacity: 0.78 - frac * 0.22,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = Math.PI / 2;
+    m.position.y = 0.35 + frac * 5.2;
+    group.add(m);
+    parts.push({ geo, mat, mesh: m, spin: (i % 2 === 0 ? 1 : -1) * (5 + i * 1.4), baseR: r, idx: i });
+  }
+  // Base ground warning ring + NB3 rune decal overlay
+  const gGeo = new THREE.RingGeometry(Math.max(0.2, radius - 0.25), radius, 32);
+  const gMat = new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const gRing = new THREE.Mesh(gGeo, gMat);
+  gRing.rotation.x = -Math.PI / 2;
+  gRing.position.y = 0.08;
+  group.add(gRing);
+  parts.push({ geo: gGeo, mat: gMat, mesh: gRing, spin: 0, baseR: radius, idx: -1 });
+  const vRuneTex = getGameVfxTex('vfx-cc0/sand-twirl.webp') || getGameVfxTex('vfx-sandstorm-vortex.webp');
+  if (vRuneTex) {
+    const dGeo = new THREE.PlaneGeometry(radius * 2.1, radius * 2.1);
+    const dMat = new THREE.MeshBasicMaterial({ map: vRuneTex, color: 0xffc24a, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const dMesh = new THREE.Mesh(dGeo, dMat);
+    dMesh.rotation.x = -Math.PI / 2;
+    dMesh.position.y = 0.1;
+    group.add(dMesh);
+    parts.push({ geo: dGeo, mat: dMat, mesh: dMesh, spin: 2.2, baseR: radius, idx: -2 });
+  }
+  const vPlumeTex = getGameVfxTex('vfx-flame-plume.webp');
+  if (vPlumeTex) {
+    for (let k = 0; k < 2; k++) {
+      const pGeo = new THREE.PlaneGeometry(radius * 1.45, 5.2);
+      const pMat = new THREE.MeshBasicMaterial({ map: vPlumeTex, color: k ? 0xd99136 : 0xffd07a, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+      const pMesh = new THREE.Mesh(pGeo, pMat);
+      pMesh.position.y = 2.6;
+      pMesh.rotation.y = k * Math.PI / 2;
+      group.add(pMesh);
+      parts.push({ geo: pGeo, mat: pMat, mesh: pMesh, spin: 4.5, baseR: radius, idx: -3 });
+    }
+  }
+  scene.add(group);
+  const initDmg = Math.max(10, Math.round((e.projectileDamage || e.damage || 28) * (enraged ? 0.9 : 0.7)));
+  const tickDmg = Math.max(2, Math.round((e.damage || 28) * (enraged ? 0.22 : 0.16)));
+  sandstorms.push({ x: sx, z: sz, radius, speed, life, t: 0, initDmg, tickDmg, group, parts, owner: e });
+  AudioSys.bossWarn();
+}
+function updateSandstorms(dt) {
+  for (let i = sandstorms.length - 1; i >= 0; i--) {
+    const v = sandstorms[i];
+    v.t += dt;
+    v.life -= dt;
+    // Gently home toward hero so the vortex actively chases
+    const dx = player.x - v.x, dz = player.z - v.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.2) {
+      v.x += (dx / d) * v.speed * dt;
+      v.z += (dz / d) * v.speed * dt;
+    }
+    v.group.position.set(v.x, 0, v.z);
+    for (const pt of v.parts) {
+      if (pt.idx >= 0) {
+        pt.mesh.rotation.z += pt.spin * dt;
+        const wob = Math.sin(v.t * 9 + pt.idx * 0.9) * 0.22;
+        pt.mesh.position.x = wob;
+        pt.mesh.position.z = Math.cos(v.t * 8 + pt.idx * 0.9) * 0.22;
+      } else if (pt.idx === -2) {
+        pt.mesh.rotation.z -= pt.spin * dt;
+      } else if (pt.idx === -3) {
+        pt.mesh.rotation.y += pt.spin * dt;
+      } else {
+        pt.mat.opacity = 0.55 + 0.3 * Math.sin(v.t * 16);
+      }
+    }
+    if (Math.hypot(player.x - v.x, player.z - v.z) < v.radius + player.r * 0.65) {
+      damagePlayer(v.initDmg);
+      GameProgress.applySandstormHit(player, v.tickDmg);
+      burst(player.x, 1.8, player.z, 0xffc24a, 24, 9);
+      addFloater(player.x, 3.8, player.z, 'SANDSTORM! STAGGERED 3s', '#ffc24a', 23, 'big');
+      shake(0.38);
+      AudioSys.fireball();
+      scene.remove(v.group);
+      v.parts.forEach(pt => { pt.geo.dispose(); pt.mat.dispose(); });
+      sandstorms.splice(i, 1);
+      continue;
+    }
+    if (v.life <= 0) {
+      scene.remove(v.group);
+      v.parts.forEach(pt => { pt.geo.dispose(); pt.mat.dispose(); });
+      sandstorms.splice(i, 1);
+    }
+  }
+}
+function spawnAerialStrike(e, tx, tz, radius, warnTime, enraged) {
+  const isBlack = e.type === 'black';
+  const color = isBlack ? 0xff174e : 0xffc24a;
+  const edgeColor = isBlack ? 0x6b0b2e : 0xff7a1a;
+  const group = new THREE.Group();
+  const x = clamp(tx, -ARENA_R + 2.5, ARENA_R - 2.5);
+  const z = clamp(tz, -ARENA_R + 2.5, ARENA_R - 2.5);
+  group.position.set(x, 0, z);
+  const ringGeo = new THREE.RingGeometry(Math.max(0.2, radius - 0.34), radius, 36);
+  const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.09;
+  group.add(ring);
+  const fillGeo = new THREE.CircleGeometry(radius, 36);
+  const fillMat = new THREE.MeshBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+  const fill = new THREE.Mesh(fillGeo, fillMat);
+  fill.rotation.x = -Math.PI / 2;
+  fill.position.y = 0.07;
+  fill.scale.setScalar(0.05);
+  group.add(fill);
+  const orbGeo = new THREE.SphereGeometry(enraged ? 1.15 : 0.95, 14, 12);
+  const orbMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  const orb = new THREE.Mesh(orbGeo, orbMat);
+  orb.position.y = 22;
+  group.add(orb);
+  scene.add(group);
+  const dmg = (e.projectileDamage || e.damage || 30) * (enraged ? 1.3 : 1.1);
+  aerialStrikes.push({ owner: e, x, z, radius, t: 0, warnTime, dmg, color, group, ringGeo, ringMat, fillGeo, fillMat, fill, orbGeo, orbMat, orb, warned: false });
+  AudioSys.bossWarn();
+}
+function updateAerialStrikes(dt) {
+  for (let i = aerialStrikes.length - 1; i >= 0; i--) {
+    const s = aerialStrikes[i];
+    s.t += dt;
+    const p = Math.min(1, s.t / Math.max(0.15, s.warnTime));
+    s.fill.scale.setScalar(Math.max(0.05, p));
+    s.ringMat.opacity = 0.55 + 0.4 * Math.sin(s.t * 22);
+    // Accelerating drop from sky onto target ring
+    s.orb.position.y = 22 * (1 - p * p);
+    s.orb.scale.setScalar(0.75 + p * 0.65);
+    if (s.t >= s.warnTime) {
+      if (combat?.impact) combat.impact(s.x, 1.1, s.z, s.color, true);
+      if (combat?.decal) combat.decal(s.x, s.z, s.radius, s.color, 2.8, 'scorch');
+      burst(s.x, 0.9, s.z, s.color, 22, 8);
+      AudioSys.fireball();
+      shake(0.32);
+      if (Math.hypot(player.x - s.x, player.z - s.z) < s.radius + player.r) {
+        damagePlayer(s.dmg);
+        if (preferences.damageNumbers) addFloater(player.x, 3.0, player.z, '−' + Math.round(s.dmg), s.owner?.type === 'black' ? '#ff4a7c' : '#ffc24a', 22);
+      }
+      scene.remove(s.group);
+      s.ringGeo.dispose(); s.ringMat.dispose();
+      s.fillGeo.dispose(); s.fillMat.dispose();
+      s.orbGeo.dispose(); s.orbMat.dispose();
+      aerialStrikes.splice(i, 1);
+    }
+  }
+}
 function clearCombat(){
   rush = null;
   chargeCooldown = 0;
   cancelCharge();
   combat.clear();
+  clearAerialStrikes();
   cameraKick.set(0,0,0);
   for(const e of fallenDragons){scene.remove(e.mesh);e.rig.dispose()}
   fallenDragons.length=0;
 }
 function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
-  if(e.dead)return;
+  if(e.dead || (e.flight && e.flight.phase === 'airborne' && !GameProgress.isLowHoverFlight(e.type)))return;
   const boon=window.Boons&&state.runBoons?Boons.summary(state.runBoons):null;
   Lodge.charge((e.boss?5:3)*(player.level>=20?2:1));
   dmg*=state.build.multiplier;
@@ -1838,6 +2045,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
     addFloater(e.x, e.boss ? 4.4 : 3.3, e.z, 'ARMOR SHATTER!', '#e2a8ff', 21, 'big');
   }
   e.hp -= dmg;
+  if (e.boss && e.flight && e.hp > 0) GameProgress.checkFlightSegments(e);
   if(!fromProc && state.build?.lifesteal>0) player.hp=Math.min(player.maxHp,player.hp+dmg*state.build.lifesteal);
   if(!fromProc && state.build?.burn>0) e.burn={dmg:Math.max(e.burn?.dmg||0,state.build.burn),ticks:Math.max(e.burn?.ticks||0,3),next:1};
   e.hitFlash = 0.12;
@@ -1890,6 +2098,9 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
           const ez = clamp(e.z + 2.5, -ARENA_R + 3, ARENA_R - 3);
           spawnEnemy(escortType, ex, ez);
         }
+      }
+      if (e.flight && !e.dead && e.hp > 0) {
+        GameProgress.checkFlightSegments(e);
       }
     } else if (hpRatio <= 0.25 && !e.phase3) {
       e.phase3 = true;
@@ -1948,7 +2159,7 @@ function killEnemy(e) {
   // Rewarding loot system: dragons always drop trophies, elites frequently drop gear,
   // and ordinary foes feed a pity counter so dry streaks always pay out.
   if (state.hero) {
-    const item=Equipment.combatDrop(e.boss ? e.type : e.elite ? 'elite' : e.type, state.hero);
+    const item=Equipment.combatDrop(e.boss ? DRAGON_TYPES[e.type].loot : e.elite ? 'elite' : e.type, state.hero);
     if(item){
       awardGear(item,e.x,e.z);
       state.runDrops=(state.runDrops||0)+1;
@@ -2594,16 +2805,207 @@ const MINI_MOVES = {
   iceYeti: {name:'Glacier Spikes', color:0x8bcaff, range:21, shots:[-.24,0,.24], speed:15, cooldown:8},
   darkKnightBoss: {name:'Eclipse Whirl', color:0xcf79ff, range:8, radius:6.5, cooldown:8},
 };
+function makeWaveGeo(width, height, depth) {
+  // Thick, volumetric closed-solid 3D wave with a rounded bulging front crest & tapered flanks (never paper-thin!)
+  const shape = new THREE.Shape();
+  shape.moveTo(-depth * 0.95, 0);
+  shape.quadraticCurveTo(-depth * 0.25, height * 0.16, depth * 0.12, height * 0.62);
+  shape.bezierCurveTo(depth * 0.34, height * 1.06, depth * 0.88, height * 1.08, depth * 0.92, height * 0.54);
+  shape.bezierCurveTo(depth * 0.94, height * 0.22, depth * 0.66, 0, depth * 0.42, 0);
+  shape.lineTo(-depth * 0.95, 0);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: width,
+    bevelEnabled: true,
+    bevelThickness: Math.min(height, depth) * 0.22,
+    bevelSize: Math.min(height, depth) * 0.16,
+    bevelSegments: 3,
+    curveSegments: 14,
+  });
+  // Rotate so extruded width runs along X and wave surges forward along +Z
+  geo.rotateY(-Math.PI / 2);
+  geo.translate(width * 0.5, 0, 0);
+  // Subtle curved arc & thicker center bulge for organic mass
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const u = Math.min(1, Math.abs(x) / Math.max(0.01, width * 0.5));
+    const taper = 1 - u * u * 0.38;
+    const bow = Math.cos(u * Math.PI * 0.5) * depth * 0.35;
+    pos.setY(i, Math.max(0, y * taper));
+    pos.setZ(i, z + bow);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+function spawnBossSpellFx(kind, x, z, angle, radius, color) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = angle || 0;
+  const disposables = [];
+  const addMesh = (geo, mat, pos, rot) => {
+    const m = new THREE.Mesh(geo, mat);
+    if (pos) m.position.set(pos[0], pos[1], pos[2]);
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    g.add(m); disposables.push(geo, mat); return m;
+  };
+  let dur = 0.85, onTick = () => {};
+  if (kind === 'stoneTroll') {
+    // Broken earth crater & rising stone slabs — NO fire
+    const crackTex = getGameVfxTex('vfx-cc0/fault-crack.webp');
+    const dirtTex = getGameVfxTex('vfx-cc0/fault-dirt.webp');
+    const ring = addMesh(new THREE.PlaneGeometry(radius * 2.1, radius * 2.1),
+      new THREE.MeshBasicMaterial({ map: crackTex || null, color: 0x5c4a38, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }),
+      [0, 0.08, 0], [-Math.PI / 2, 0, 0]);
+    const slabs = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU, r = radius * (0.45 + (i % 2) * 0.28), h = 0.9 + (i % 3) * 0.45;
+      const m = addMesh(new THREE.BoxGeometry(0.85, h, 0.35),
+        new THREE.MeshToonMaterial({ color: i % 2 ? 0x6e5b49 : 0x9b846b }),
+        [Math.cos(a) * r, h * 0.3, Math.sin(a) * r], [0.35, -a + Math.PI / 2, 0]);
+      Toon.addOutlines?.(m, 0.04);
+      slabs.push({ m, h });
+    }
+    const dust = dirtTex ? addMesh(new THREE.PlaneGeometry(radius * 1.9, radius * 1.9),
+      new THREE.MeshBasicMaterial({ map: dirtTex, color: 0xb8a082, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }),
+      [0, 0.8, 0], [-Math.PI / 2, 0, 0]) : null;
+    dur = 1.05;
+    onTick = p => {
+      const pop = Math.sin(Math.min(1, p * 2.4) * Math.PI / 2) * (1 - Math.max(0, (p - 0.65) / 0.35));
+      slabs.forEach(s => { s.m.position.y = -0.35 + (s.h * 0.7) * pop; });
+      ring.material.opacity = 0.92 * (1 - p * 0.7);
+      if (dust) { dust.scale.setScalar(0.6 + p * 0.8); dust.material.opacity = 0.8 * (1 - p); }
+    };
+  } else if (kind === 'fireGolemBoss') {
+    // Solid volumetric cel-shaded 3D Lava Wave expanding from small near the boss into a wide cone!
+    const magmaTex = getGameVfxTex('vfx-efk/magma.webp', true);
+    const waveGrp = new THREE.Group();
+    g.add(waveGrp);
+    const wave = new THREE.Mesh(makeWaveGeo(6.4, 2.0, 2.6),
+      new THREE.MeshToonMaterial({ map: magmaTex || null, color: 0xff5a18, emissive: 0xd62806, emissiveIntensity: 0.62 }));
+    waveGrp.add(wave); disposables.push(wave.geometry, wave.material);
+    const blobs = [];
+    for (let i = 0; i < 9; i++) {
+      const u = (i / 8) * 2 - 1;
+      const r = 0.58 + (1 - u * u) * 0.34;
+      const bg = new THREE.DodecahedronGeometry(r, 1);
+      const bm = new THREE.MeshToonMaterial({ color: i % 2 ? 0xffa630 : 0xff4510, emissive: 0xff5a10, emissiveIntensity: 0.7 });
+      const b = new THREE.Mesh(bg, bm);
+      b.position.set(u * 2.8, 1.15 * (1 - u * u * 0.35), 1.45 + Math.cos(u * Math.PI * 0.5) * 0.9);
+      waveGrp.add(b); disposables.push(bg, bm);
+      blobs.push({ b, phase: i * 0.7 });
+    }
+    dur = 1.0;
+    onTick = p => {
+      const ease = p * (0.35 + 0.65 * p);
+      waveGrp.position.z = 0.6 + p * 11.8;
+      waveGrp.scale.set(0.22 + p * 1.48, 0.28 + ease * 0.95, 0.35 + p * 0.78);
+      if (magmaTex) magmaTex.offset.y = -p * 1.5;
+      for (const o of blobs) {
+        o.b.rotation.x += 0.14;
+      }
+    };
+  } else if (kind === 'desertWorm') {
+    // Vertical sand burst erupting up from the ground
+    const sandTex = getGameVfxTex('vfx-efk/smoke.webp') || getGameVfxTex('vfx-cc0/sand-burst.webp');
+    const col = addMesh(new THREE.CylinderGeometry(radius * 0.45, radius * 0.18, 4.4, 14, 1, true),
+      new THREE.MeshToonMaterial({ map: sandTex || null, color: 0xecc47e, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false }),
+      [0, 1.8, 0]);
+    const ring = addMesh(new THREE.RingGeometry(radius * 0.35, radius, 24),
+      new THREE.MeshBasicMaterial({ color: 0xd4a459, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }),
+      [0, 0.08, 0], [-Math.PI / 2, 0, 0]);
+    dur = 0.9;
+    onTick = p => {
+      col.scale.set(0.65 + p * 0.7, 0.25 + Math.sin(p * Math.PI) * 1.15, 0.65 + p * 0.7);
+      col.rotation.y = p * 4.5;
+      col.material.opacity = 0.85 * (1 - p);
+      ring.scale.setScalar(0.5 + p * 0.8); ring.material.opacity = 0.8 * (1 - p);
+    };
+  } else if (kind === 'giantCrab') {
+    // Solid volumetric cel-shaded 3D Tidal Wave expanding from small near the boss into a wide cone!
+    const flowTex = getGameVfxTex('vfx-efk/water-flow.webp', true);
+    const wallGrp = new THREE.Group();
+    g.add(wallGrp);
+    const wall = new THREE.Mesh(makeWaveGeo(6.8, 2.35, 2.8),
+      new THREE.MeshToonMaterial({ map: flowTex || null, color: 0x1cb2f5, emissive: 0x0a5394, emissiveIntensity: 0.4, transparent: true, opacity: 0.94 }));
+    wallGrp.add(wall); disposables.push(wall.geometry, wall.material);
+    const foamPuffs = [];
+    for (let i = 0; i < 11; i++) {
+      const u = (i / 10) * 2 - 1;
+      const r = 0.52 + (1 - u * u) * 0.32;
+      const fg = new THREE.IcosahedronGeometry(r, 1);
+      const fm = new THREE.MeshToonMaterial({ color: i % 2 ? 0xe8fbff : 0x8deaff, emissive: 0x268ac4, emissiveIntensity: 0.25 });
+      const f = new THREE.Mesh(fg, fm);
+      f.position.set(u * 3.1, 1.75 * (1 - u * u * 0.35), 1.6 + Math.cos(u * Math.PI * 0.5) * 0.95);
+      wallGrp.add(f); disposables.push(fg, fm);
+      foamPuffs.push({ f, phase: i * 0.6 });
+    }
+    dur = 1.0;
+    onTick = p => {
+      const ease = p * (0.35 + 0.65 * p);
+      wallGrp.position.z = 0.6 + p * 12.0;
+      wallGrp.scale.set(0.22 + p * 1.52, 0.28 + ease * 0.98, 0.35 + p * 0.8);
+      if (flowTex) flowTex.offset.y = -p * 1.8;
+      for (const o of foamPuffs) {
+        o.f.rotation.x += 0.16;
+      }
+    };
+  } else if (kind === 'iceYeti') {
+    // Actual jagged crystalline ice spikes erupting in 3 forward lanes
+    const spikes = [];
+    for (const lane of [-1.2, 0, 1.2]) {
+      for (let j = 0; j < 4; j++) {
+        const h = 1.2 + j * 0.45;
+        const m = addMesh(new THREE.ConeGeometry(0.34, h, 5),
+          new THREE.MeshToonMaterial({ color: j % 2 ? 0xc2f0ff : 0x64ccff, emissive: 0x1a5f99, emissiveIntensity: 0.35, transparent: true, opacity: 0.94 }),
+          [lane * (0.7 + j * 0.3), h * 0.5, 2.0 + j * 2.4], [0.18, 0, -lane * 0.12]);
+        Toon.addOutlines?.(m, 0.035);
+        spikes.push({ m, h, j });
+      }
+    }
+    dur = 0.95;
+    onTick = p => {
+      for (const s of spikes) {
+        const k = Math.max(0.01, Math.min(1, (p - s.j * 0.1) / 0.25)) * (p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1);
+        s.m.scale.set(1, k, 1); s.m.position.y = s.h * 0.5 * k;
+      }
+    };
+  } else {
+    const ecTex = getGameVfxTex('vfx-cc0/eclipse-ring.webp');
+    const ring = addMesh(new THREE.PlaneGeometry(radius * 2.2, radius * 2.2),
+      new THREE.MeshBasicMaterial({ map: ecTex || null, color: color || 0xcf79ff, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+      [0, 0.12, 0], [-Math.PI / 2, 0, 0]);
+    dur = 0.75;
+    onTick = p => { ring.scale.setScalar(0.3 + p * 0.95); ring.rotation.z = p * 3.5; ring.material.opacity = 0.92 * (1 - p); };
+  }
+  scene.add(g);
+  let t = 0;
+  const step = () => {
+    t += 0.016;
+    const p = Math.min(1, t / dur);
+    onTick(p);
+    if (p < 1) requestAnimationFrame(step);
+    else { scene.remove(g); disposables.forEach(d => d.dispose?.()); }
+  };
+  requestAnimationFrame(step);
+}
 function releaseSpecial(e){
   const move=e.special;
   if(move.radius){
-    burst(move.x,.4,move.z,move.color,28,8);
-    combat.impact(move.x,.4,move.z,move.color,true);
-    combat.decal?.(move.x,move.z,move.radius,move.color,.65,'scorch');
+    spawnBossSpellFx(e.type, move.x, move.z, e.attackAngle, move.radius, move.color);
+    if (e.type !== 'stoneTroll') {
+      burst(move.x,.4,move.z,move.color,24,8);
+      combat.impact(move.x,.4,move.z,move.color,true);
+    } else {
+      burst(move.x,.4,move.z,0x8f7a64,18,6);
+    }
+    combat.decal?.(move.x,move.z,move.radius,e.type==='stoneTroll'?0x5c4a38:move.color,.65,'scorch');
     if(Math.hypot(player.x-move.x,player.z-move.z)<=move.radius+player.r &&
         currentMap.navigation.clear(move,player))damagePlayer(e.damage*1.2);
     shake(.25);
     return;
+  }
+  if (e.type === 'fireGolemBoss' || e.type === 'giantCrab' || e.type === 'iceYeti') {
+    spawnBossSpellFx(e.type, e.x, e.z, e.attackAngle, 5.5, move.color);
   }
   for(const offset of move.shots){
     const angle=e.attackAngle+offset,dx=Math.sin(angle),dz=Math.cos(angle);
@@ -2653,12 +3055,13 @@ function updateMiniboss(e,dt,d,ang,visible){
 }
 
 function fireFireball(e, ang, countFocus=true) {
-  const isWyrm = e.type === 'wyrm', isIce = e.type === 'ice', isAsh = e.type === 'dragon';
+  const isWyrm = ['wyrm','storm','black'].includes(e.type), isIce = e.type === 'ice', isAsh = e.type === 'wyrm';
+  const hue=CombatFX.element(e.type);
   const m = isIce
     ? makeIceShardCluster(1.22)
     : isAsh
     ? makeAshSmokeOrb(1.24)
-    : makeFireOrb(0xfff0a8, 0xff5414, 0xff1c08, isWyrm ? 1.55 : 1.18, bossShotGeo[e.type] || fireGeo);
+    : makeFireOrb(0xfff6e6, hue, hue, isWyrm ? 1.55 : 1.18, bossShotGeo[e.type] || fireGeo);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)));
   const speed = (isWyrm ? 17 : isIce ? 15 : 13)*(e.timedRage?1.25:1);
   m.position.set(e.x + Math.sin(ang) * 2, 3.2, e.z + Math.cos(ang) * 2);
@@ -2684,7 +3087,7 @@ const beamUp = new THREE.Vector3(0,1,0);
 const {length:BEAM_LENGTH,duration:BEAM_TIME} = GameProgress.beam;
 function fireFocusBeam(e) {
   const dx=Math.sin(e.beamAngle), dz=Math.cos(e.beamAngle);
-  const color = e.type==='ice' ? 0x9ce8ff : e.type==='wyrm' ? 0xffb14b : 0xff7a3c;
+  const color = CombatFX.element(e.type);
   const beamTex = getGameVfxTex('vfx-energy-beam.webp', true);
   const makeHyperMat = (col, op, spd) => (beamTex && THREE.ShaderMaterial) ? new THREE.ShaderMaterial({
     uniforms: { uMap: { value: beamTex }, uColor: { value: new THREE.Color(col) }, uOpacity: { value: op }, uTime: { value: 0 }, uSpeed: { value: spd } },
@@ -3791,7 +4194,20 @@ function update(dt) {
     player.strikeTime -= dt;
     if (player.strikeTime <= 0) performPlayerStrike();
   }
-  if(preferences.autoAttack && !charge && !rush && !state.town && !state.shop && !interior.active &&
+  if (player.staggerTimer > 0 || player.sandstormDot) {
+    const dotHits = GameProgress.tickSandstormDot(player, dt);
+    if (dotHits > 0) {
+      const perHit = player.sandstormDot?.tickDmg || Math.max(2, Math.round(player.maxHp * 0.01));
+      const total = perHit * dotHits;
+      const oldInv = player.invuln;
+      player.invuln = 0;
+      damagePlayer(total);
+      player.invuln = oldInv;
+      if (preferences.damageNumbers) addFloater(player.x + rand(-0.6, 0.6), 2.8 + rand(0, 0.5), player.z, '−' + total, '#ffcf66', 15);
+      burst(player.x, 1.4, player.z, 0xffc24a, 2, 4);
+    }
+  }
+  if(preferences.autoAttack && !player.staggerTimer && !charge && !rush && !state.town && !state.shop && !interior.active &&
       player.hp>0 && !player.attackCd && !player.dashTime && ability?.id!=='auricf' && !document.hidden){
     const angle=combatTarget(preferences.autoAim);
     if(angle!==null){
@@ -3820,7 +4236,7 @@ function update(dt) {
   }
   if (abilityState.breakDefence > 0) abilityState.breakDefence = Math.max(0, abilityState.breakDefence - dt);
 
-  const mv = state.shop || globalThis.Hometown?.busy || globalThis.TownLife?.busy || globalThis.FieldUI?.busy ? { x: 0, z: 0, active: false } : moveInput();
+  const mv = (player.staggerTimer > 0) || state.shop || globalThis.Hometown?.busy || globalThis.TownLife?.busy || globalThis.FieldUI?.busy ? { x: 0, z: 0, active: false } : moveInput();
   if(state.town)FieldUI.tick(dt,player,mv.active,interior.active);
   if(state.town&&!currentMap.capital){
     const available=!interior.active&&!journal.open&&!state.shop&&!globalThis.Hometown?.busy&&!globalThis.TownLife?.busy&&!globalThis.FieldUI?.busy;
@@ -3986,6 +4402,81 @@ function update(dt) {
       continue;
     }
     if (e.boss) {
+      // Sand King (low-hover targetable Sandstorm vortices) & Black Dragon (off-screen airborne barrage)
+      const flight = e.flight;
+      if (flight && e.focusPhase === 'idle' && !e.staggered) {
+        const fe = GameProgress.tickFlightPhase(e, dt);
+        const lowHover = GameProgress.isLowHoverFlight(e.type);
+        if (fe?.event === 'takeoff') {
+          e.charging = false; e.beamWarned = false;
+          if (e.dash) e.dash.phase = 'waiting';
+          e.rig.setFlight?.(true);
+          AudioSys.bossWarn();
+          addFloater(e.x, 4.6, e.z, lowHover ? 'SANDSTORM FLIGHT!' : (fe.enraged ? 'ENRAGED FLIGHT!' : 'TAKING FLIGHT!'), e.type === 'black' ? '#ff4a7c' : '#ffc24a', 24, 'big');
+        } else if (fe?.event === 'airborne') {
+          if (lowHover) {
+            e.mesh.visible = true;
+            addFloater(e.x, 4.8, e.z, fe.enraged ? 'ENRAGED SANDSTORMS!' : 'SANDSTORM VORTEX!', '#ffc24a', 22, 'big');
+          } else {
+            e.mesh.visible = false;
+            addFloater(player.x, 3.8, player.z, fe.enraged ? 'ENRAGED BARRAGE · DODGE!' : 'AERIAL ATTACKS · DODGE!', '#ff4a7c', 22, 'big');
+          }
+        } else if (fe?.event === 'strike') {
+          if (lowHover) {
+            spawnSandstormVortex(e, fe.radius, fe.speed, fe.life, fe.enraged);
+          } else {
+            const jitter = fe.enraged ? 1.8 : 0.8;
+            spawnAerialStrike(e, player.x + rand(-jitter, jitter), player.z + rand(-jitter, jitter), fe.radius, fe.warnTime, fe.enraged);
+          }
+        } else if (fe?.event === 'landing') {
+          if (!lowHover) {
+            const la = rand(0, TAU), lr = rand(6, 11);
+            flight.landX = clamp(player.x + Math.sin(la) * lr, -ARENA_R + 4, ARENA_R - 4);
+            flight.landZ = clamp(player.z + Math.cos(la) * lr, -ARENA_R + 4, ARENA_R - 4);
+            e.x = flight.landX; e.z = flight.landZ;
+          }
+          e.mesh.visible = true;
+          e.rig.setFlight?.(true);
+        } else if (fe?.event === 'landed') {
+          e.mesh.visible = true;
+          e.rig.setFlight?.(false);
+          e.fireCd = 1.1;
+          burst(e.x, 0.8, e.z, CombatFX.element(e.type), 26, 9);
+          if (combat?.decal) combat.decal(e.x, e.z, 5.2, CombatFX.element(e.type), 3.6, 'scorch');
+          shake(0.42);
+          AudioSys.fireball();
+        }
+        if (flight.phase !== 'ground') {
+          if (lowHover) {
+            // Stay low & visible so hero projectiles can hit Sand King while he hovers!
+            const hoverY = flight.phase === 'takeoff'
+              ? 0.9 + flight.progress * 1.35
+              : flight.phase === 'landing'
+              ? 2.25 - flight.progress * 1.35
+              : 2.25 + Math.sin(state.time * 2.4 + e.bobPhase) * 0.3;
+            e.mesh.visible = true;
+            e.mesh.position.set(e.x, hoverY, e.z);
+            e.mesh.rotation.set(-0.08, ang, Math.sin(state.time * 1.6) * 0.08, 'YXZ');
+            e.rig.update(dt * (fe?.enraged ? 1.45 : 1.15), state.time + e.bobPhase);
+          } else if (flight.phase === 'takeoff') {
+            const p = flight.progress;
+            e.mesh.visible = true;
+            e.mesh.position.set(e.x, 0.9 + p * p * 26, e.z);
+            e.mesh.rotation.set(-0.34 * p, ang, 0, 'YXZ');
+            e.rig.update(dt * (fe?.enraged ? 1.5 : 1.2), state.time + e.bobPhase);
+          } else if (flight.phase === 'airborne') {
+            e.mesh.visible = false;
+          } else if (flight.phase === 'landing') {
+            const p = flight.progress;
+            const y = 26 * (1 - p) * (1 - p) + 0.9;
+            e.mesh.visible = true;
+            e.mesh.position.set(e.x, y, e.z);
+            e.mesh.rotation.set(0.28 * (1 - p), ang, 0, 'YXZ');
+            e.rig.update(dt * 1.25, state.time + e.bobPhase);
+          }
+          continue;
+        }
+      }
       const dash = e.dash;
       const lastPhase=dash?.phase;
       const focusHold=e.focusPhase!=='idle';
@@ -4090,6 +4581,8 @@ function update(dt) {
 
   updateAbility(dt);
   updateProjectiles(dt);
+  updateAerialStrikes(dt);
+  updateSandstorms(dt);
   updateBeams(dt);
   updatePickups(dt);
   updateFloaters(dt);
@@ -4147,7 +4640,7 @@ function updateHUD() {
   if (boss) {
     ui.bossWrap.classList.remove('hidden');
     ui.bossFill.style.width = (clamp(boss.hp / boss.maxHp, 0, 1) * 100) + '%';
-    ui.bossName.textContent = boss.name.toUpperCase() + (boss.timedRage?' · ENRAGED':'') + (boss.staggered>0 ? '  [STAGGERED]' : '');
+    ui.bossName.textContent = boss.name.toUpperCase() + (boss.timedRage?' · ENRAGED':'') + (boss.flight && boss.flight.phase !== 'ground' ? ' · AIRBORNE' : '') + (boss.staggered>0 ? '  [STAGGERED]' : '');
     const stagOuter = $('staggerOuter'), stagFill = $('staggerFill');
     if (stagOuter && stagFill) {
       const sv = boss.staggerMax>0 ? clamp((boss.stagger||0)/boss.staggerMax,0,1) : 0;

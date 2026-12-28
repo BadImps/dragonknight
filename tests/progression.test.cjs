@@ -123,3 +123,76 @@ test('hard dragon dash telegraphs, locks target, and draws cooldown from two to 
   assert.equal(dash.phase, 'waiting');
   assert.equal(dash.cooldown, 7);
 });
+
+test('only Sand King and Black Dragon have the aerial flight phase and enraged speeds up strikes', () => {
+  assert.equal(Progress.canFlyPhase('sandKing'), true);
+  assert.equal(Progress.canFlyPhase('black'), true);
+  for (const t of ['dragon', 'wyrm', 'storm', 'ice']) {
+    assert.equal(Progress.canFlyPhase(t), false);
+  }
+  const norm = Progress.flightParams(false);
+  const rage = Progress.flightParams(true);
+  assert.ok(rage.strikes > norm.strikes);
+  assert.ok(rage.interval < norm.interval);
+  assert.ok(rage.warnTime < norm.warnTime);
+
+  const e = { type: 'black', dead: false, timedRage: false, flight: Progress.createFlightPhase(10) };
+  assert.equal(Progress.startFlightPhase(e, false), true);
+  assert.equal(e.flight.phase, 'takeoff');
+  const toAir = Progress.tickFlightPhase(e, norm.takeoff + 0.01);
+  assert.equal(toAir.event, 'airborne');
+  let fired = 0;
+  let landed = false;
+  for (let i = 0; i < 120; i++) {
+    const ev = Progress.tickFlightPhase(e, 0.1);
+    if (ev?.event === 'strike') fired++;
+    if (ev?.event === 'landed') landed = true;
+  }
+  assert.equal(fired, norm.strikes);
+  assert.equal(landed, true);
+  assert.equal(e.flight.phase, 'ground');
+});
+
+test('Sand King hovers low with targetable flight and Sandstorm applies 3s stagger with 20 DoT hits', () => {
+  assert.equal(Progress.isLowHoverFlight('sandKing'), true);
+  assert.equal(Progress.isLowHoverFlight('black'), false);
+  const sn = Progress.sandstormParams(false);
+  const sr = Progress.sandstormParams(true);
+  assert.ok(sr.count > sn.count);
+  assert.ok(sr.speed > sn.speed);
+  assert.ok(sr.interval < sn.interval);
+
+  const hero = { staggerTimer: 0, sandstormDot: null };
+  Progress.applySandstormHit(hero, 5);
+  assert.equal(hero.staggerTimer, 3.0);
+  let totalHits = 0;
+  for (let i = 0; i < 60; i++) {
+    totalHits += Progress.tickSandstormDot(hero, 0.05);
+  }
+  assert.equal(totalHits, 20);
+  assert.equal(hero.staggerTimer, 0);
+  assert.equal(hero.sandstormDot, null);
+});
+
+test('all dragon HP uses 5 segments and depleting each 20% segment queues a flight phase', () => {
+  assert.equal(Progress.DRAGON_HP_SEGMENTS, 5);
+  const e = { type: 'sandKing', dead: false, maxHp: 1000, hp: 1000, timedRage: false, flight: Progress.createFlightPhase() };
+  assert.equal(Progress.checkFlightSegments(e), 0);
+  assert.equal(Progress.tickFlightPhase(e, 1), null);
+  // Drop to 80% HP -> 1st segment depleted -> triggers takeoff
+  e.hp = 800;
+  assert.equal(Progress.checkFlightSegments(e), 1);
+  assert.equal(Progress.checkFlightSegments(e), 0);
+  assert.equal(Progress.tickFlightPhase(e, 0.016).event, 'takeoff');
+  // Big hit drops from 80% to 40% -> queues 2 more segments (60% & 40%)
+  e.hp = 400;
+  assert.equal(Progress.checkFlightSegments(e), 2);
+  assert.equal(e.flight.pendingFlights, 2);
+  // Final drop to 20% -> 4th segment
+  e.hp = 200;
+  assert.equal(Progress.checkFlightSegments(e), 1);
+  assert.equal(e.flight.segmentsDepleted, 4);
+  // Dropping to 0% does not queue a 5th flight (death)
+  e.hp = 0;
+  assert.equal(Progress.checkFlightSegments(e), 0);
+});

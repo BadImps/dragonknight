@@ -44,7 +44,7 @@ window.GameMaps = (() => {
       wall: 0xc9a66b, roof: 0x9c7542, peak: [0xc9a878, 0xe0c493], leaf: [0x4c7a45, 0x5f8c4c, 0x6f9a55],
       water: 0x3a98b8, grassColor: 0x9a9448, grassSpacing: 2, extraGrass: 9000, buildings: 25, trees: 76, style: 'adobe',
       lanes: [28, -25], laneHalf: 1.8, edgeWeather: 'sandstorm',
-      enemies: ['goblin', 'orc', 'sunScorpion', 'brute'], boss: 'dragon',
+      enemies: ['goblin', 'orc', 'sunScorpion', 'brute'], boss: 'sandKing',
       swatch: 'linear-gradient(160deg,#f6dca2,#9a6b2e)'
     },
     {
@@ -56,7 +56,7 @@ window.GameMaps = (() => {
       wall: 0x8c9aa3, roof: 0x4a6072, peak: [0x5b6b78, 0x778893], leaf: [0x3a5c52, 0x476c60, 0x547a6c],
       water: 0x3a7fa8, grassColor: 0x5a7a64, grassSpacing: 1.65, extraGrass: 9000, buildings: 42, trees: 95, style: 'city',
       lanes: [22, -21, 45], laneHalf: 2.4, wallHeight: 8.4,
-      enemies: ['soldier', 'orc', 'tideCrab', 'brute'], boss: 'wyrm',
+      enemies: ['soldier', 'orc', 'tideCrab', 'brute'], boss: 'storm',
       swatch: 'linear-gradient(160deg,#c4d6e4,#3b5265)'
     },
     {
@@ -80,7 +80,7 @@ window.GameMaps = (() => {
       wall: 0x7e7484, roof: 0x3a2e42, peak: [0x4c4454, 0x6b6272], leaf: [0x374a40, 0x455a4c, 0x546858],
       water: 0x4a4a78, grassColor: 0x59664c, grassSpacing: 1.12, extraGrass: 21000, buildings: 36, trees: 160, style: 'gothic',
       lanes: [25, -24], laneHalf: 2.1, wallHeight: 7.2,
-      enemies: ['duskBat', 'soldier', 'brute', 'orc'], boss: 'wyrm',
+      enemies: ['duskBat', 'soldier', 'brute', 'orc'], boss: 'black',
       swatch: 'linear-gradient(160deg,#b9a7c6,#2b2135)'
     }
   ];

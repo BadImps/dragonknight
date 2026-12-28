@@ -122,7 +122,8 @@ window.LobbyStage = (() => {
       return actor;
     }
     function drop(a){
-      stage.remove(a.group);a.label.remove();a.mixer.stopAllAction();a.mixer.uncacheRoot(a.root);
+      window.KnightGear?.release(a.root);
+    stage.remove(a.group);a.label.remove();a.mixer.stopAllAction();a.mixer.uncacheRoot(a.root);
       a.group.traverse(o=>{
         if(o.isMesh)o.material.dispose();
         if(o.isSkinnedMesh)o.skeleton.dispose();
@@ -183,7 +184,7 @@ window.LobbyStage = (() => {
       layout.classList.toggle('packed',next.length>8);
       for(const p of players){
         let a=actorsById.get(p.id);
-        const signature=JSON.stringify([p.loadout,p.look,p.finish,p.bag]);
+        const signature=JSON.stringify([p.loadout,p.look,p.finish,p.spec,p.bag]);
         if(a?.signature!==signature){
           if(a)drop(a);
           a=hero(p);a.signature=signature;actorsById.set(p.id,a);

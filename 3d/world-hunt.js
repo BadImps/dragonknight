@@ -88,7 +88,7 @@ window.HuntUI=(()=>{
       }
       m.visible=active;
       if(active&&m.userData.last){
-        combat.trail({kind:s.enemy?(h.type===2?'ice':'dragon'):'staff',mesh:m,x:s.x,z:s.z,vx:s.x-m.position.x,vz:s.z-m.position.z,r:.36,travelled:2});
+        combat.trail({kind:s.enemy?(h.type===2?'ice':h.type===0?'wyrm':'fire'):'staff',mesh:m,x:s.x,z:s.z,vx:s.x-m.position.x,vz:s.z-m.position.z,r:.36,travelled:2});
       }
       m.position.set(s.x,s.y,s.z);m.userData.last=true;m.rotation.x+=dt*6;
     }

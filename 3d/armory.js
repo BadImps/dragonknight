@@ -130,7 +130,7 @@ window.Armory = (() => {
           affixLines.forEach(line => node(al,'div','arm-affix', line));
         }
         if(gear.trophy(item)){
-          const dragon={dragon:'Ash',wyrm:'Inferno',ice:'Ice'}[item.source];
+          const dragon={dragon:'Ash',wyrm:'Inferno',ice:'Ice',arcane:'Arcane',ash:'Ash',sandKing:'Sand King',storm:'Storm',black:'Black'}[item.source];
           node(detail,'div','arm-compare',`${dragon} Dragon trophy · +1 ${item.slot?'percentage point':'damage'} included`);
         }
         if(!item.worn && old){

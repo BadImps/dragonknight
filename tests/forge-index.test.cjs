@@ -78,7 +78,7 @@ test('no hero in the index uses an enemy skeleton model', () => {
 });
 
 test('Enemy\'s Index lists every enemy and dragon boss with battle stats', () => {
-  assert.equal(index.enemies.length, 24);
+  assert.equal(index.enemies.length, 27);
   for (const enemy of index.enemies) {
     assert.ok(enemy.name, enemy.id + ' has a name');
     assert.ok(enemy.role, enemy.id + ' has a role');
@@ -88,8 +88,8 @@ test('Enemy\'s Index lists every enemy and dragon boss with battle stats', () =>
     assert.ok(enemy.foundIn.length > 0, enemy.id + ' is found somewhere');
   }
   const dragons = index.enemies.filter(e => e.boss);
-  assert.deepEqual([...dragons.map(d => d.name)], ['Ash Dragon', 'Inferno Dragon', 'Ice Dragon']);
-  assert.deepEqual([...dragons.map(d => d.hp)], [806, 1495, 1716]);
+  assert.deepEqual([...dragons.map(d => d.name)], ['Arcane Dragon', 'Ash Dragon', 'Sand King Dragon', 'Storm Dragon', 'Ice Dragon', 'Black Dragon']);
+  assert.deepEqual([...dragons.map(d => d.hp)], [806, 1495, 806, 1495, 1716, 1495]);
   const minibosses = ['stoneTroll','fireGolemBoss','desertWorm','giantCrab','iceYeti','darkKnightBoss'];
   for (const id of minibosses) {
     const e = enemyById(id);
@@ -156,7 +156,21 @@ test('found-in battlefields follow the map enemy palettes', () => {
   }
   assert.deepEqual([...enemyById('bear').foundIn], ['WinterFell']);
   assert.deepEqual([...enemyById('ice').foundIn], ['WinterFell']);
-  assert.deepEqual([...enemyById('dragon').foundIn], ['Highland Q', 'Desert Lands']);
+  const sim = require('../3d/sim/coop.js');
+  const gear = vm.runInNewContext(fs.readFileSync(path.join(root,'3d/equipment.js'),'utf8') + '\nwindow.Equipment', {window:{}});
+  const trophies = new Set();
+  assert.deepEqual([...MAPS.map(m => m.boss)], ['dragon','wyrm','sandKing','storm','ice','black']);
+  for (const map of MAPS) {
+    const boss = enemyById(map.boss);
+    assert.deepEqual([...boss.foundIn], [map.name]);
+    assert.equal(sim.ENEMY_STATS[map.boss].name, boss.name);
+    assert.equal(sim.ENEMY_STATS[map.boss].hp, boss.hp);
+    assert.ok(Progress.fireballDamage(map.boss) > 0);
+    const drop = gear.combatDrop(api.DRAGON_TYPES[map.boss].loot, {}, () => .99);
+    assert.ok(drop && gear.trophy(drop));
+    trophies.add(gear.trophy(drop));
+  }
+  assert.equal(trophies.size, 6);
   assert.ok(enemyById('goblin').foundIn.includes('Highland Q'));
   assert.ok(!enemyById('goblin').foundIn.includes('WinterFell'));
   assert.ok(!enemyById('goblin').foundIn.includes('Forged'));
@@ -165,10 +179,11 @@ test('found-in battlefields follow the map enemy palettes', () => {
 test('dragon stats in the index are the stats spawnDragon actually uses', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(api.DRAGON_TYPES).map(([k, d]) => [k, [d.hp, d.damage, d.xp, d.gold]])),
-    { dragon: [806, 28, 120, 80], wyrm: [1495, 35.84, 250, 150], ice: [1716, 32.48, 280, 170] });
+    { dragon: [806, 28, 120, 80], wyrm: [1495, 35.84, 250, 150], sandKing: [806, 28, 120, 80], storm: [1495, 35.84, 250, 150],
+      ice: [1716, 32.48, 280, 170], black: [1495, 35.84, 250, 150] });
   assert.match(gameSource, /DRAGON_TYPES\[kind\]/, 'spawnDragon reads DRAGON_TYPES');
   assert.equal(api.FORGE_INDEX.heroes.length, 5, 'runtime index is built for the Forge page');
-  assert.equal(api.FORGE_INDEX.enemies.length, 24);
+  assert.equal(api.FORGE_INDEX.enemies.length, 27);
 });
 
 test('Forge page is a two-tab index screen inside the main menu', () => {

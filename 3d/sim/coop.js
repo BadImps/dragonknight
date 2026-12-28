@@ -43,9 +43,12 @@
     wolf:         { hp: 36, speed: 5.2, damage: 7, r: 0.7, xp: 12, gold: 4, name: 'Grey Wolf' },
     alphaWolf:    { hp: 165, speed: 5.6, damage: 20, r: 0.9, xp: 21, gold: 8, name: 'Alpha Grey Wolf' },
     bear:         { hp: 125, speed: 3.0, damage: 17, r: 1.25, xp: 26, gold: 11, name: 'Bear' },
-    dragon:       { hp: 806, speed: 4.0, damage: 28, r: 2.6, xp: 120, gold: 80, name: 'Ash Dragon', boss: true },
-    wyrm:         { hp: 1495, speed: 4.4, damage: 35.84, r: 3.4, xp: 250, gold: 150, name: 'Inferno Dragon', boss: true },
-    ice:          { hp: 1716, speed: 4.0, damage: 32.48, r: 3.0, xp: 280, gold: 170, name: 'Ice Dragon', boss: true },
+    dragon: { name: 'Arcane Dragon', r: 2.6, hp: 806, speed: 4.0, damage: 28, xp: 120, gold: 80, boss: true },
+    wyrm: { name: 'Ash Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, boss: true },
+    sandKing: { name: 'Sand King Dragon', r: 2.6, hp: 806, speed: 4.0, damage: 28, xp: 120, gold: 80, boss: true },
+    storm: { name: 'Storm Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, boss: true },
+    ice: { name: 'Ice Dragon', r: 3.0, hp: 1716, speed: 4.0, damage: 32.48, xp: 280, gold: 170, boss: true },
+    black: { name: 'Black Dragon', r: 3.4, hp: 1495, speed: 4.4, damage: 35.84, xp: 250, gold: 150, boss: true },
   });
   const DEFAULT_MAP = Object.freeze({
     id: 'highland',
@@ -406,7 +409,7 @@
         enemy.facing=Math.atan2(dx,dz);
         enemy.fireCd-=dt*(enemy.timedRage?1.30:1);
         if(sight && distance<40 && enemy.fireCd<=0){
-          const speed=(enemy.type==='wyrm'?17:enemy.type==='ice'?15:13)*(enemy.timedRage?1.25:1);
+          const speed=(['wyrm','storm','black'].includes(enemy.type)?17:enemy.type==='ice'?15:13)*(enemy.timedRage?1.25:1);
           for(const offset of progress().dragonVolley(enemy)){
             const angle=enemy.facing+offset;
             world.fireballs.push({id:world.nextShotId++,type:enemy.type,x:enemy.x,z:enemy.z,

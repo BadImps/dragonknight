@@ -170,6 +170,7 @@ window.CharacterPreview = (() => {
     return {
       root, mixer, width: fitted.max.x - fitted.min.x,
       dispose() {
+        window.KnightGear?.release(root);
         portrait?.geometry.dispose();
         scene.remove(root);
         mixer.stopAllAction();

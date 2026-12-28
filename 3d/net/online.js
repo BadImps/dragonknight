@@ -951,9 +951,12 @@
     wolf: { model: 'wolf', height: 1.15, tint: '#aeb2b8' },
     alphaWolf: { model: 'wolf', height: 1.15 * 1.5, tint: '#8c939d' },
     bear: { model: 'bear', height: 2.05 },
-    dragon: { model: 'dragon', height: 6 },
-    wyrm: { model: 'dragonEvolved', height: 7 },
-    ice: { model: 'dragon', height: 6, tint: '#a9cee6' },
+    dragon: { model: 'dragon', height: 6, tint: '#a047ff', glow: 0xd975ff },
+    wyrm: { model: 'dragon', height: 7, tint: '#483031', glow: 0xff6a24 },
+    sandKing: { model: 'dragon', height: 6, tint: '#ffac36', glow: 0xffc24a },
+    storm: { model: 'dragon', height: 7, tint: '#1659be', glow: 0x42efff },
+    ice: { model: 'dragon', height: 6, tint: '#ffffff', glow: 0x6ce8ff },
+    black: { model: 'dragon', height: 7, tint: '#110d1b', glow: 0xff174e },
   };
   const PLAYER_MODELS = { classic: 'knight', auric: 'barbarian', auricf: 'rogueHooded', scout: 'rogue', sentinel: 'mage' };
   const PLAYER_WEAPONS = { classic: ['1H_Sword', 'Badge_Shield'], auric: ['2H_Axe'], auricf: ['Knife', 'Knife_Offhand'], scout: ['2H_Crossbow'], sentinel: ['2H_Staff'] };
@@ -1013,6 +1016,7 @@
   function removeEntry(entry) {
     if(entry.dispose){entry.dispose();return;}
     entry.beam?.material.dispose();
+    window.KnightGear?.release(entry.root);
     entry.uniformMap?.dispose();
     scene.remove(entry.wrap);
     entry.mixer.stopAllAction();
@@ -1136,6 +1140,12 @@
         const gltf = models[visual.model];
         if (!gltf) continue;
         entry = makeEntry(gltf, visual.height, visual.tint);
+        if(visual.glow)entry.root.traverse(o=>{
+          if(!o.isMesh || !o.material?.emissive)return;
+          o.material.color.set(visual.tint);
+          o.material.emissive.setHex(visual.glow);
+          o.material.emissiveIntensity=.09;
+        });
         enemyEntries.set(enemy.id, entry);
       }
       const dx = enemy.x - entry.lastX, dz = enemy.z - entry.lastZ;

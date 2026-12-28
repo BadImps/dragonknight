@@ -16,7 +16,8 @@ window.CombatFX = (() => {
     pyromancer: 0xff7b3a,
   };
   const specHex = id => SPEC_HEX[id] || gold;
-  const element = type => type === 'ice' ? ice : type === 'wyrm' ? 0xff3830 : fire;
+  const dragonColors={dragon:0xd975ff,wyrm:0xff6a24,sandKing:0xffc24a,storm:0x42efff,ice,black:0xff174e};
+  const element = type => dragonColors[type] ?? fire;
 
   function create(scene, camera) {
     // A single dynamic triangle batch. Reserve space for telegraphs by drawing
@@ -373,7 +374,7 @@ window.CombatFX = (() => {
       const u=p.mesh?.userData||{};
       const cu=p.mesh?.children?.[0]?.userData||{};
       const hasCustom3D=!!(u.orbParts||u.shardParts||u.starParts||u.tipFlare||u.spinArc||cu.orbParts||cu.starParts||cu.shardParts);
-      const isAsh=p.kind==='dragon';
+      const isAsh=p.kind==='wyrm';
       const color=p.color??(isAsh?0x2d2428:p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind));
       // Upgraded 3D projectiles (Ash smoke orb, Inferno/Fire orb, Ice shards, Arcane twin stars)
       // carry their own custom shaders, trails, and embers — only draw a clean floor ring beneath them

@@ -190,7 +190,7 @@
     return along > 0 && along < beam.length && Math.abs(x*dz-z*dx) < beam.radius+radius
       && (!nav || nav.clear(e,target));
   }
-  const fireballDamage = type => ({dragon:18, wyrm:26, ice:23}[type] * 1.12);
+  const fireballDamage = type => ({dragon:18, wyrm:26, sandKing:18, storm:26, ice:23, black:26}[type] * 1.12);
   // Only simulation time advances this clock. Health phases never reset it.
   const rageAfter = 45;
   function tickEnrage(enemy,dt){
@@ -204,11 +204,187 @@
     if(!enemy.timedRage)return enemy.enraged?[-.32,0,.32]:[0];
     switch(enemy.type){
       case 'ice':return [-.42,-.21,0,.21,.42];
+      case 'sandKing':return [-.6,-.3,0,.3,.6];
+      case 'storm':return [-.48,-.16,0,.16,.48];
+      case 'black':return [-.32,0,.32];
       case 'wyrm':return [-.2,0,.2];
       default:return [-.46,0,.46];
     }
   }
-  const api = { tickEnrage, rageAfter, dragonVolley, STAGES, MINIBOSSES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
+  const FLY_PHASE_DRAGONS = ['sandKing', 'black'];
+  const DRAGON_HP_SEGMENTS = 5;
+  const SANDSTORM_DOT = { duration: 3.0, ticks: 20, interval: 3.0 / 20 };
+  function canFlyPhase(type) {
+    return FLY_PHASE_DRAGONS.includes(type);
+  }
+  // Sand King hovers low and remains targetable by hero projectiles during flight.
+  function isLowHoverFlight(type) {
+    return type === 'sandKing';
+  }
+  function createFlightPhase() {
+    return {
+      phase: 'ground',
+      timer: 0,
+      strikesLeft: 0,
+      strikesTotal: 0,
+      strikeCd: 0,
+      warnTime: 1.15,
+      strikeInterval: 1.15,
+      enragedRun: false,
+      progress: 0,
+      landX: 0,
+      landZ: 0,
+      segmentsDepleted: 0,
+      pendingFlights: 0,
+    };
+  }
+  // Checks how many 20% HP segments (out of 5) have newly depleted and queues flight phases.
+  function checkFlightSegments(e) {
+    if (!e || !e.flight || !canFlyPhase(e.type) || e.dead || !(e.maxHp > 0)) return 0;
+    const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    // Clamp to max 4 triggers (at 80%, 60%, 40%, 20% remaining HP; 0% is death)
+    const depleted = Math.min(DRAGON_HP_SEGMENTS - 1, Math.floor((1 - ratio) * DRAGON_HP_SEGMENTS + 1e-9));
+    const newly = depleted - (e.flight.segmentsDepleted || 0);
+    if (newly > 0) {
+      e.flight.segmentsDepleted = depleted;
+      e.flight.pendingFlights = (e.flight.pendingFlights || 0) + newly;
+      return newly;
+    }
+    return 0;
+  }
+  function sandstormParams(enraged) {
+    return enraged
+      ? { count: 4, interval: 1.15, speed: 8.0, radius: 2.5, life: 6.5, takeoff: 0.9, landing: 0.85 }
+      : { count: 2, interval: 1.9, speed: 5.8, radius: 2.3, life: 6.0, takeoff: 1.1, landing: 0.95 };
+  }
+  function flightParams(enraged, type) {
+    if (isLowHoverFlight(type)) {
+      const s = sandstormParams(enraged);
+      return { strikes: s.count, interval: s.interval, warnTime: 0.45, takeoff: s.takeoff, landing: s.landing, radius: s.radius, speed: s.speed, life: s.life };
+    }
+    return enraged
+      ? { strikes: 7, interval: 0.62, warnTime: 0.72, takeoff: 1.05, landing: 0.95, radius: 3.6 }
+      : { strikes: 4, interval: 1.15, warnTime: 1.15, takeoff: 1.35, landing: 1.15, radius: 3.6 };
+  }
+  function startFlightPhase(e, enraged = !!e?.timedRage) {
+    if (!e || !canFlyPhase(e.type) || e.dead) return false;
+    if (!e.flight) e.flight = createFlightPhase();
+    if (e.flight.phase !== 'ground') return false;
+    const p = flightParams(enraged, e.type);
+    e.flight.phase = 'takeoff';
+    e.flight.timer = p.takeoff;
+    e.flight.strikesTotal = p.strikes;
+    e.flight.strikesLeft = p.strikes;
+    e.flight.strikeInterval = p.interval;
+    e.flight.warnTime = p.warnTime;
+    e.flight.strikeCd = 0.25;
+    e.flight.enragedRun = !!enraged;
+    e.flight.progress = 0;
+    return true;
+  }
+  function applySandstormHit(target, hitDamage) {
+    target.staggerTimer = SANDSTORM_DOT.duration;
+    target.sandstormDot = {
+      ticksLeft: SANDSTORM_DOT.ticks,
+      interval: SANDSTORM_DOT.interval,
+      timer: SANDSTORM_DOT.interval,
+      tickDmg: Math.max(1, hitDamage),
+    };
+  }
+  function tickSandstormDot(target, dt) {
+    if (!target) return 0;
+    if (target.staggerTimer > 0) {
+      target.staggerTimer = Math.max(0, target.staggerTimer - dt);
+      if (target.staggerTimer <= 1e-9) target.staggerTimer = 0;
+    }
+    const dot = target.sandstormDot;
+    if (!dot || dot.ticksLeft <= 0) {
+      target.sandstormDot = null;
+      return 0;
+    }
+    let hits = 0;
+    dot.timer -= dt;
+    while (dot.timer <= 1e-9 && dot.ticksLeft > 0) {
+      dot.timer += dot.interval;
+      dot.ticksLeft -= 1;
+      hits += 1;
+    }
+    if (dot.ticksLeft <= 0) target.sandstormDot = null;
+    return hits;
+  }
+  // Returns { event: 'takeoff'|'airborne'|'strike'|'landing'|'landed'|null, warnTime, radius, speed, life, lowHover, enraged }
+  function tickFlightPhase(e, dt) {
+    const f = e && e.flight;
+    if (!f || !canFlyPhase(e.type) || e.dead) return null;
+    const lowHover = isLowHoverFlight(e.type);
+    if (f.phase === 'ground') {
+      if ((f.pendingFlights || 0) > 0) {
+        f.pendingFlights -= 1;
+        startFlightPhase(e, !!e.timedRage);
+        return { event: 'takeoff', lowHover, enraged: f.enragedRun };
+      }
+      return null;
+    }
+    const p = flightParams(f.enragedRun || !!e.timedRage, e.type);
+    if (f.phase === 'takeoff') {
+      f.timer -= dt;
+      f.progress = Math.max(0, Math.min(1, 1 - f.timer / p.takeoff));
+      if (f.timer <= 0) {
+        f.phase = 'airborne';
+        f.progress = 1;
+        f.strikeCd = lowHover ? 0.35 : 0.22;
+        return { event: 'airborne', lowHover, enraged: f.enragedRun };
+      }
+      return null;
+    }
+    if (f.phase === 'airborne') {
+      // Mid-flight enrage immediately escalates remaining cadence
+      if (e.timedRage && !f.enragedRun) {
+        f.enragedRun = true;
+        f.strikeInterval = p.interval;
+        f.warnTime = p.warnTime;
+        f.strikesLeft += 2;
+        f.strikesTotal += 2;
+      }
+      f.strikeCd -= dt;
+      if (f.strikesLeft > 0 && f.strikeCd <= 0) {
+        f.strikesLeft -= 1;
+        f.strikeCd = f.strikeInterval;
+        return {
+          event: 'strike',
+          lowHover,
+          warnTime: f.warnTime,
+          radius: p.radius,
+          speed: p.speed,
+          life: p.life,
+          enraged: f.enragedRun,
+        };
+      }
+      if (f.strikesLeft <= 0 && f.strikeCd <= -(lowHover ? 1.6 : f.warnTime * 0.55)) {
+        f.phase = 'landing';
+        f.timer = p.landing;
+        f.progress = 0;
+        return { event: 'landing', lowHover, enraged: f.enragedRun };
+      }
+      return null;
+    }
+    if (f.phase === 'landing') {
+      f.timer -= dt;
+      f.progress = Math.max(0, Math.min(1, 1 - f.timer / p.landing));
+      if (f.timer <= 0) {
+        f.phase = 'ground';
+        f.timer = f.enragedRun ? 11 : 15;
+        f.progress = 0;
+        return { event: 'landed', lowHover, enraged: f.enragedRun };
+      }
+      return null;
+    }
+    return null;
+  }
+  const api = { tickEnrage, rageAfter, dragonVolley,
+    FLY_PHASE_DRAGONS, DRAGON_HP_SEGMENTS, SANDSTORM_DOT, canFlyPhase, isLowHoverFlight, createFlightPhase, checkFlightSegments, sandstormParams, flightParams, startFlightPhase, tickFlightPhase,
+    applySandstormHit, tickSandstormDot,
+    STAGES, MINIBOSSES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
     beam, dragonFocus, recordFireball, tickFocus, beamHits, fireballDamage,
     waveMultiplier, enemyLevelScale, waveRoster, spawnInterval, createDragonDash, tickDragonDash };
   root.GameProgress = api;

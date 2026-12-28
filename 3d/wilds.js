@@ -10,7 +10,7 @@ const Wilds=(()=>{
   function animateZone(a){
     const {art,kind,r}=a;
     const fire=/Lava|Molten|Inferno|Ashfall/.test(kind);
-    const ice=/Frost|Ice/.test(kind),sand=kind==='Quicksand',bolt=kind==='Lightning';
+    const ice=/Frost|Ice/.test(kind),sand=kind==='Quicksand'||kind==='Dune eruption',bolt=kind==='Lightning'||kind==='Chain lightning';
     const time=state.reduceMotion?0:state.time;
     const active=a.delay<=0,charge=active?1:1-a.delay/a.windup;
     const power=active?Math.min(1,a.life*6):.08+.22*charge;
@@ -379,9 +379,14 @@ const Wilds=(()=>{
       case 'iceStag':case 'ice':cast('Frost',3,1.2,0x8feaff);break;
       case 'duskBat':cast('Soul drain',2.5,1,0xdf6dff);break;
       case 'orc':cast('Blight burst',2.8,.95,0x83ff39);break;
-      case 'dragon':cast('Ashfall',3.6,1.35,0xffbd51,2);break;
+      case 'dragon':cast('Arcane pulse',3.3,1.35,0xd975ff,1);break;
+      case 'sandKing':cast('Dune eruption',3.6,1.35,0xffc24a,2);break;
+      case 'storm':
+        for(let i=-1;i<=1;i++)cast('Chain lightning',2.1,1.05+.2*(i+1),0x42efff,.6,player.x,player.z+i*4);
+        break;
+      case 'black':cast('Shadow rift',3.7,1.5,0xff174e,2);break;
       case 'wyrm':
-        for(let i=-1;i<=1;i++)cast('Inferno',2.4,1.25,0xff5a21,1,player.x+i*4,player.z);
+        for(let i=-1;i<=1;i++)cast('Ashfall',2.4,1.25,0xff5a21,1,player.x+i*4,player.z);
         break;
     }
   }
