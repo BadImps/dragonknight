@@ -156,6 +156,73 @@
       get enabled() { return enabled; } };
   }
 
+  // Identity is a private per-server hero token. Never send it in roster data.
+  function createGuildService(deliver, initial=[], persist=()=>{}){
+    let groups=initial;
+    const groupOf=key=>groups.find(g=>g.members.some(m=>m.key===key));
+    function notify(p,error=''){
+      const g=groupOf(p.guildKey), invite=p.guildInvite;
+      const pending=!g && invite && invite.until>Date.now() && groups.includes(invite.group)
+        && invite.group.members[0].key===invite.leader;
+      deliver(p,{t:'guild',error,group:g?{name:g.name,leader:g.members[0].key===p.guildKey,
+        members:g.members.map(m=>m.name)}:null,invite:pending?invite.group.name:null,
+        eligible:g && g.members[0].key===p.guildKey ? [...p.room.clients.values()]
+          .filter(x=>x.guildKey && !groupOf(x.guildKey)).map(x=>x.id):[]});
+    }
+    return (p,msg)=>{
+      const room=p.room;
+      if(!room || room.clients.get(p.id)!==p)return;
+      if(msg.action==='sync'){
+        if(typeof msg.key!=='string' || !/^[a-f0-9]{32}$/.test(msg.key))return;
+        if(p.guildKey!==msg.key)p.guildInvite=null;
+        p.guildKey=msg.key;
+      }
+      if(!p.guildKey)return;
+      const g=groupOf(p.guildKey), member={key:p.guildKey,name:p.name};
+      const before=groups;
+      switch(msg.action){
+        case 'refresh':return notify(p);
+        case 'sync':break;
+        case 'create':{
+          const name=typeof msg.name==='string'?msg.name.trim():'';
+          if(g || name.length<3 || name.length>24 || groups.some(x=>x.name.toLowerCase()===name.toLowerCase()))
+            return notify(p,'Choose a unique name of 3–24 characters.');
+          groups=[...groups,{name,members:[member]}];break;
+        }
+        case 'invite':{
+          const target=room.clients.get(msg.id);
+          if(!g || g.members[0].key!==p.guildKey || !target?.guildKey || groupOf(target.guildKey) || g.members.length>=10)
+            return notify(p,'Cannot invite this player.');
+          if(target.guildInvite?.until>Date.now() && groups.includes(target.guildInvite.group))
+            return notify(p,'This player has a pending invitation.');
+          target.guildInvite={group:g,leader:p.guildKey,until:Date.now()+120000};
+          notify(target);return notify(p,'Invitation sent.');
+        }
+        case 'decline':p.guildInvite=null;return notify(p);
+        case 'accept':{
+          const i=p.guildInvite;
+          if(g || !i || i.until<=Date.now() || !groups.includes(i.group) || i.group.name!==msg.name ||
+             i.group.members[0].key!==i.leader || i.group.members.length>=10)
+            return notify(p,'Invitation expired or guild full.');
+          groups=groups.map(x=>x===i.group?{...x,members:[...x.members,member]}:x);break;
+        }
+        case 'leave':
+          if(!g)return notify(p);
+          groups=groups.map(x=>x===g?{...x,members:x.members.filter(m=>m.key!==p.guildKey)}:x).filter(x=>x.members.length);break;
+        default:return;
+      }
+      if(groups!==before){
+        try{persist(groups);}catch{groups=before;return notify(p,'Guild could not be saved.');}
+        p.guildInvite=null;
+        for(const x of room.clients.values()){
+          const i=x.guildInvite;
+          if(i && before.includes(i.group))i.group=groups.find(y=>y.name===i.group.name);
+        }
+      }
+      for(const x of room.clients.values())if(x.guildKey)notify(x);
+    };
+  }
+
   function create(options = {}) {
     const Sim = options.sim || root.GameSim;
     const maps = options.maps || root.GameMaps?.MAPS || [];
@@ -179,6 +246,7 @@
     const send = (client, message) => {
       if (client && client.open) transport.send(client.peer || client.id, JSON.stringify(message));
     };
+    const guild = createGuildService(send);
     const rooms = new Map();
     const hub = { rooms, reserveMs: options.reserveMs ?? 30000 };
     const peers = new Map();
@@ -508,6 +576,7 @@
         case 'hero': return changeHero(client, message);
         case 'avatar': if (client.room) receiveAvatar(client.room, client, message); return;
         case 'configure': if (client.room) client.room.configure(client, message); return;
+        case 'guild': return guild(client,message);
         case 'emote': return client.room?.sync.emote(client, message.kind);
         case 'ready': if (client.room) client.room.ready(client, message.value); return;
         case 'start': return client.room?.sync.requestStart(client);
@@ -557,7 +626,7 @@
     return { receive, stop, rooms, hub, Room };
   }
 
-  const api = { create, appearance, receiveAvatar, changeHero, renameHero, createLobbySync };
+  const api = { createGuildService, create, appearance, receiveAvatar, changeHero, renameHero, createLobbySync };
   root.CoopHost = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

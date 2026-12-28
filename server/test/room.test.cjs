@@ -249,3 +249,34 @@ test('a version 2.7 hub portal launches four ready players into a four-seat aren
   const snapshot = await waitFor(boxes[3], message => message.t === 'snap' && message.players.length === 4);
   assert.equal(snapshot.players.length, 4);
 });
+
+test('online guild invitations require consent and transfer leadership',async t=>{
+  const server=createGameServer(),port=await server.listen(0);
+
+  const a=await connect('ws://127.0.0.1:'+port+'/ws'),b=await connect('ws://127.0.0.1:'+port+'/ws');
+  t.after(()=>{a.close();b.close();return server.close();});
+  const qa=inbox(a),qb=inbox(b);
+  const send=(ws,action,data={})=>ws.send(JSON.stringify({t:'guild',action,...data}));
+  for(const [ws,name] of [[a,'Alice'],[b,'Ben']])
+    ws.send(JSON.stringify({t:'join',room:'GILD',name,loadout:'classic'}));
+  await waitFor(qa,m=>m.t==='joined');
+  const {id}=await waitFor(qb,m=>m.t==='joined');
+  send(a,'sync',{key:'a'.repeat(32)});send(b,'sync',{key:'b'.repeat(32)});
+  send(a,'create',{name:'Silver Guard'});
+  await waitFor(qa,m=>m.group?.leader && m.eligible.includes(id));
+  send(b,'accept',{name:'Silver Guard'});
+  await waitFor(qb,m=>m.t==='guild' && m.error && !m.group);
+  send(a,'invite',{id});
+  const invite=await waitFor(qb,m=>m.invite==='Silver Guard');
+  assert.equal(invite.group,null);
+  assert.ok(!JSON.stringify(invite).includes('a'.repeat(32)));
+  qb.length=0;
+  send(b,'decline');await waitFor(qb,m=>m.t==='guild' && !m.invite && !m.group);
+  send(a,'invite',{id});await waitFor(qb,m=>m.invite==='Silver Guard');
+  send(b,'accept',{name:'Silver Guard'});
+  const joined=await waitFor(qb,m=>m.group?.members.length===2);
+  assert.deepEqual(joined.group.members,['Alice','Ben']);
+  assert.equal(joined.group.leader,false);
+  await waitFor(qa,m=>m.group?.members.length===2);
+  send(a,'leave');await waitFor(qb,m=>m.group?.leader);
+});

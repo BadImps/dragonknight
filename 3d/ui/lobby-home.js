@@ -1279,7 +1279,51 @@ window.LobbyHome = (() => {
       shell.append(actCard,foot);
       body.append(shell);
     }
+    function guildChanged(){
+      const tile=$('btn-guild');
+      let badge=tile.querySelector('.new');
+      if(!badge){badge=document.createElement('span');badge.className='new';badge.textContent='1';tile.append(badge);}
+      badge.hidden=!actions.guildState()?.invite;
+      if(dialog.open && body.querySelector('.online-guild'))onlineGuild();
+    }
+    function onlineGuild(){
+      panel('My Guild');
+      const page=document.createElement('section');page.className='guild-page online-guild';body.append(page);
+      const state=actions.guildState(),send=actions.guildAction;
+      function add(tag,text){const el=document.createElement(tag);el.textContent=text;page.append(el);return el;}
+      function action(label,fn){const b=add('button',label);b.onclick=fn;return b;}
+      if(!state)add('p','Waiting for guild support from this host.');
+      else if(state.group){
+        const g=state.group;
+        add('h3',g.name+' · '+g.members.length+' / 10');
+        const list=add('ul','');
+        g.members.forEach((name,i)=>list.append(add('li',name+(i?' · Member':' · Guild Master'))));
+        if(g.leader && g.members.length<10){
+          add('h3','Invite from party');
+          const targets=roster.filter(p=>!p.self && state.eligible.includes(p.id));
+          if(!targets.length)add('p','No eligible players in this room.');
+          for(const p of targets)action('Invite '+p.name,()=>send('invite',{id:p.id}));
+        }
+        const leaveOnline=action('Leave Guild',()=>{
+          leaveOnline.disabled=true;
+          if(g.members.length===1)add('p','Leaving will disband your guild.');
+          else if(g.leader)add('p',g.members[1]+' will become Guild Master.');
+          action('Confirm Leave',()=>send('leave'));action('Cancel',onlineGuild);
+        });
+      }else if(state.invite){
+        add('h3','Invitation from '+state.invite);
+        action('Accept Invitation',()=>send('accept',{name:state.invite}));
+        action('Decline',()=>send('decline'));
+      }else{
+        add('p','Create an online guild or wait for an invitation from your party.');
+        const input=add('input','');input.placeholder='Guild name';input.maxLength=24;input.setAttribute('aria-label','Guild name');
+        action('Create Guild',()=>send('create',{name:input.value}));
+      }
+      if(state?.error)add('p',state.error).setAttribute('role','status');
+      button('Done',()=>dialog.close()).className='done';
+    }
     function guild(){
+      if(actions.guildState){actions.guildAction('refresh');return onlineGuild();}
       panel('My Guild');
       const hero=Warband.selected();
       if(!hero){line('Create a hero to join a guild.');button('My Heroes',()=>{$('btn-new').click()});return;}
@@ -1420,13 +1464,13 @@ window.LobbyHome = (() => {
         const cancelBtn=document.createElement('button');
         cancelBtn.type='button';
         cancelBtn.dataset.cancelSpec=specId;
-        cancelBtn.textContent='Cancel';
+        cancelBtn.textContent='No';
         const closePopup=()=>{if(overlay.remove)overlay.remove();else if(dialog.children){const i=dialog.children.indexOf(overlay);if(i>=0)dialog.children.splice(i,1);}};cancelBtn.onclick=closePopup;
         const confirmBtn=document.createElement('button');
         confirmBtn.type='button';
         confirmBtn.className='done';
         confirmBtn.dataset.confirmSpec=specId;
-        confirmBtn.innerHTML='Pay '+specCostHtml;
+        confirmBtn.textContent='Yes';
         confirmBtn.onclick=()=>{closePopup();applySpecSwitch(specId,statusEl,price);};
         actions.append(cancelBtn,confirmBtn);
         card.append(heading,msg,actions);
@@ -1891,6 +1935,7 @@ window.LobbyHome = (() => {
     $('home-profile').onclick=$('home-inspect').onclick=biography;
     function update(players,id,room){
       roster=players;mapId=id;
+      if(actions.guildState && actions.guildState()?.invite && !$('btn-guild').querySelector('.new'))guildChanged();
       const me=players.find(p=>p.self);
       const hero=Warband.selected(),rank=Warband.rank(hero?.xp);
       const role=(hero?.spec&&window.Chronicle?.specOf?Chronicle.specOf(hero||me.loadout).name:null)||LobbyStage.classes[me.loadout]||'Knight';
@@ -2336,7 +2381,7 @@ window.LobbyHome = (() => {
         launch();
       },6500)};
     }
-    return {update,enterPortal,openArmory:armory,openSkills:()=>skills(),openQuests:()=>quests(0),openHeroes:heroes,openCreateHero:createHeroModal,openMap:openMapPicker,openMode:openModePicker,openParty:partyInfo,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
+    return {guildChanged,update,enterPortal,openArmory:armory,openSkills:()=>skills(),openQuests:()=>quests(0),openHeroes:heroes,openCreateHero:createHeroModal,openMap:openMapPicker,openMode:openModePicker,openParty:partyInfo,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
   }
   return {markup,mount};
 })();

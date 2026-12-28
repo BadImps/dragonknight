@@ -350,6 +350,13 @@ class Room {
 }
 
 function createGameServer(options = {}) {
+  const file=options.guildFile;
+  const guild=require('../3d/net/host.js').createGuildService((p,m)=>send(p.ws,m),
+    file && fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[],groups=>{
+      if(!file)return;
+      fs.writeFileSync(file+'.tmp',JSON.stringify(groups),{mode:0o600});
+      fs.renameSync(file+'.tmp',file);
+    });
   const rooms = new Map();
   const hub = { rooms, reserveMs: options.reserveMs ?? 30000 };
   const apkPath = options.apkPath || path.join(__dirname, '..', 'android', 'build', 'outputs', 'apk', 'release', 'dragonknight-android-release.apk');
@@ -483,6 +490,7 @@ function createGameServer(options = {}) {
       case 'hero': return changeHero(client, message);
       case 'avatar': if (client.room) receiveAvatar(client.room, client, message); return;
       case 'configure': if (client.room) client.room.configure(client, message); return;
+      case 'guild': return guild(client,message);
       case 'emote': return client.room?.sync.emote(client, message.kind);
       case 'ready': if (client.room) client.room.ready(client, message.value); return;
       case 'start': return client.room?.sync.requestStart(client);
@@ -520,7 +528,7 @@ function createGameServer(options = {}) {
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 8787;
-  const server = createGameServer();
+  const server = createGameServer({guildFile:process.env.DK_GUILD_FILE || path.join(require('node:os').homedir(),'.dragonknight-guilds.json')});
   server.listen(port).then(actual => {
     console.log('Dragonknight co-op server on ws://localhost:' + actual + '/ws');
     if (process.env.DK_LAN_DISCOVERY === '0') return;

@@ -268,14 +268,14 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
   assert.equal(ctx.Warband.selected().spec, 'paladin', 'spec must not switch until popup is confirmed');
   const cancelBtn = findAll(dialog, 'button').find(b => b.dataset.cancelSpec === 'darkknight');
-  assert.ok(cancelBtn, 'confirmation popup should render a Cancel button');
+  assert.equal(cancelBtn.textContent, 'No');
   cancelBtn.onclick();
   assert.equal(ctx.GameProgress.read().coins, 10000, 'cancelling must not spend gold');
   assert.equal(ctx.Warband.selected().shards, 120, 'cancelling must not spend shards');
 
   specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
   const confirmBtn = findAll(dialog, 'button').find(b => b.dataset.confirmSpec === 'darkknight');
-  assert.ok(confirmBtn, 'confirmation popup should render a Confirm button');
+  assert.equal(confirmBtn.textContent, 'Yes');
   confirmBtn.onclick();
   assert.equal(ctx.Warband.selected().spec, 'darkknight');
   assert.equal(ctx.GameProgress.read().coins, 0, 'switch deducts 10,000 gold');

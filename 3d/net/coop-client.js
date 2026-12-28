@@ -191,6 +191,7 @@
     client.configure = (mapId, difficulty, mode) => send({ t: 'configure', mapId, difficulty, mode });
     client.chat = (text,party=false) => send({ t: 'chat', text,party });
     client.ready = value => send({ t: 'ready', value });
+    client.guild = (action,data={})=>send({t:"guild",action,...data});
     client.emote = kind => send({ t: 'emote', kind });
     client.start = () => send({ t: 'start' });
     client.setSkies = settings => send({t:'skies',settings});

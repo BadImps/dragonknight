@@ -76,6 +76,15 @@
   }
 
   let client = null;
+  function syncGuild(c,hero=Warband.selected()){
+    const slot='dk3_online_guild_'+c.guildServer+'_'+(hero?.id||'guest');
+    let key=read(slot);
+    if(!key){
+      key=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+      write(slot,key);
+    }
+    c.guild('sync',{key});
+  }
   let roomStage = null, lastLobby = null;
   const heroData = hero => ({
     loadout:hero?.loadout || read('dk3_loadout') || 'classic',
@@ -427,7 +436,13 @@
 
   function wireClient(c) {
     c.on('open', () => setStatus('Connected'));
+    c.on('guild',state=>{
+      if(c!==client)return;
+      c.guildState=state;
+      roomStage?.guildChanged?.();
+    });
     c.on('joined', message => {
+      syncGuild(c);
       clearTimeout(joinTimer);
       stopNearbyScan();
       ui.joinPanel.classList.add('hidden');
@@ -565,8 +580,10 @@
           ui.playerName.value=name;
           return client.rename(name);
         },
+        guildState:()=>client.guildState,
+        guildAction:(action,data)=>client.guild(action,data),
         emote:kind=>client.emote(kind),
-        changeHero:hero=>{client.hero(heroData(hero));sendPortrait(client,hero);}
+        changeHero:hero=>{client.hero(heroData(hero));client.guildState=null;syncGuild(client,hero);sendPortrait(client,hero);}
       });
     }
     const roster=message.players.map(player=>{
@@ -617,6 +634,7 @@
     write('dk3_player_name', ui.playerName.value.trim());
     if (client) client.close();
     const c=client=url==='owner'?CoopClient.createClient({url,WebSocket:OwnerSocket}):connectTo(url);
+    c.guildServer=url;
     wireClient(client);
     ui.joinBtn.disabled = true;
     setStatus('Connecting…');
