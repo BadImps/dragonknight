@@ -45,6 +45,14 @@ window.CapitalErrands=(()=>{
     if(!GameProgress.isUnlocked(w,'stormwall'))return 'Unlock Stormwall City to accept this request.';
     return store(w,id,1);
   }
+  function abandon(id){
+    const w=GameProgress.read(),q=find(id);
+    const n=q&&stage(w,q);
+    if(!n||n>=q.readyAt)return 'Only accepted quests can be abandoned.';
+    const cap={...(w.capital||{})};
+    delete cap[id];
+    return GameProgress.save({...w,capital:cap})?'':'Could not abandon quest.';
+  }
   function advance(id,who){
     const w=GameProgress.read(),q=find(id);
     const n=q&&stage(w,q),step=q?.steps?.[n-1];
@@ -115,5 +123,5 @@ window.CapitalErrands=(()=>{
     hero.bag=draft.bag;
     return '';
   }
-  return {jobs,find,catalog,accept,advance,inspectBridge,claim,stock,gear,trade};
+  return {jobs,find,catalog,accept,abandon,advance,inspectBridge,claim,stock,gear,trade};
 })();

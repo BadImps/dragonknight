@@ -35,6 +35,20 @@ test('turn-ins persist across reload and pay once',()=>{
  assert.equal(w.selected().daily,23);
  assert.equal(g.read().shieldStage,4);
 });
+test('accepted quests can be abandoned and dailyAccepted tracks accepted state',()=>{
+ const {QuestBook:q,Warband:w,GameProgress:g,Chronicle:c}=setup();
+ const hero=w.selected();
+ hero.contracts={};hero.dailyPending=[];w.save(hero);
+ assert.equal(q.accept(hero,'road','highland'),'');
+ assert.equal(q.catalog(w.selected(),'highland').find(x=>x.id==='road').state,'accepted');
+ assert.equal(q.abandon(hero,'road','highland'),'');
+ assert.equal(q.catalog(w.selected(),'highland').find(x=>x.id==='road').state,'available');
+ assert.equal(q.accept(hero,'daily','highland'),'');
+ assert.equal(w.selected().dailyAccepted,c.day());
+ assert.equal(q.catalog(w.selected(),'highland').find(x=>x.id==='daily').state,'accepted');
+ assert.equal(q.abandon(hero,'daily','highland'),'');
+ assert.equal(q.catalog(w.selected(),'highland').find(x=>x.id==='daily').state,'available');
+});
 test('full bag and failed hero save leave Roadwatch claimable',()=>{
  const {QuestBook:q,Warband:w,GameProgress:g,Equipment:e}=setup(),start=g.read().coins;
  const hero=w.selected();hero.bag=Array(e.CAPACITY).fill({});

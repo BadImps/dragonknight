@@ -41,6 +41,23 @@ window.QuestBook=(()=>{
     Object.assign(h,draft);
     return '';
   }
+  function abandon(h,key,map){
+    if(window.CapitalErrands?.find(key))return CapitalErrands.abandon(key);
+    const draft=structuredClone(h),w=GameProgress.read();
+    const offer=catalog(h,map,w).find(q=>q.id===key);
+    if(!offer||offer.state!=='accepted')return 'Only accepted quests can be abandoned.';
+    if(key==='road'){
+      if(draft.contracts) delete draft.contracts[map];
+    }else if(key==='daily'){
+      delete draft.dailyAccepted;
+      if(draft.dailyRun?.day===Chronicle.day()) delete draft.dailyRun;
+    }else if(key==='shield'){
+      return GameProgress.save({...w,shieldStage:0})?'':'Could not abandon quest.';
+    }else return 'Unknown quest.';
+    if(!Warband.save(draft))return 'Could not abandon quest.';
+    Object.assign(h,draft);
+    return '';
+  }
   function rewardFor(key,map,h){
     const job=window.CapitalErrands?.find(key);
     if(job)return {xp:job.reward*2,gold:job.reward,item:null};
@@ -56,7 +73,7 @@ window.QuestBook=(()=>{
     const q=h?.contracts?.[map],today=Chronicle.day();
     return [
       {id:'road',category:'Roadwatch',title:'Keep the road clear',progress:q?.done?'Complete':`${Math.min(8,q?.count||0)} / 8 defeated`,value:Math.min(8,q?.count||0),max:8,state:q?.done?'complete':q?.count>=8?'turn-in':q?'accepted':'available',reward:rewards.road+' gold'},
-      {id:'daily',category:'Daily Dungeon',title:'Clear the Daily Dungeon',progress:h?.daily===today?'Collected':`${Math.min(3,h?.dailyRun?.day===today?h.dailyRun.count:0)} / 3 chambers`,value:h?.daily===today?3:Math.min(3,h?.dailyRun?.day===today?h.dailyRun.count:0),max:3,state:h?.dailyPending?.length?'turn-in':h?.daily===today?'complete':h?.dailyRun?.day===today?'accepted':'available',reward:rewards.daily+' gold'},
+      {id:'daily',category:'Daily Dungeon',title:'Clear the Daily Dungeon',progress:h?.daily===today?'Collected':`${Math.min(3,h?.dailyRun?.day===today?h.dailyRun.count:0)} / 3 chambers`,value:h?.daily===today?3:Math.min(3,h?.dailyRun?.day===today?h.dailyRun.count:0),max:3,state:h?.dailyPending?.length?'turn-in':h?.daily===today?'complete':(h?.dailyAccepted===today||h?.dailyRun?.day===today)?'accepted':'available',reward:rewards.daily+' gold'},
       {id:'shield',category:'Available Quests',title:'A shield for the watch',progress:['Available','Find the merchant','Find Vale','Turn in','Complete'][w.shieldStage||0],value:Math.min(2,Math.max(0,(w.shieldStage||0)-1)),max:2,state:w.shieldStage===3?'turn-in':w.shieldStage>=4?'complete':w.shieldStage?'accepted':'available',reward:rewards.shield+' gold'}
     ].concat((window.CapitalErrands?.catalog(w)||[]).map(q=>({...q,reward:q.reward+' gold'})))
       .filter(q=>q.state!=='available'||available(h,q.id,map));
@@ -98,5 +115,5 @@ window.QuestBook=(()=>{
     }
     host.append(b);update();
   }
-  return {ready,claim,results,catalog,rewardFor,accept,decline,available};
+  return {ready,claim,results,catalog,rewardFor,accept,abandon,decline,available};
 })();

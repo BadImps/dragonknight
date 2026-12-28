@@ -2953,3 +2953,367 @@ button.cal-cell {
 .guild-page ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}
 .guild-page li{padding:10px;border:1px solid #705536;border-radius:5px;background:#211a19}
 .guild-page button{justify-self:start}
+
+/* ============================================================
+   v49 · UNIFIED PAUSE-STYLE SETTINGS WINDOWS
+         Matches .pause-card / #pauseOptions clean single-frame
+         layout with zero nested box-in-box clutter.
+   ============================================================ */
+/* Lobby Settings modal -> sleek Pause-style card */
+.home-dialog[open]:has(.lobby-settings-shell) {
+  width: min(360px, calc(100vw - 16px)) !important;
+  max-width: min(360px, calc(100vw - 16px)) !important;
+  padding: 12px 16px !important;
+  box-sizing: border-box !important;
+}
+.home-dialog[open]:has(.lobby-settings-shell) .home-heading {
+  justify-content: center !important;
+  position: relative !important;
+  padding: 2px 32px 10px !important;
+  border-bottom: 1px solid rgba(158, 115, 48, 0.35) !important;
+  margin-bottom: 10px !important;
+}
+.home-dialog[open]:has(.lobby-settings-shell) .home-heading h2 {
+  font-size: clamp(20px, 5vw, 26px) !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase !important;
+  margin: 0 !important;
+  text-align: center !important;
+}
+.home-dialog[open]:has(.lobby-settings-shell) #home-close {
+  position: absolute !important;
+  right: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+}
+.home-dialog[open]:has(.lobby-settings-shell) .home-body {
+  padding: 0 !important;
+  background: transparent !important;
+}
+.lobby-settings-shell {
+  gap: 8px !important;
+}
+.lobby-settings-card {
+  background: transparent !important;
+  border: 0 !important;
+  border-image: none !important;
+  box-shadow: none !important;
+  padding: 4px 0 8px !important;
+  border-bottom: 1px solid rgba(158, 115, 48, 0.28) !important;
+  gap: 8px !important;
+}
+.lobby-settings-card:last-of-type {
+  border-bottom: 0 !important;
+  padding-bottom: 4px !important;
+}
+.lobby-settings-card h3 {
+  font-size: 10.5px !important;
+  color: var(--wow-gold-dim) !important;
+  border: 0 !important;
+  padding: 0 !important;
+  letter-spacing: 0.16em !important;
+}
+.lobby-settings-fields {
+  grid-template-columns: 1fr !important;
+  gap: 6px !important;
+}
+.lobby-settings-fields label {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  font-size: 13.5px !important;
+  color: var(--wow-parchment) !important;
+}
+.lobby-settings-fields select {
+  width: 148px !important;
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  border-radius: 6px !important;
+}
+.lobby-settings-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+.lobby-settings-actions button {
+  min-height: 40px !important;
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+}
+.lobby-settings-foot {
+  margin-top: 2px !important;
+}
+.lobby-settings-foot button.done {
+  min-height: 42px !important;
+  width: 100% !important;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .home-dialog[open]:has(.lobby-settings-shell) {
+    width: min(560px, calc(100vw - 24px)) !important;
+    max-width: min(560px, calc(100vw - 24px)) !important;
+    padding: 8px 14px !important;
+  }
+  .lobby-settings-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px 16px !important;
+  }
+  .lobby-settings-fields select {
+    width: 126px !important;
+    min-height: 32px !important;
+  }
+}
+
+/* Full Options screen (#screen-settings .settings-card) -> clean Pause-style frame */
+#screen-settings {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+}
+.settings-card {
+  width: min(380px, calc(100vw - 16px)) !important;
+  max-height: calc(100dvh - 16px) !important;
+  padding: 16px 18px !important;
+  overflow-y: auto !important;
+}
+.settings-card .screen-head {
+  text-align: center !important;
+  border-bottom: 1px solid rgba(158, 115, 48, 0.32) !important;
+  padding: 0 0 8px !important;
+  margin-bottom: 4px !important;
+}
+.settings-card .screen-head h2 {
+  font-size: clamp(20px, 5vw, 28px) !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase !important;
+  text-align: center !important;
+}
+.settings-card #settings-form {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 8px !important;
+}
+.settings-card .settings-body {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 8px !important;
+}
+.settings-card .settings-group {
+  display: grid !important;
+  gap: 8px !important;
+}
+/* Flatten nested card boxes into clean Pause-style hairline sections */
+.settings-card .choice-group,
+.settings-card .toggles,
+.settings-card .volume-rows {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(158, 115, 48, 0.25) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 0 8px !important;
+  gap: 6px !important;
+}
+.settings-card .choice-group legend {
+  padding: 0 !important;
+  margin-bottom: 2px !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.14em !important;
+  color: var(--wow-gold-dim) !important;
+}
+.settings-card .toggles {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.settings-card .toggle {
+  min-height: 30px !important;
+  font-size: 13px !important;
+}
+.settings-card .volume-rows .volume {
+  grid-template-columns: 112px minmax(0, 1fr) 40px !important;
+  font-size: 12.5px !important;
+}
+.settings-card .choice {
+  min-height: 34px !important;
+  padding: 5px 8px !important;
+  font-size: 11.5px !important;
+}
+.settings-card #edit-menu-controls {
+  min-height: 38px !important;
+  font-size: 12px !important;
+}
+.settings-card #btn-back,
+.settings-card #btn-start {
+  min-height: 40px !important;
+  font-size: 12.5px !important;
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  .settings-card {
+    width: min(740px, calc(100vw - 20px)) !important;
+    max-height: calc(100dvh - 12px) !important;
+    padding: 10px 16px !important;
+  }
+  .settings-card #settings-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px 14px !important;
+  }
+  .settings-card .screen-head {
+    grid-column: 1 / -1 !important;
+    padding: 0 0 4px !important;
+    margin: 0 !important;
+  }
+  .settings-card .screen-head h2 {
+    font-size: 17px !important;
+  }
+  .settings-card .settings-body {
+    grid-column: 1 / -1 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px 18px !important;
+  }
+  .settings-card .choice-group,
+  .settings-card .toggles,
+  .settings-card .volume-rows {
+    padding: 1px 0 6px !important;
+    gap: 4px !important;
+  }
+  .settings-card .toggle {
+    min-height: 24px !important;
+    font-size: 11.5px !important;
+  }
+  .settings-card .volume-rows .volume {
+    grid-template-columns: 100px minmax(0, 1fr) 36px !important;
+    font-size: 11px !important;
+  }
+  .settings-card .choice {
+    min-height: 28px !important;
+    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+  }
+  .settings-card #edit-menu-controls,
+  .settings-card #btn-back,
+  .settings-card #btn-start {
+    min-height: 34px !important;
+    font-size: 11.5px !important;
+    padding: 4px 10px !important;
+  }
+}
+
+/* ============================================================
+   v50 · NB3 WOW DAILY CALENDAR BOARD & CHESTS +
+         QUEST ACCEPTED / ABANDON / DENY + GREEN TICK
+   ============================================================ */
+.daily-calendar-wrap {
+  background:
+    linear-gradient(180deg, rgba(16, 10, 6, 0.44), rgba(12, 7, 4, 0.56)),
+    url('lobby-assets/calendar/calendar-board.webp?v=2') center/100% 100% no-repeat,
+    url('wow/wow-panel.webp') center/256px 256px repeat,
+    #17110d !important;
+  border: 0 !important;
+  border-image: none !important;
+  border-radius: 6px !important;
+  padding: 28px 26px 22px !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.88) !important;
+}
+.home-head-cal .home-cal-ico {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+}
+.cal-cell .cal-chest {
+  width: 28px !important;
+  height: 26px !important;
+  margin-top: 6px !important;
+  object-fit: contain !important;
+  display: block !important;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.82));
+}
+.cal-cell.is-claimed .cal-chest.is-open {
+  filter: drop-shadow(0 0 6px rgba(255, 214, 102, 0.72)) !important;
+}
+.cal-cell.is-missed .cal-chest.is-locked {
+  filter: grayscale(0.65) brightness(0.72) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)) !important;
+  opacity: 0.78 !important;
+}
+.cal-cell.is-upcoming .cal-chest.is-closed {
+  filter: saturate(1.1) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85)) !important;
+  opacity: 1 !important;
+}
+.cal-cell.is-today .cal-chest.is-closed {
+  filter: drop-shadow(0 0 7px rgba(255, 210, 95, 0.85)) !important;
+}
+@media (max-width: 560px) {
+  .cal-cell .cal-chest {
+    width: 24px !important;
+    height: 22px !important;
+  }
+}
+
+/* 3-button Quest Action row: Accept Quest / Quest Accepted | Abandon Quest | Deny Quest */
+.quest-actions.quest-actions-three {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin-top: 8px !important;
+}
+.quest-actions.quest-actions-three button {
+  min-height: 38px !important;
+  padding: 6px 6px !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+  white-space: normal !important;
+}
+.quest-actions.quest-actions-three button.is-accepted:disabled {
+  background: linear-gradient(180deg, #322f2b, #1d1b18) !important;
+  border-color: #665e54 !important;
+  color: #a49b8e !important;
+  opacity: 0.78 !important;
+  cursor: default !important;
+  box-shadow: none !important;
+}
+.quest-actions.quest-actions-three button.is-abandon:not(:disabled) {
+  color: #ffb8aa !important;
+  border-color: rgba(188, 74, 64, 0.75) !important;
+}
+
+/* Right-hand quest list choice: Title + far-right green tick in line with title */
+.quest-journal-shell .quest-list-choice {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  text-align: left !important;
+  width: 100% !important;
+}
+.quest-journal-shell .quest-choice-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-journal-shell .quest-accepted-tick {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(24, 92, 48, 0.92);
+  border: 1.5px solid #5ee68a;
+  color: #9effbc;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 0 8px rgba(94, 230, 138, 0.45);
+}

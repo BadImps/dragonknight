@@ -766,8 +766,9 @@ window.LobbyHome = (() => {
         const firstDow=new Date(yr,mo,1).getDay();
         const daysInMonth=new Date(yr,mo+1,0).getDate();
         const monthName=now.toLocaleString(undefined,{month:'long',year:'numeric'});
-        const chestClosedSvg=`<svg class="cal-chest" viewBox="0 0 36 30" aria-hidden="true"><rect x="3" y="13" width="30" height="14" rx="2" fill="#5c3519" stroke="#d4a64a" stroke-width="2"/><path d="M3 13 C3 5, 33 5, 33 13 Z" fill="#7a4722" stroke="#f0c869" stroke-width="2"/><line x1="11" y1="7" x2="11" y2="27" stroke="#c99b42" stroke-width="2"/><line x1="25" y1="7" x2="25" y2="27" stroke="#c99b42" stroke-width="2"/><rect x="15" y="11" width="6" height="6" rx="1" fill="#ffe28a" stroke="#4a2e10" stroke-width="1.2"/></svg>`;
-        const chestOpenSvg=`<svg class="cal-chest is-open" viewBox="0 0 36 30" aria-hidden="true"><path d="M4 13 L7 4 L29 4 L32 13 Z" fill="#7a4722" stroke="#f0c869" stroke-width="2"/><ellipse cx="18" cy="14" rx="11" ry="4" fill="#ffe896"/><circle cx="14" cy="12" r="2.2" fill="#ffbe33"/><circle cx="20" cy="11.5" r="2.4" fill="#ffd95a"/><circle cx="17.5" cy="13.5" r="2" fill="#fff1a8"/><rect x="3" y="14" width="30" height="13" rx="2" fill="#5c3519" stroke="#d4a64a" stroke-width="2"/><line x1="11" y1="14" x2="11" y2="27" stroke="#c99b42" stroke-width="2"/><line x1="25" y1="14" x2="25" y2="27" stroke="#c99b42" stroke-width="2"/><rect x="15" y="17" width="6" height="5" rx="1" fill="#ffe28a" stroke="#4a2e10" stroke-width="1.2"/></svg>`;
+        const chestOpenImg=`<img class="cal-chest is-open" src="ui/lobby-assets/calendar/chest-open.webp?v=1" alt="" draggable="false">`;
+        const chestClosedImg=`<img class="cal-chest is-closed" src="ui/lobby-assets/calendar/chest-closed.webp?v=1" alt="" draggable="false">`;
+        const chestLockedImg=`<img class="cal-chest is-locked" src="ui/lobby-assets/calendar/chest-locked.webp?v=1" alt="" draggable="false">`;
         const dailyBox=document.createElement('section');
         dailyBox.className='daily-hub daily-calendar-wrap';
         dailyBox.innerHTML=`<div class="daily-head"><strong>${monthName} · Daily Rewards</strong><small>${streak.claimedToday?'Chest opened today · Streak Day '+streak.currentDay:'Tap today’s chest to open'}</small></div><div class="cal-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="cal-grid"></div><div class="cal-tooltip" role="status" aria-live="polite" hidden></div>`;
@@ -801,6 +802,7 @@ window.LobbyHome = (() => {
         const doClaim=(btnEl)=>{
           const res=DailyRewards.claimStreak(h);
           if(!res.ok){showTip(res.error,'missed',btnEl);return;}
+          home.querySelectorAll('.home-head-cal .quest-notice-dot').forEach(n=>n.remove());
           if(!online)actions.refresh?.();
           quests(tab,true);
         };
@@ -829,15 +831,9 @@ window.LobbyHome = (() => {
             }
           }
           cell.className=cls;
-          cell.innerHTML=`<span class="cal-num">${dayNum}</span>${isClaimed?chestOpenSvg:chestClosedSvg}`;
+          cell.innerHTML=`<span class="cal-num">${dayNum}</span>${isClaimed?chestOpenImg:isMissed?chestLockedImg:chestClosedImg}`;
           calGrid.append(cell);
         }
-        const closeCalBtn=document.createElement('button');
-        closeCalBtn.type='button';
-        closeCalBtn.className='done daily-claim';
-        closeCalBtn.textContent='Close Calendar → Quests';
-        closeCalBtn.onclick=goJournal;
-        dailyBox.append(closeCalBtn);
         body.append(dailyBox);
         return;
       }
@@ -851,9 +847,11 @@ window.LobbyHome = (() => {
           calIconBtn.className='home-head-cal';
           calIconBtn.setAttribute('aria-label','Daily Reward Calendar');
           calIconBtn.title='Daily Reward Calendar';
-          calIconBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="8" y="14" width="3" height="3" fill="currentColor" stroke="none"/><rect x="13" y="14" width="3" height="3" fill="currentColor" stroke="none"/></svg>';
+          calIconBtn.innerHTML='<img class="home-cal-ico" src="ui/lobby-assets/calendar/calendar-icon.webp?v=1" alt="" draggable="false">';
           calIconBtn.onclick=()=>quests(tab,true);
-          if(!DailyRewards.streakStatus().claimedToday){
+          const todayLocalKey=DailyRewards.dateKey?DailyRewards.dateKey():'';
+          const chestOpenedToday=DailyRewards.streakStatus().claimedToday||(todayLocalKey&&DailyRewards.isDateClaimed?.(todayLocalKey));
+          if(!chestOpenedToday){
             const dot=document.createElement('span');dot.className='quest-notice-dot';
             dot.setAttribute('aria-label','Chest available');calIconBtn.append(dot);
           }
@@ -869,7 +867,9 @@ window.LobbyHome = (() => {
       notices.mark?.(tab);
       const remaining=questNotices(h,mapId);
       const questDot=$('btn-quests')?.querySelector('.new');
-      if(questDot)questDot.hidden=!(window.DailyRewards&&!DailyRewards.streakStatus().claimedToday||
+      const qTodayKey=window.DailyRewards?.dateKey?DailyRewards.dateKey():'';
+      const qChestAvail=!!window.DailyRewards&&!(DailyRewards.streakStatus().claimedToday||(qTodayKey&&DailyRewards.isDateClaimed?.(qTodayKey)));
+      if(questDot)questDot.hidden=!(qChestAvail||
         ready.length||bountyReady||remaining.daily||remaining.road||remaining.bounties);
 
       const qShell=document.createElement('div');
@@ -1214,18 +1214,43 @@ window.LobbyHome = (() => {
           }
           details.append(title,status,desc,objective,status.cloneNode(true),rewards);
           const offer=QuestBook.catalog(h,mapId).find(q=>q.id===key);
-          if(offer?.state==='available'){
-            const controls=document.createElement('div');controls.className='quest-actions';
-            for(const [label,fn] of [['Accept Quest',QuestBook.accept],['Decline Quest',QuestBook.decline]]){
-              const btn=document.createElement('button');btn.type='button';btn.textContent=label;
-              btn.onclick=()=>{
-                const error=fn(h,key,mapId);
-                if(error){status.textContent=error;return;}
-                if(!online)actions.refresh();
-                quests(tab,false);
-              };
-              controls.append(btn);
-            }
+          if(offer?.state==='available'||offer?.state==='accepted'){
+            const isAccepted=offer.state==='accepted';
+            const controls=document.createElement('div');controls.className='quest-actions quest-actions-three';
+            const acceptBtn=document.createElement('button');acceptBtn.type='button';
+            acceptBtn.dataset.questAction='accept';
+            acceptBtn.textContent=isAccepted?'Quest Accepted':'Accept Quest';
+            acceptBtn.disabled=isAccepted;
+            if(isAccepted) acceptBtn.classList.add('is-accepted');
+            else acceptBtn.classList.add('done');
+            acceptBtn.onclick=()=>{
+              const error=QuestBook.accept(h,key,mapId);
+              if(error){status.textContent=error;return;}
+              if(!online)actions.refresh();
+              quests(tab,false);
+            };
+            const abandonBtn=document.createElement('button');abandonBtn.type='button';
+            abandonBtn.dataset.questAction='abandon';
+            abandonBtn.textContent='Abandon Quest';
+            abandonBtn.disabled=!isAccepted;
+            if(isAccepted) abandonBtn.classList.add('is-abandon');
+            abandonBtn.onclick=()=>{
+              const error=QuestBook.abandon(h,key,mapId);
+              if(error){status.textContent=error;return;}
+              if(!online)actions.refresh();
+              quests(tab,false);
+            };
+            const denyBtn=document.createElement('button');denyBtn.type='button';
+            denyBtn.dataset.questAction='deny';
+            denyBtn.textContent='Deny Quest';
+            denyBtn.disabled=isAccepted;
+            denyBtn.onclick=()=>{
+              const error=QuestBook.decline(h,key,mapId);
+              if(error){status.textContent=error;return;}
+              if(!online)actions.refresh();
+              quests(tab,false);
+            };
+            controls.append(acceptBtn,abandonBtn,denyBtn);
             details.append(controls);
           }else{
             const action=card.querySelector('button');
@@ -1233,8 +1258,22 @@ window.LobbyHome = (() => {
           }
         }
         for(const card of cards){
-          const b=document.createElement('button');b.type='button';b.className='quest-list-choice';
-          b.textContent=card.querySelector('strong').textContent;
+          const key=questKey(card);
+          const offer=catalog.find(q=>q.id===key);
+          const accepted=offer?.state==='accepted'||offer?.state==='turn-in';
+          const b=document.createElement('button');b.type='button';
+          b.className='quest-list-choice'+(accepted?' is-accepted':'');
+          const titleSpan=document.createElement('span');
+          titleSpan.className='quest-choice-title';
+          titleSpan.textContent=card.querySelector('strong').textContent;
+          b.append(titleSpan);
+          if(accepted){
+            const tick=document.createElement('span');
+            tick.className='quest-accepted-tick';
+            tick.setAttribute('aria-label','Accepted');
+            tick.textContent='✓';
+            b.append(tick);
+          }
           b.onclick=()=>select(card,b);
           available.append(b);
           if(available.children.length===1)select(card,b);
@@ -1977,7 +2016,8 @@ window.LobbyHome = (() => {
       }
 
       const notices=questNotices(hero,id);
-      const chest=!!window.DailyRewards&&!DailyRewards.streakStatus().claimedToday;
+      const uTodayKey=window.DailyRewards?.dateKey?DailyRewards.dateKey():'';
+      const chest=!!window.DailyRewards&&!(DailyRewards.streakStatus().claimedToday||(uTodayKey&&DailyRewards.isDateClaimed?.(uTodayKey)));
       const questReady=QuestBook.ready(hero,id).length+(window.DailyRewards?DailyRewards.readyCount():0);
       const questDot=$('btn-quests').querySelector('.new');
       if(questDot){

@@ -11,6 +11,19 @@ This roadmap returns to the six major improvement tracks: homepage, multiplayer,
 | 5 | World | 3.0 persistent world work in progress |
 | 6 | Game quality | Touch customization and automatic performance scaling shipped; graphics options, cloud recovery, and audio upgrades planned |
 
+## Player engagement priorities
+
+Use these phases to prioritize work across the six tracks. Each phase starts with a small playable feature that can be tested independently.
+
+1. **First session.** Give a new hero one goal in the first battle. Make hits easier to read, reveal the first earned item, and guide the player through equipping it. Check whether a newcomer can finish without help.
+2. **Reasons to return.** Award an achievement and an equippable title for the first milestone. Add a weekly Tower of Trials challenge with a visible reward and saved progress.
+3. **Dragon Bond.** Let players earn an egg, hatch a companion and unlock its first ability. Expand growth through young, adult and ancient stages after testing the hatchling experience.
+4. **Shared goals.** Start with a guild objective that counts each member’s contribution once. Build toward cooperative bosses and rotating world events.
+
+### Review between phases
+
+Compare each phase with the previous build using tutorial completion among new players, the last step reached before an early exit, and the share of new players who return the next day. Record the build, observation period, sample size and missing data. Use playtest observations when metrics are unavailable. Prioritize fixing the largest observed obstacle before expanding the next phase.
+
 ## Release sequence
 
 | Version | Milestone | Status |
