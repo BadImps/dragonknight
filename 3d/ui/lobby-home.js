@@ -1123,24 +1123,59 @@ window.LobbyHome = (() => {
       }
     }
     function settings(){
-      panel('Lobby settings');
+      panel('Settings');
+      const shell=document.createElement('section');
+      shell.className='lobby-settings-shell';
+
+      const atmoCard=document.createElement('div');
+      atmoCard.className='lobby-settings-card';
+      const atmoTitle=document.createElement('h3');
+      atmoTitle.textContent='Atmosphere';
+      atmoCard.append(atmoTitle);
+      const atmoGrid=document.createElement('div');
+      atmoGrid.className='lobby-settings-fields';
       function choice(text,values,current,fn){
         const label=document.createElement('label'),select=document.createElement('select');
-        label.textContent=text;
+        const cap=document.createElement('span');cap.textContent=text;
         for(const value of values)select.add(new Option(value,value));
         select.value=current;select.onchange=()=>fn(select.value);
-        label.append(select);body.append(label);
+        label.append(cap,select);atmoGrid.append(label);
       }
       choice('Time of day',Object.keys(LobbyStage.hours),stage.state.time,v=>stage.atmosphere(v,stage.state.weather));
       choice('Weather',LobbyStage.weather,stage.state.weather,v=>stage.atmosphere(stage.state.time,v));
-      if(actions.options)button('Game options',()=>{dialog.close();actions.options()});
-      if(!online)button('Check for updates',()=>{
+      atmoCard.append(atmoGrid);
+
+      const actCard=document.createElement('div');
+      actCard.className='lobby-settings-card';
+      const actTitle=document.createElement('h3');
+      actTitle.textContent='Game & System';
+      actCard.append(actTitle);
+      const actGrid=document.createElement('div');
+      actGrid.className='lobby-settings-actions';
+      function addAction(text,fn,cls=''){
+        const b=document.createElement('button');
+        b.type='button';b.textContent=text;
+        if(cls)b.className=cls;
+        b.onclick=fn;actGrid.append(b);return b;
+      }
+      if(actions.options)addAction('Game options',()=>{dialog.close();actions.options();});
+      if(!online)addAction('Check for updates',()=>{
         if(window.DragonknightNative?.checkForUpdates){document.getElementById('updateStatus').textContent='Checking the latest GitHub release…';document.getElementById('checkUpdatesBtn').click();}
         else window.open('https://github.com/BadImps/dragonknight/releases/latest','_blank','noopener');
       });
-      if(actions.quit)button('Quit game',()=>{dialog.close();actions.quit()});
-      if(online)button('Room settings',()=>{dialog.close();actions.party()});
-      button('Done',()=>dialog.close()).className='done';
+      if(online)addAction('Room settings',()=>{dialog.close();actions.party();});
+      if(actions.quit)addAction('Quit game',()=>{dialog.close();actions.quit();},'danger');
+      actCard.append(actGrid);
+
+      const foot=document.createElement('div');
+      foot.className='inline-picker-actions lobby-settings-foot';
+      const doneBtn=document.createElement('button');
+      doneBtn.type='button';doneBtn.className='done';doneBtn.textContent='Done';
+      doneBtn.onclick=()=>dialog.close();
+      foot.append(doneBtn);
+
+      shell.append(atmoCard,actCard,foot);
+      body.append(shell);
     }
     $('btn-guild').onclick=()=>{panel('My Guild');line('Guilds are coming soon. Your heroes and their banners will be able to gather here.');button('Done',()=>dialog.close()).className='done';};
     if(online)$('btn-new').onclick=()=>{
@@ -1157,9 +1192,9 @@ window.LobbyHome = (() => {
     };
     else $('btn-new').onclick=heroes;
     $('btn-coop').onclick=online?actions.party:partyInfo;
-    $('home-battlefield').onclick=actions.map;
+    $('home-battlefield').onclick=()=>online?actions.map?.():openMapPicker();
     const modeBtn=$('home-mode');
-    if(modeBtn) modeBtn.onclick=actions.mode||actions.map;
+    if(modeBtn) modeBtn.onclick=()=>online?(actions.mode?.()||actions.map?.()):openModePicker();
     $('btn-armory').onclick=armory;
     function skills(viewSpec,viewPage='wheel',selectedKey='ult',forcePicker=false){
       const hero=Warband.selected();
@@ -1190,6 +1225,7 @@ window.LobbyHome = (() => {
       };
 
       const SPEC_SWITCH_GOLD=5000, SPEC_SWITCH_SHARDS=100;
+      const specCostHtml='<span class="cost-chip cost-gold">'+icon('coins')+'<b>5,000</b></span><span class="cost-chip cost-shard">'+icon('gem')+'<b>100</b></span>';
       const applySpecSwitch=(specId,statusEl)=>{
         const latest=Warband.selected();
         if(!latest)return;
@@ -1197,7 +1233,7 @@ window.LobbyHome = (() => {
         const curWallet=GameProgress.read();
         const curShards=draft.shards||0;
         if((curWallet.coins||0)<SPEC_SWITCH_GOLD||curShards<SPEC_SWITCH_SHARDS){
-          if(statusEl)statusEl.textContent='Switching specialization costs 5,000 gold and 100 shards.';
+          if(statusEl)statusEl.innerHTML='Not enough '+specCostHtml+' to switch specialization.';
           return;
         }
         const nextWallet=GameProgress.spend(curWallet,SPEC_SWITCH_GOLD);
@@ -1232,7 +1268,7 @@ window.LobbyHome = (() => {
         const curWallet=GameProgress.read();
         const curShards=latest.shards||0;
         if((curWallet.coins||0)<SPEC_SWITCH_GOLD||curShards<SPEC_SWITCH_SHARDS){
-          if(statusEl)statusEl.textContent='Switching specialization costs 5,000 gold and 100 shards.';
+          if(statusEl)statusEl.innerHTML='Not enough '+specCostHtml+' to switch specialization.';
           return;
         }
         const targetSpec=specList.find(s=>s.id===specId);
@@ -1247,7 +1283,7 @@ window.LobbyHome = (() => {
         const heading=document.createElement('strong');
         heading.textContent='Switch to '+(targetSpec?.name||specId)+'?';
         const msg=document.createElement('p');
-        msg.textContent='Are you sure you want to pay 5,000 Gold and 100 Shards to switch your specialization?';
+        msg.innerHTML='Are you sure you want to pay '+specCostHtml+' to switch your specialization?';
         const actions=document.createElement('div');
         actions.className='spec-confirm-actions';
         const cancelBtn=document.createElement('button');
@@ -1259,7 +1295,7 @@ window.LobbyHome = (() => {
         confirmBtn.type='button';
         confirmBtn.className='done';
         confirmBtn.dataset.confirmSpec=specId;
-        confirmBtn.textContent='Pay 5,000g & 100sh';
+        confirmBtn.innerHTML='Pay '+specCostHtml;
         confirmBtn.onclick=()=>{closePopup();applySpecSwitch(specId,statusEl);};
         actions.append(cancelBtn,confirmBtn);
         card.append(heading,msg,actions);
@@ -1276,9 +1312,7 @@ window.LobbyHome = (() => {
         pickerStatus.className='skills-status';pickerStatus.setAttribute('role','status');
         const sub=document.createElement('p');
         sub.className='spec-picker-sub';
-        sub.textContent=hasValidSpec
-          ? hero.name+' · Level '+level+' '+baseName+' — switching specialization costs 5,000 gold and 100 shards.'
-          : hero.name+' · Level '+level+' '+baseName+' — choose your path. Switching later costs 5,000 gold and 100 shards.';
+        sub.textContent=hero.name+' · Level '+level+' '+baseName+' — choose your path.';
         const grid=document.createElement('div');
         grid.className='spec-picker';
         for(const sp of specList){
@@ -1305,7 +1339,7 @@ window.LobbyHome = (() => {
           const tal=document.createElement('span');tal.className='spec-choice-talent';
           tal.textContent=sp.talent[0]+' · '+sp.talent[1];
           const cta=document.createElement('span');cta.className='spec-choice-cta';
-          cta.textContent=isCurrent?'Active':hasValidSpec?'Switch · 5,000g + 100sh':'Choose '+sp.name;
+          cta.textContent=isCurrent?'Active':hasValidSpec?'Switch':'Choose '+sp.name;
           info.append(title,role,ult,tal,cta);
           card.append(bgImg,art,info);
           card.onclick=()=>chooseSpec(sp.id,pickerStatus);
@@ -1364,7 +1398,7 @@ window.LobbyHome = (() => {
           sb.style.setProperty('--spec-color',sp.color);
           sb.setAttribute('role','tab');
           sb.setAttribute('aria-pressed',String(isCurrent));
-          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':'5,000g · 100sh')+'</em>';
+          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':'Switch')+'</em>';
           sb.onclick=()=>{
             if(sp.id===heroSpec.id){skills(sp.id,activePage,selectedKey,false);return;}
             chooseSpec(sp.id,status);
@@ -1782,21 +1816,208 @@ window.LobbyHome = (() => {
       stage.setVisible(true);
       stage.update(players,id,room || {mode:"solo"});
     }
+    function openMapPicker(){
+      const hero=Warband.selected();
+      const prog=GameProgress.read();
+      const stages=GameProgress.STAGES||[];
+      let chosen=(()=>{try{return sessionStorage.getItem('dk3_campaign_map')}catch{return null}})()||hero?.map||mapId||'highland';
+      if(!GameProgress.isUnlocked(prog,chosen)) chosen=hero?.map||'highland';
+      panel('Choose Battlefield');
+      const wrap=document.createElement('section');
+      wrap.className='inline-picker-shell';
+      const grid=document.createElement('div');
+      grid.className='inline-picker-grid map-picker-grid';
+      const status=document.createElement('p');
+      status.className='skills-status';status.setAttribute('role','status');
+      const maps=GameMaps?.MAPS||[];
+      const buttons=[];
+      const refreshSel=()=>{
+        for(const {btn,id} of buttons) btn.setAttribute('aria-pressed',String(id===chosen));
+      };
+      for(const m of maps){
+        const open=GameProgress.isUnlocked(prog,m.id);
+        const st=stages.find(x=>x.id===m.id);
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='mode-tile inline-map-tile'+(open?'':' is-locked');
+        b.dataset.mapChoice=m.id;
+        b.disabled=!open;
+        const req=!open&&st?'Requires '+st.coins.toLocaleString()+' lifetime gold':'Unlocked';
+        b.innerHTML='<span class="mode-icon"><img src="ui/lobby-assets/menu-icons/campaign.webp?v=1" alt="" draggable="false"></span><span class="mode-meta"><strong>'+m.name+'</strong><small>'+(open?'Ready · 10-wave arena':req)+'</small></span>';
+        b.onclick=()=>{chosen=m.id;refreshSel();status.textContent='';};
+        buttons.push({btn:b,id:m.id});
+        grid.append(b);
+      }
+      refreshSel();
+      const foot=document.createElement('div');
+      foot.className='inline-picker-actions';
+      const backBtn=document.createElement('button');
+      backBtn.type='button';backBtn.textContent='Back';
+      backBtn.onclick=()=>dialog.close();
+      const acceptBtn=document.createElement('button');
+      acceptBtn.type='button';acceptBtn.className='done';acceptBtn.dataset.acceptMap='1';acceptBtn.textContent='Accept';
+      acceptBtn.onclick=()=>{
+        if(!GameProgress.isUnlocked(prog,chosen))return;
+        if(hero){
+          const draft=JSON.parse(JSON.stringify(hero));
+          draft.map=chosen;
+          if(!Warband.save(draft)){status.textContent='Could not save battlefield.';return;}
+        }
+        try{sessionStorage.setItem('dk3_campaign_map',chosen);}catch{}
+        dialog.close();
+        if(!online)actions.refresh?.();
+      };
+      foot.append(backBtn,acceptBtn);
+      wrap.append(grid,status,foot);
+      body.append(wrap);
+    }
+    function openModePicker(){
+      const hero=Warband.selected();
+      const modes=window.Chronicle?.modes||{};
+      let chosen=(hero?.mode&&Object.hasOwn(modes,hero.mode))?hero.mode:'campaign';
+      panel('Choose Battle Mode');
+      const wrap=document.createElement('section');
+      wrap.className='inline-picker-shell';
+      const grid=document.createElement('div');
+      grid.className='inline-picker-grid mode-picker-grid';
+      const status=document.createElement('p');
+      status.className='skills-status';status.setAttribute('role','status');
+      const buttons=[];
+      const refreshSel=()=>{
+        for(const {btn,id} of buttons) btn.setAttribute('aria-pressed',String(id===chosen));
+      };
+      for(const [id,[name,desc]] of Object.entries(modes)){
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='mode-tile';
+        b.dataset.modeChoice=id;
+        b.innerHTML='<span class="mode-icon"><img src="ui/lobby-assets/mode-icons/'+id+'.webp?v=1" alt="" draggable="false"></span><span class="mode-meta"><strong>'+name+'</strong><small>'+desc+'</small></span>';
+        b.onclick=()=>{chosen=id;refreshSel();status.textContent='';};
+        buttons.push({btn:b,id});
+        grid.append(b);
+      }
+      refreshSel();
+      const foot=document.createElement('div');
+      foot.className='inline-picker-actions';
+      const backBtn=document.createElement('button');
+      backBtn.type='button';backBtn.textContent='Back';
+      backBtn.onclick=()=>dialog.close();
+      const acceptBtn=document.createElement('button');
+      acceptBtn.type='button';acceptBtn.className='done';acceptBtn.dataset.acceptMode='1';acceptBtn.textContent='Accept';
+      acceptBtn.onclick=()=>{
+        if(hero){
+          const draft=JSON.parse(JSON.stringify(hero));
+          draft.mode=chosen;
+          if(!Warband.save(draft)){status.textContent='Could not save battle mode.';return;}
+        }
+        dialog.close();
+        if(!online)actions.refresh?.();
+      };
+      foot.append(backBtn,acceptBtn);
+      wrap.append(grid,status,foot);
+      body.append(wrap);
+    }
+    function createHeroModal(){
+      const classes=[
+        ['classic','Knight','Sword & Shield · Balanced'],
+        ['auric','Reaver','Greataxe · Heavy Melee'],
+        ['auricf','Rogue','Dual Knives · Swift Crit'],
+        ['scout','Archer','Crossbow · Ranged & Wolves'],
+        ['sentinel','Mage','Staff · Arcane & Fire']
+      ];
+      const names=['Alden','Lyra','Thorn','Vexra','Cael','Mira','Dorian','Kira','Soren','Nyra'];
+      let chosen='classic';
+      panel('Create New Hero');
+      const wrap=document.createElement('section');
+      wrap.className='inline-picker-shell create-hero-shell';
+      const grid=document.createElement('div');
+      grid.className='create-hero-classes';
+      const classBtns=[];
+      const refreshCls=()=>{for(const {btn,id} of classBtns)btn.setAttribute('aria-pressed',String(id===chosen));};
+      for(const [id,label,role] of classes){
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='mode-tile create-class-tile';
+        b.dataset.heroClass=id;
+        b.innerHTML='<span class="mode-icon"><img class="class-portrait-ico" src="portraits/'+id+'.webp" alt="" draggable="false"></span><span class="mode-meta"><strong>'+label+'</strong><small>'+role+'</small></span>';
+        b.onclick=()=>{chosen=id;refreshCls();};
+        classBtns.push({btn:b,id});
+        grid.append(b);
+      }
+      refreshCls();
+      const nameRow=document.createElement('div');
+      nameRow.className='create-hero-name-row';
+      const input=document.createElement('input');
+      input.type='text';input.maxLength=18;input.placeholder='Enter hero name...';
+      input.setAttribute('aria-label','Hero name');
+      const randBtn=document.createElement('button');
+      randBtn.type='button';randBtn.textContent='Random';
+      randBtn.onclick=()=>{input.value=names[Math.floor(Math.random()*names.length)];};
+      nameRow.append(input,randBtn);
+      const status=document.createElement('p');
+      status.className='skills-status';status.setAttribute('role','status');
+      const foot=document.createElement('div');
+      foot.className='inline-picker-actions';
+      const backBtn=document.createElement('button');
+      backBtn.type='button';backBtn.textContent='Back';
+      backBtn.onclick=heroes;
+      const createBtn=document.createElement('button');
+      createBtn.type='button';createBtn.className='done';createBtn.textContent='Create Hero';
+      createBtn.onclick=()=>{
+        const nm=(input.value||'').trim();
+        if(!nm){status.textContent='Please enter a hero name.';return;}
+        const newHero={
+          id:'h_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),
+          name:nm,loadout:chosen,xp:0,shards:0,bag:[],mode:'campaign',
+          map:(()=>{try{return sessionStorage.getItem('dk3_campaign_map')}catch{return null}})()||'highland',
+          look:{armor:0,skin:0,hair:0}
+        };
+        if(!Warband.save(newHero)){status.textContent='Could not save hero. Check device storage.';return;}
+        Warband.select(newHero.id);
+        dialog.close();
+        if(!online)actions.refresh?.();
+      };
+      foot.append(backBtn,createBtn);
+      wrap.append(grid,nameRow,status,foot);
+      body.append(wrap);
+      input.focus?.();
+    }
     function heroes(){
       panel('My Heroes');
+      const wrap=document.createElement('section');
+      wrap.className='inline-picker-shell heroes-list-shell';
       const saved=typeof Warband!=='undefined'&&Warband.list?Warband.list():[];
+      const curId=Warband.selected?.()?.id;
+      const grid=document.createElement('div');
+      grid.className='inline-picker-grid heroes-grid';
       if(!saved.length) line('No heroes yet. Create one to begin your journey.');
       for(const h of saved){
         const lvl=typeof Warband!=='undefined'&&Warband.rank?Warband.rank(h.xp).level:1;
         const cls=LobbyStage.classes[h.loadout]||'Knight';
-        button((h.name||'Hero')+' · '+cls+' · Level '+lvl,()=>{
+        const av=h.avatar?.startsWith('data:image/')?h.avatar:'portraits/'+(h.avatar?.startsWith('portraits/')?h.avatar.slice(10,-5):h.loadout)+'.webp';
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='mode-tile hero-slot-tile';
+        b.setAttribute('aria-pressed',String(h.id===curId));
+        b.innerHTML='<span class="mode-icon"><img class="class-portrait-ico" src="'+av+'" alt="" draggable="false"></span><span class="mode-meta"><strong>'+(h.name||'Hero')+'</strong><small>'+cls+' · Level '+lvl+'</small></span>';
+        b.onclick=()=>{
           if(!Warband.select(h.id))return line('Could not select hero.');
           try {sessionStorage.removeItem('dk3_campaign_map')}catch{}
           changed(Warband.selected()||h);
-        });
+        };
+        grid.append(b);
       }
-      button('Create New Hero',()=>{ dialog.close(); if(actions.createHero) return actions.createHero(); try{sessionStorage.removeItem('dk3_name_draft');sessionStorage.removeItem('dk3_hero_draft');}catch{} location.assign(new URL('../character-select.html', location.href).href); }).className='done';
-      button('Done',()=>dialog.close());
+      const foot=document.createElement('div');
+      foot.className='inline-picker-actions';
+      const doneBtn=document.createElement('button');
+      doneBtn.type='button';doneBtn.textContent='Back';
+      doneBtn.onclick=()=>dialog.close();
+      const newBtn=document.createElement('button');
+      newBtn.type='button';newBtn.className='done';newBtn.textContent='Create New Hero';
+      newBtn.onclick=()=>createHeroModal();
+      foot.append(doneBtn,newBtn);
+      wrap.append(grid,foot);
+      body.append(wrap);
     }
     function partyInfo(){
       panel('Party');
@@ -1836,7 +2057,7 @@ window.LobbyHome = (() => {
         launch();
       },6500)};
     }
-    return {update,enterPortal,openArmory:armory,openSkills:()=>skills(),openQuests:()=>quests(0),openHeroes:heroes,openParty:partyInfo,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
+    return {update,enterPortal,openArmory:armory,openSkills:()=>skills(),openQuests:()=>quests(0),openHeroes:heroes,openCreateHero:createHeroModal,openMap:openMapPicker,openMode:openModePicker,openParty:partyInfo,emote:stage.emote,hide(){cancelEntry();dialog.close();stage.setVisible(false)},dispose(){dialog.close();stage.dispose()}};
   }
   return {markup,mount};
 })();

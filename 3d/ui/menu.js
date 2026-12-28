@@ -60,10 +60,10 @@ export function createMenuScreen() {
     }
     if (!lobby) lobby = LobbyHome.mount(el, window.__dk3.lobbyContext, {
       refresh:refreshSaves, town:()=>enter(true),
-      createHero() { openSelection(Warband.list().length > 0); },
+      createHero() { if (lobby?.openCreateHero) { Audio.play?.('click'); lobby.openCreateHero(); return; } openSelection(Warband.list().length > 0); },
       party() { Audio.play('click'); if (lobby?.openParty) { lobby.openParty(); return; } location.assign('online.html'); },
-      map() { location.assign('battlefield.html'); },
-      mode() { location.assign('battlefield.html#mode'); },
+      map() { if (lobby?.openMap) { Audio.play?.('click'); lobby.openMap(); return; } location.assign('battlefield.html'); },
+      mode() { if (lobby?.openMode) { Audio.play?.('click'); lobby.openMode(); return; } location.assign('battlefield.html#mode'); },
       index() { Audio.play('click'); window.__dk3.showForge(); },
       options() { Audio.play('click'); Router.show(SCREENS.SETTINGS); },
       quit() {

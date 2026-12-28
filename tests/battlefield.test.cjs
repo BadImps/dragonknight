@@ -49,7 +49,7 @@ test('choosing an unlocked battlefield saves it on the selected hero and returns
   assert.equal(saved.id, 'hero');
   assert.equal(saved.map, 'forge');
   assert.equal(storage.get('dk3_campaign_map'), 'forge');
-  assert.equal(destination, 'https://game.test/mobile.html');
+  assert.equal(destination, 'https://game.test/3d/index.html');
 });
 
 test('warband tiles use consistent spacing tokens', () => {

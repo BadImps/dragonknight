@@ -234,9 +234,7 @@
       return;
     }
     try { sessionStorage.setItem('dk3_campaign_map', selectedId); } catch (e) { /* storage denied */ }
-    const home = new URL('../mobile.html', location.href);
-    try { if (window.top !== window) { window.top.location.assign(home.href); return; } } catch {}
-    location.assign(home.href);
+    location.assign(new URL('index.html', location.href).href);
   };
   showMap(selectedId);
   if (location.hash === '#mode' && Progress.isUnlocked(progressNow(), selectedId)) {
