@@ -63,9 +63,9 @@ window.HuntUI=(()=>{
     panel.classList.toggle('active',!roam);
     button.disabled=distance>16;
     button.textContent=(distance>16?'Approach ':'Challenge ')+kind.name+' · '+Math.round(distance)+' m';
-    panel.children[0].textContent=kind.name+' · '+Math.ceil(h.hp/10)+'%';
+    panel.children[0].textContent=kind.name+(h.timedRage?' · ENRAGED':'')+' · '+Math.ceil(h.hp/10)+'%';
     panel.children[1].value=h.hp;
-    const warning=h.aim!=null?kind.skill+(h.aim===me.id?' · Dodge!':''):distance>10?'Move closer':h.hp<=400?'Enraged':'In combat';
+    const warning=h.aim!=null?kind.skill+(h.aim===me.id?' · Dodge!':''):distance>10?'Move closer':h.hp<=400?'Frenzy':'In combat';
     panel.children[2].textContent=dead?'Boss defeated':h.phase==='retreated'?'Boss retreated':warning+' · Party '+h.life+'%';
     model.wrap.visible=active;
     model.wrap.position.set(h.x,dead?0:.35+.25*Math.sin(h.age*2),h.z);
@@ -77,7 +77,7 @@ window.HuntUI=(()=>{
       if(dead){clip.setLoop(THREE.LoopOnce,1);clip.clampWhenFinished=true}
       clip.reset().fadeIn(.14).play();
     }
-    model.mixer.update(dt*(h.hp<=400&&!dead?1.35:1));
+    model.mixer.update(dt*((h.hp<=400||h.timedRage)&&!dead?1.35:1));
     const seen=new Set();
     for(const s of h.shots){
       seen.add(s.id);

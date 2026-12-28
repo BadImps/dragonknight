@@ -207,3 +207,25 @@ test('the same seed and inputs produce the same snapshot', () => {
   };
   assert.deepEqual(run(), run());
 });
+
+test('timed enrage accelerates dragon volleys without multiplying beam charge',()=>{
+  for(const [type,count,speed] of [['dragon',3,13],['wyrm',3,17],['ice',5,15]]){
+    const w=world(),hero=knight(w);
+    Object.assign(hero,{x:0,z:18,hp:5000});
+    const boss=Sim.spawnEnemy(w,type,{x:0,z:0});
+    Object.assign(boss,{battleTime:44.91,fireCd:0});
+    Sim.step(w,.05);
+    assert.equal(w.fireballs.length,1);
+    assert.equal(Sim.snapshot(w).enemies[0].timedRage,false);
+    boss.fireCd=0;
+    Sim.step(w,.05);
+    assert.equal(Sim.snapshot(w).enemies[0].timedRage,true);
+    assert.equal(w.fireballs.length,1+count);
+    assert.equal(boss.fireCount,2);
+    const shot=w.fireballs.at(-1);
+    assert.ok(Math.abs(Math.hypot(shot.vx,shot.vz)-speed*1.25)<.001);
+    const cd=boss.fireCd;
+    Sim.step(w,.05);
+    assert.ok(Math.abs(cd-boss.fireCd-.065)<.0001);
+  }
+});

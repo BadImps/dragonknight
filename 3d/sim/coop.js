@@ -385,6 +385,7 @@
     world.fireballs=world.fireballs.filter(shot=>advanceShot(world,shot,dt));
     for (const enemy of world.enemies) {
       if (enemy.dead) continue;
+      if(enemy.boss)progress().tickEnrage(enemy,dt);
       if(enemy.boss && enemy.focusPhase!=='idle'){
         if(progress().tickFocus(enemy,dt)){
           for(const p of world.players.values()){
@@ -403,10 +404,10 @@
       const sight=!nav||nav.clear(enemy,target);
       if(enemy.boss){
         enemy.facing=Math.atan2(dx,dz);
-        enemy.fireCd-=dt;
+        enemy.fireCd-=dt*(enemy.timedRage?1.30:1);
         if(sight && distance<40 && enemy.fireCd<=0){
-          const speed=enemy.type==='wyrm'?17:enemy.type==='ice'?15:13;
-          for(const offset of enemy.enraged?[-.32,0,.32]:[0]){
+          const speed=(enemy.type==='wyrm'?17:enemy.type==='ice'?15:13)*(enemy.timedRage?1.25:1);
+          for(const offset of progress().dragonVolley(enemy)){
             const angle=enemy.facing+offset;
             world.fireballs.push({id:world.nextShotId++,type:enemy.type,x:enemy.x,z:enemy.z,
               vx:Math.sin(angle)*speed,vz:Math.cos(angle)*speed,life:4.2,damage:progress().fireballDamage(enemy.type)});
@@ -424,7 +425,7 @@
       }
       enemy.attackCd = Math.max(0, enemy.attackCd - dt);
       if (sight && distance <= contact + 0.35 && enemy.attackCd <= 0) {
-        enemy.attackCd = 1.05;
+        enemy.attackCd = 1.05/(enemy.timedRage?1.30:1);
         hurt(world,target,enemy.damage);
       }
     }
@@ -482,7 +483,7 @@
       })),
       fireballs: world.fireballs.map(({id,type,x,z})=>({id,type,x:round2(x),z:round2(z)})),
       enemies: world.enemies.map(enemy => ({
-        ...(enemy.boss ? {focus:enemy.focus,focusPhase:enemy.focusPhase,facing:enemy.facing} : {}),
+        ...(enemy.boss ? {timedRage:!!enemy.timedRage,focus:enemy.focus,focusPhase:enemy.focusPhase,facing:enemy.facing} : {}),
         id: enemy.id, type: enemy.type,
         x: round2(enemy.x), z: round2(enemy.z),
         hp: Math.round(enemy.hp), maxHp: Math.round(enemy.maxHp), boss: enemy.boss,

@@ -1272,6 +1272,7 @@
       ui.bossFill.style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
       ui.focusFill.style.width=((boss.focus||0)*100)+'%';
       if(boss.focusPhase==='charge')ui.bossName.textContent='BEAM INCOMING';
+      else if(boss.timedRage)ui.bossName.textContent+=' · ENRAGED';
     }
     if (matchMode !== 'hub' && state.wave !== lastWave && state.wave > 0) {
       lastWave = state.wave;

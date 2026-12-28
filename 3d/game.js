@@ -579,10 +579,10 @@ async function loadAllModels() {
     stoneTroll: 'StoneTroll.glb',
     fireGolemBoss: 'FireGolemMiniboss.glb',
     desertWorm: 'DesertWorm.glb',
-    giantCrab: 'CoconutCrab.glb',
+    giantCrab: 'GiantTideCrab.glb', darkKnightBoss: 'DreadKnight.glb',
     iceYeti: 'IceYeti.glb',
   }).map(async ([key, filename]) => {
-    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=3'); }
+    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=4'); }
     catch (error) { console.warn('Falling back for ' + filename, error); }
   }));
   // Load lightweight UV-matched PBR reskins for Inferno (wyrm) & Ice dragons reusing AshDragon.glb
@@ -683,6 +683,10 @@ function makeCharacter(gltf, targetH, tint, weapon) {
   const wrap = new THREE.Group();
   wrap.add(root);
   normHeight(root, targetH);
+  // These rigs already key floor contact, including the crab's elevated shell.
+  if(gltf.animations.some(clip=>clip.name==='Ultimate Strike')){
+    root.position.y=0;
+  }
   Toon.applyToObject(root);
   const mixer = new THREE.AnimationMixer(root);
   const actions = {};
@@ -784,10 +788,10 @@ function resolveRig(gltf, rig) {
   const names = gltf.animations.map(c => c.name);
   const out = {};
   const options = {
-    idle:   [rig.idle, 'Idle', 'Idle_Neutral'],
+    idle:   [rig.idle, 'Idle', 'Idle_Neutral', 'Walk'],
     walk:   [rig.walk, 'Walking_A', 'Walk'],
     run:    [rig.run, 'Run', 'Running_A'],
-    attack: [rig.attack, '1H_Melee_Attack_Slice_Horizontal', '2H_Ranged_Shoot',
+    attack: [rig.attack, 'Strike', '1H_Melee_Attack_Slice_Horizontal', '2H_Ranged_Shoot',
       'Spellcast_Shoot', 'Slash', 'Sword_Slash', 'Punch'],
     dash:   [rig.dash, 'Dodge_Forward', 'Duck', 'Roll', 'Jump'],
     hit:    [rig.hit, 'HitReact', 'HitRecieve', 'Hit_A'],
@@ -884,7 +888,7 @@ const ENEMY_TYPES = {
   desertWorm:     { model: 'desertWorm',     miniboss: true, creature: 'worm',  tint: null, height: 3.3,  r: 1.85, hp: 680, speed: 3.2, damage: 26, xp: 85,  gold: 56, name: 'Giant Desert Worm', role: 'Wave 5 miniboss', blurb: 'An enormous sand-burrowing terror lurking beneath the dunes.' },
   giantCrab:      { model: 'giantCrab',      miniboss: true, creature: 'crab',  tint: null, height: 2.7,  r: 1.95, hp: 710, speed: 2.9, damage: 27, xp: 88,  gold: 58, name: 'Giant Tide Crab',   role: 'Wave 5 miniboss', blurb: 'A colossal storm-armoured crustacean of Stormwall harbor.' },
   iceYeti:        { model: 'iceYeti',        miniboss: true, creature: 'yeti',  tint: null, height: 3.5,  r: 1.60, hp: 780, speed: 3.1, damage: 28, xp: 94,  gold: 62, name: 'Ice Yeti',          role: 'Wave 5 miniboss', blurb: 'A savage frostbound beast prowling the peaks of WinterFell.' },
-  darkKnightBoss: { model: 'knight',         miniboss: true, weapon: 'sword',   tint: '#2e2438', height: 2.75, r: 1.25, hp: 820, speed: 3.5, damage: 30, xp: 100, gold: 66, name: 'Dread Knight',      role: 'Wave 5 miniboss', blurb: 'A fallen royal champion guarding the road to Castleville.' },
+  darkKnightBoss: { model: 'darkKnightBoss',         miniboss: true, weapon: 'sword',   tint: '#2e2438', height: 2.75, r: 1.25, hp: 820, speed: 3.5, damage: 30, xp: 100, gold: 66, name: 'Dread Knight',      role: 'Wave 5 miniboss', blurb: 'A fallen royal champion guarding the road to Castleville.' },
 };
 
 /* Dragon bosses (spawnDragon reads these exact stats). Base health is 30%
@@ -903,7 +907,7 @@ const MODEL_FILES = {
   glacierStag: 'SwampDeer.glb', duskBat: 'MintBat.glb', fireWolf: 'Hellhound.glb', fireGolem: 'LowPolyGolem.glb',
   sunScorpion: 'DesertScorpion.glb', tideCrab: 'CoconutCrab.glb', thornBoar: 'WarBoar.glb',
   stoneTroll: 'StoneTroll.glb', fireGolemBoss: 'FireGolemMiniboss.glb', desertWorm: 'DesertWorm.glb',
-  giantCrab: 'CoconutCrab.glb', iceYeti: 'IceYeti.glb',
+  giantCrab: 'GiantTideCrab.glb', darkKnightBoss: 'DreadKnight.glb', iceYeti: 'IceYeti.glb',
 };
 const WEAPON_LABELS = {
   sword: 'Sword & Shield', greatsword: 'Greatsword', axe: 'Axe', greataxe: 'Greataxe',
@@ -1153,8 +1157,11 @@ function spawnEnemy(type,warden=false) {
   e.flank = (++state.spawnNumber % 3)-1;
   if (t.miniboss) {
     e.miniboss = true;
+    // Keep the worm's mouth near its combat radius while its tail trails behind.
+    if(type==='desertWorm' && imported)ch.root.position.z=e.r-.49*ch.root.scale.z;
+    e.specialCd=4;
     e.maxHp = e.hp;
-    e.staggerMax = e.maxHp * 0.28;
+    e.attackAngle = 0;
     state.bossRef = e;
     addFloater(player.x, 3.3, player.z, 'Miniboss · ' + e.name, '#ffd27a', 20);
   } else if (warden || (state.wave>=3 && state.spawnNumber===2)) {
@@ -1175,7 +1182,7 @@ function spawnEnemy(type,warden=false) {
     const hit=currentStats().attackDamage+(player.level-1)*5;
     e.maxHp=e.hp=Math.max(e.hp,hit*(e.elite?4:3.5));
   }
-  e.staggerMax = (e.boss ? e.maxHp*0.22 : (e.elite||e.veteran) ? Math.max(40,e.maxHp*0.35) : 0);
+  e.staggerMax = e.miniboss ? e.maxHp*.28 : (e.boss ? e.maxHp*0.22 : (e.elite||e.veteran) ? Math.max(40,e.maxHp*0.35) : 0);
   e.stagger = 0;
   e.staggered = 0;
   playAction(ch, e.anim.run);
@@ -1853,7 +1860,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
       e.stagger = 0;
       e.staggered = e.boss ? 1.2 : 1.6;
       e.attackCd = Math.max(e.attackCd||0, e.staggered);
-      e.attackTime = 0; e.strikeTime = 0; e.charging = 0;
+      e.attackTime = 0; e.strikeTime = 0; e.charging = 0; e.special=null;
       if(e.focusPhase && e.focusPhase!=='idle'){ e.focusPhase='idle'; e.beamWarned=false; }
       if(!e._staggerFloatCd || state.time>=e._staggerFloatCd){ addFloater(e.x,(e.boss?3.6:2.8),e.z,'STAGGER!', '#ffd36a', e.boss?24:20,'big'); e._staggerFloatCd = state.time + 0.8; }
       shake(e.boss?0.18:0.1);
@@ -1875,7 +1882,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
       if (combat.decal) combat.decal(e.x, e.z, 6.2, bCol, 4.5, 'scorch');
       burst(e.x, 2.4, e.z, bCol, 28, 10);
       fovKick(5.5); shake(0.5);
-      addFloater(e.x, 4.8, e.z, 'PHASE II · ENRAGED!', '#ffca6b', 25, 'big');
+      addFloater(e.x, 4.8, e.z, 'PHASE II · REINFORCEMENTS!', '#ffca6b', 25, 'big');
       const escortType = currentMap?.enemies?.[0] || 'goblin';
       if (typeof spawnEnemy === 'function') {
         for (const s of [-1, 1]) {
@@ -1907,7 +1914,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
      AudioSys.hit(crit);
      if(e.boss)e.rig.react?.('hit',.26);
      if (e.char && e.char.hurt) e.char.hurt();
-     if (e.char && !e.char.update && !e.veteran) {
+     if (e.char && !e.char.update && !e.veteran && !e.miniboss) {
        e.attackTime = 0; e.strikeTime = 0;
        playAction(e.char, e.anim.hit, { loop: false, restart: true, fade: 0.06 });
      }
@@ -2578,7 +2585,74 @@ function updateHeroProjectiles(p, dt) {
   }
   if (p.travelled >= p.range || Math.hypot(p.x, p.z) > ARENA_R + 8) p.life = 0;
 }
-function fireFireball(e, ang) {
+// Ground strikes lock their center at wind-up. Fans lock their bearings.
+const MINI_MOVES = {
+  stoneTroll: {name:'Fault Slam', color:0xffba66, range:6, radius:5.4, cooldown:7},
+  fireGolemBoss: {name:'Magma Burst', color:0xff5729, range:17, shots:[-.54,-.27,0,.27,.54], speed:10, cooldown:9},
+  desertWorm: {name:'Sand Eruption', color:0xffcf77, range:19, radius:3.5, target:true, cooldown:7},
+  giantCrab: {name:'Tidal Crossfire', color:0x45dfed, range:16, shots:[-.38,-.14,.14,.38], speed:12, cooldown:7},
+  iceYeti: {name:'Glacier Spikes', color:0x8bcaff, range:21, shots:[-.24,0,.24], speed:15, cooldown:8},
+  darkKnightBoss: {name:'Eclipse Whirl', color:0xcf79ff, range:8, radius:6.5, cooldown:8},
+};
+function releaseSpecial(e){
+  const move=e.special;
+  if(move.radius){
+    burst(move.x,.4,move.z,move.color,28,8);
+    combat.impact(move.x,.4,move.z,move.color,true);
+    combat.decal?.(move.x,move.z,move.radius,move.color,.65,'scorch');
+    if(Math.hypot(player.x-move.x,player.z-move.z)<=move.radius+player.r &&
+        currentMap.navigation.clear(move,player))damagePlayer(e.damage*1.2);
+    shake(.25);
+    return;
+  }
+  for(const offset of move.shots){
+    const angle=e.attackAngle+offset,dx=Math.sin(angle),dz=Math.cos(angle);
+    const speed=move.speed*(e.timedRage?1.25:1);
+    const mesh=e.type==='iceYeti'?makeIceShardCluster(.87):
+      makeFireOrb(0xffffff,move.color,e.type==='giantCrab'?0x275bca:0xe62803,.85);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx,0,dz));
+    mesh.position.set(e.x,1.35,e.z);scene.add(mesh);
+    projectiles.push({mesh,owner:'enemy',kind:e.type,color:move.color,x:e.x,z:e.z,
+      vx:dx*speed,vz:dz*speed,r:.42,damage:e.damage*.85,life:(move.range+5)/speed,travelled:0});
+  }
+  AudioSys.fireball();
+}
+function updateMiniboss(e,dt,d,ang,visible){
+  const rate=e.timedRage?1.30:1;
+  e.specialCd-=dt*rate;
+  e.attackCd-=dt*rate;
+  e.attackTime=Math.max(0,e.attackTime-dt);
+  if(e.strikeTime>0){
+    e.strikeTime=Math.max(0,e.strikeTime-dt);
+    if(!e.strikeTime && visible){
+      if(e.special)releaseSpecial(e);
+      else if(d<e.r+player.r+.9 && Math.cos(ang-e.attackAngle)>=Math.cos(.82))damagePlayer(e.damage);
+    }
+  }
+  if(e.attackTime>0)return;
+  e.special=null;
+  if(!visible || e.attackCd>0)return;
+  const move=MINI_MOVES[e.type];
+  const casting=e.specialCd<=0 && d<=move.range;
+  if(!casting && d>=e.r+player.r+.65)return;
+  const name=casting?'Ultimate Strike':'Strike';
+  const length=e.char.actions?.[name]?.getClip().duration || (casting?2:.9);
+  const duration=(casting?Math.max(1.65,length):.85)/(e.timedRage?1.25:1);
+  e.attackAngle=ang;
+  e.attackTime=duration;
+  e.strikeTime=e.windup=duration*(casting?.61:.46);
+  e.attackCd=casting?2.8:1.32;
+  if(casting){
+    const center=move.target?player:e;
+    e.special={...move,x:center.x,z:center.z};
+    e.specialCd=move.cooldown;
+    addFloater(e.x,3.9,e.z,move.name,'#ffdc89',19);
+    AudioSys.bossWarn();
+  }
+  if(e.mixer)playAction(e.char,name,{loop:false,restart:true,fade:.08,speed:length/duration});
+}
+
+function fireFireball(e, ang, countFocus=true) {
   const isWyrm = e.type === 'wyrm', isIce = e.type === 'ice', isAsh = e.type === 'dragon';
   const m = isIce
     ? makeIceShardCluster(1.22)
@@ -2586,7 +2660,7 @@ function fireFireball(e, ang) {
     ? makeAshSmokeOrb(1.24)
     : makeFireOrb(0xfff0a8, 0xff5414, 0xff1c08, isWyrm ? 1.55 : 1.18, bossShotGeo[e.type] || fireGeo);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)));
-  const speed = isWyrm ? 17 : isIce ? 15 : 13;
+  const speed = (isWyrm ? 17 : isIce ? 15 : 13)*(e.timedRage?1.25:1);
   m.position.set(e.x + Math.sin(ang) * 2, 3.2, e.z + Math.cos(ang) * 2);
   scene.add(m);
   const fxCol = isAsh ? 0x2c2226 : CombatFX.element(e.type);
@@ -2595,7 +2669,7 @@ function fireFireball(e, ang) {
   if(combat?.impact)combat.impact(m.position.x,3.2,m.position.z,isAsh?0x221a1e:fxCol,false);
   projectiles.push({ mesh: m, owner: 'enemy', kind:e.type, x: m.position.x, z: m.position.z, vx: Math.sin(ang) * speed, vz: Math.cos(ang) * speed, r: isWyrm ? 0.75 : isIce ? 0.62 : 0.5, damage: e.projectileDamage, life: 4.2, travelled: 0 });
   AudioSys.fireball();
-  if(GameProgress.recordFireball(e,ang)){
+  if(countFocus && GameProgress.recordFireball(e,ang)){
     e.kbX=e.kbZ=0;
     addFloater(e.x,4.4,e.z,'FOCUS · BEAM INCOMING','#ffe082',20);
   }
@@ -2744,7 +2818,7 @@ function updateProjectiles(dt) {
     }
     if (p.owner === 'enemy' && Math.hypot(p.x - player.x, p.z - player.z) < p.r + player.r) {
       damagePlayer(p.damage); p.life = 0;
-      combat.impact(p.x,1.4,p.z,CombatFX.element(p.kind));
+      combat.impact(p.x,1.4,p.z,p.color??CombatFX.element(p.kind));
     }
     if (Math.hypot(p.x, p.z) > ARENA_R + 8) p.life = 0;
   }
@@ -3880,6 +3954,11 @@ function update(dt) {
     e.hitFlash = Math.max(0, e.hitFlash - dt);
     if(e.staggered>0) e.staggered = Math.max(0, e.staggered - dt);
     if(e.staggerMax>0 && !e.staggered && e.stagger>0) e.stagger = Math.max(0, e.stagger - dt * (e.boss?18:10));
+    if((e.boss||e.miniboss) && GameProgress.tickEnrage(e,dt)){
+      addFloater(e.x,4,e.z,'ENRAGED!','#ff664d',24,'big');
+      burst(e.x,2,e.z,0xff4828,20,7);
+      AudioSys.bossWarn();
+    }
     const nav=currentMap.navigation;
     nav.move(e,e.kbX*dt,e.kbZ*dt);
     e.kbX *= Math.pow(0.001, dt); e.kbZ *= Math.pow(0.001, dt);
@@ -3938,7 +4017,7 @@ function update(dt) {
       if(GameProgress.tickFocus(e,dt))fireFocusBeam(e);
       if(e.focusPhase==='charge'&&!e.beamWarned){e.beamWarned=true;AudioSys.bossWarn();e.rig.react?.('fire',.95);}
       if(e.focusPhase==='idle')e.beamWarned=false;
-      e.fireCd -= dt;
+      e.fireCd -= dt*(e.timedRage?1.30:1);
       e.canShoot=sight && d<40 && !vanishActive && !focusHold && (!dash||dash.phase==='waiting');
       if(!e.canShoot){e.fireCd=Math.max(.55,e.fireCd);e.charging=false;}
       if(e.fireCd<=.48 && !e.charging && e.canShoot){
@@ -3952,12 +4031,14 @@ function update(dt) {
       }
       if (sight && e.fireCd <= 0 && d < 40 && !vanishActive && !focusHold && (!dash || dash.phase === 'waiting')) {
         e.charging=false;
-        e.fireCd = rand(1.5, 2.3); fireFireball(e, ang);
+        e.fireCd = rand(1.5, 2.3);
+        for(const offset of GameProgress.dragonVolley(e))fireFireball(e,ang+offset,offset===0);
       }
     } else {
       const pressure=Math.max(1,Math.hypot(e.pushX,e.pushZ));
       const sx=e.pushX/pressure,sz=e.pushZ/pressure;
-      if (!e.char.update) {
+      if(e.miniboss) updateMiniboss(e,dt,d,ang,sight&&!vanishActive);
+      else if (!e.char.update) {
         e.attackCd = Math.max(0, e.attackCd - dt);
         e.attackTime = Math.max(0, e.attackTime - dt);
         if (e.strikeTime > 0) {
@@ -3972,13 +4053,13 @@ function update(dt) {
             fade: 0.08, speed: action.getClip().duration / 0.65 });
         }
       }
-      const advancing = e.char.update || (e.attackTime <= 0 && e.hitFlash <= 0);
+      const advancing = e.attackTime<=0 && (e.char.update || e.miniboss || e.hitFlash<=0);
       const pace = (!e.char.update && e.speed < 3.4 ? 0.85 : 1) * (e.chilled>0 ? .6 : 1)
         *(state.field.night?1.14:1)*(e.chargeUntil>state.time?2.3:1);
       if(e.elite && !vanishActive && d<16 && d>4 && sight && e.type!=='fireWolf' && (e.fireCd-=dt)<=0){
         fireFireball(e,ang);e.fireCd=5;
       }
-      if(!e.retreated && e.hp<e.maxHp*.25 && d<5){e.retreated=true;e.retreat=.65;}
+      if(!e.miniboss && !e.retreated && e.hp<e.maxHp*.25 && d<5){e.retreated=true;e.retreat=.65;}
       if(e.retreat>0)e.retreat-=dt;
       if (advancing && !vanishActive && (!sight || e.retreat>0 || d > e.r + player.r + 0.25)) {
         const approach=!sight?heading:ang+(e.retreat>0?Math.PI:d>5&&d<18?e.flank*.48:0);
@@ -3986,18 +4067,23 @@ function update(dt) {
         nav.move(e,(Math.sin(approach)*e.speed*pace+sx*spread)*dt,(Math.cos(approach)*e.speed*pace+sz*spread)*dt);
       }
       e.char.wrap.position.set(e.x, 0, e.z);
-      const recoil=state.reduceMotion?0:-(e.veteran?.12:.26)*Math.sin(Math.PI*e.hitFlash/.12);
-      e.char.wrap.rotation.set(recoil,heading,0,'YXZ');
+      const recoil=state.reduceMotion||e.miniboss?0:-(e.veteran?.12:.26)*Math.sin(Math.PI*e.hitFlash/.12);
+      e.char.wrap.rotation.set(recoil,e.miniboss && e.attackTime>0 ? e.attackAngle : heading,0,'YXZ');
       if (e.char && e.char.update) {
         const touching=sight && !vanishActive && d<e.r+player.r+.35;
         e.char.update(dt,state.time,touching||e.castUntil>state.time?'Attack':vanishActive?'Idle':'Walk');
       }
       else if (e.mixer) e.mixer.update(dt);
-      if (e.mixer && advancing) playAction(e.char, e.speed < 3.4 ? e.anim.walk : e.anim.run,
-        { fade: 0.18, speed: clamp(e.speed / (e.speed < 3.4 ? 2.8 : 4.5), 0.7, 1.4) });
+      const walking=e.miniboss ? d<9 : e.speed<3.4;
+      if (e.mixer && advancing) playAction(e.char, walking ? e.anim.walk : e.anim.run,
+        { fade: 0.18, speed: clamp(e.speed / (walking ? 2.8 : 4.5), 0.7, 1.4) });
     }
-    if (!vanishActive && sight && (e.boss ? e.focusPhase==='idle' : e.char.update) &&
-      Math.hypot(player.x - e.x, player.z - e.z) < e.r + player.r+.35) damagePlayer(e.damage);
+    if(e.boss)e.contactCd=Math.max(0,(e.contactCd||0)-dt);
+    if (!vanishActive && sight && (e.boss ? e.focusPhase==='idle' && !e.contactCd : e.char.update && !e.miniboss) &&
+        Math.hypot(player.x - e.x, player.z - e.z) < e.r + player.r+.35){
+      damagePlayer(e.damage);
+      if(e.boss)e.contactCd=1.05/(e.timedRage?1.30:1);
+    }
   }
   enemies = enemies.filter(e => !e.dead);
   if (state.bossRef && state.bossRef.dead) state.bossRef = null;
@@ -4061,7 +4147,7 @@ function updateHUD() {
   if (boss) {
     ui.bossWrap.classList.remove('hidden');
     ui.bossFill.style.width = (clamp(boss.hp / boss.maxHp, 0, 1) * 100) + '%';
-    ui.bossName.textContent = boss.name.toUpperCase() + (boss.staggered>0 ? '  [STAGGERED]' : '');
+    ui.bossName.textContent = boss.name.toUpperCase() + (boss.timedRage?' · ENRAGED':'') + (boss.staggered>0 ? '  [STAGGERED]' : '');
     const stagOuter = $('staggerOuter'), stagFill = $('staggerFill');
     if (stagOuter && stagFill) {
       const sv = boss.staggerMax>0 ? clamp((boss.stagger||0)/boss.staggerMax,0,1) : 0;

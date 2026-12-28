@@ -1,0 +1,14 @@
+Quaternius Universal Animation Library Standard, CC0 1.0. https://quaternius.com/packs/universalanimationlibrary.html
+Walk_Loop, Sprint_Loop, Jog_Fwd_Loop, Death01, Punch_Cross and Punch_Jab adapted to Stone Troll, Ice Yeti and Fire Golem. Dread Knight uses alternate Knight clips with a layer of weight shift sampled from Walk_Loop, Sprint_Loop, Sword_Attack and Death01. Crab and worm use custom rigs and movement. Ultimate slams are custom.
+
+-------------------------------------------------------
+License:
+CC0 1.0 Universal (CC0 1.0)
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+------------------------------------------------------
+Models by @Quaternius
+Consider supporting me on Patreon!
+
+https://www.patreon.com/quaternius

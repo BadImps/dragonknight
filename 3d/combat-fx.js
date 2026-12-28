@@ -222,11 +222,28 @@ window.CombatFX = (() => {
       });
     }
     function windup(e,player){
-      const a=Math.atan2(player.x-e.x,player.z-e.z);
-      const r=e.r+player.r+.9, fill=1-e.strikeTime/.26;
+      const a=e.miniboss?e.attackAngle:Math.atan2(player.x-e.x,player.z-e.z);
+      const r=e.r+player.r+.9, fill=1-e.strikeTime/(e.windup||.26);
+      const move=e.special;
+      if(move){
+        if(move.radius){
+          ring(move.x,.18,move.z,move.radius,.18,move.color,.95);
+          ring(move.x,.17,move.z,move.radius*fill,move.radius,move.color,.22);
+        }else{
+          const [p,q,b,c]=scratch;
+          for(const offset of move.shots){
+            const u=Math.sin(a+offset),v=Math.cos(a+offset),len=move.range+5;
+            p.set(e.x-.4*v,.19,e.z+.4*u);q.set(e.x+.4*v,.19,e.z-.4*u);
+            b.copy(q);b.x+=len*u;b.z+=len*v;
+            c.copy(p);c.x+=len*u;c.z+=len*v;
+            quad(p,q,b,c,move.color,.22+.45*fill);
+          }
+        }
+        return;
+      }
       const [p,q,b,c]=scratch;
       for(let i=0;i<=16;i++){
-        const angle=a+(i/16-.5)*1.35, u=Math.sin(angle), v=Math.cos(angle);
+        const angle=a+(i/16-.5)*(e.miniboss?1.64:1.35), u=Math.sin(angle), v=Math.cos(angle);
         b.set(e.x+r*u,.19,e.z+r*v);
         c.set(e.x+(r-.14)*u,.19,e.z+(r-.14)*v);
         if(i)quad(p,q,b,c,0xff4535,.48+.5*fill);
@@ -357,7 +374,7 @@ window.CombatFX = (() => {
       const cu=p.mesh?.children?.[0]?.userData||{};
       const hasCustom3D=!!(u.orbParts||u.shardParts||u.starParts||u.tipFlare||u.spinArc||cu.orbParts||cu.starParts||cu.shardParts);
       const isAsh=p.kind==='dragon';
-      const color=isAsh?0x2d2428:p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind);
+      const color=p.color??(isAsh?0x2d2428:p.kind==='knife'?0xff5487:arrow?ice:staff?gold:element(p.kind));
       // Upgraded 3D projectiles (Ash smoke orb, Inferno/Fire orb, Ice shards, Arcane twin stars)
       // carry their own custom shaders, trails, and embers — only draw a clean floor ring beneath them
       // so legacy triangle wedges and front-blocking X-flares never cover up the real 3D model.

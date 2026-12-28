@@ -191,7 +191,24 @@
       && (!nav || nav.clear(e,target));
   }
   const fireballDamage = type => ({dragon:18, wyrm:26, ice:23}[type] * 1.12);
-  const api = { STAGES, MINIBOSSES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
+  // Only simulation time advances this clock. Health phases never reset it.
+  const rageAfter = 45;
+  function tickEnrage(enemy,dt){
+    if(enemy.dead || enemy.timedRage)return false;
+    enemy.battleTime=(enemy.battleTime||0)+dt;
+    if(enemy.battleTime+1e-8<rageAfter)return false;
+    enemy.timedRage=true;
+    return true;
+  }
+  function dragonVolley(enemy){
+    if(!enemy.timedRage)return enemy.enraged?[-.32,0,.32]:[0];
+    switch(enemy.type){
+      case 'ice':return [-.42,-.21,0,.21,.42];
+      case 'wyrm':return [-.2,0,.2];
+      default:return [-.46,0,.46];
+    }
+  }
+  const api = { tickEnrage, rageAfter, dragonVolley, STAGES, MINIBOSSES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
     beam, dragonFocus, recordFireball, tickFocus, beamHits, fireballDamage,
     waveMultiplier, enemyLevelScale, waveRoster, spawnInterval, createDragonDash, tickDragonDash };
   root.GameProgress = api;

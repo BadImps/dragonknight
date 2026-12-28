@@ -1,5 +1,6 @@
 'use strict';
 (function(root){
+  const rageAfter=(typeof module!=='undefined'?require('../progression.js'):root.GameProgress)?.rageAfter??45;
   const types=[
     {name:'Ash Dragon',skill:'Ember volley',height:4.2,color:0xff642b,count:1,speed:1},
     {name:'Inferno Wyrm',skill:'Inferno burst',height:5.1,color:0xe83462,count:3,speed:.8},
@@ -12,7 +13,7 @@
   }
   function fire(h,from,to,enemy,damage){
     h.shots.push({id:h.round+':'+(++h.serial),x:from.x,z:from.z,tx:to.x,tz:to.z,
-      enemy,damage,age:0,duration:enemy?1.05:.32});
+      enemy,damage,age:0,duration:enemy?1.05/(h.age>=rageAfter?1.25:1):.32});
   }
   function step(h,players,dt){
     h.age+=dt;
@@ -50,7 +51,7 @@
         h.cool.set(p.id,h.age+.58);
         fire(h,p,h,false,nearby.length===1?40:30);
       }
-      h.cd-=dt;
+      h.cd-=dt*(h.age>=rageAfter?1.30:1);
       if(!h.aim&&h.cd<1.2){
         const victim=nearby[h.turn++%nearby.length];
         h.aim={id:victim.id,x:victim.x,z:victim.z};
@@ -82,7 +83,7 @@
   function snapshot(h){
     const {type,phase,hp,life,aim}=h;
     return {id:h.round,type,phase,hp,life,x:round(h.x),z:round(h.z),facing:round(h.facing),
-      age:round(h.age),aim:aim?.id??null,flare:h.flare>0,
+      timedRage:phase==='hunting'&&h.age>=rageAfter,age:round(h.age),aim:aim?.id??null,flare:h.flare>0,
       shots:h.shots.map(s=>{
         const t=s.age/s.duration,y=types[type].height*.57;
         return {id:s.id,enemy:s.enemy,x:round(s.x+(s.tx-s.x)*t),z:round(s.z+(s.tz-s.z)*t),
