@@ -2462,3 +2462,266 @@ button.cal-cell {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   v36 · BIGGER SKILL TREE, SPEC BADGE BELOW TEXT, SLIM ARMORY X,
+         LONG-PRESS HERO MENU & CUSTOMIZE, LANDSCAPE SETTINGS
+   ============================================================ */
+
+/* 1. Larger Skill Tree page & Talent Wheel + medallions */
+.home-dialog[open]:has(.skills-panel) {
+  width: min(98vw, 1280px) !important;
+  height: min(98dvh, 880px) !important;
+  max-width: none !important;
+  max-height: 98dvh !important;
+  padding: 6px 8px !important;
+}
+.home-dialog[open]:has(.skills-panel) .home-heading {
+  padding: 4px 10px 6px !important;
+  margin-bottom: 4px !important;
+}
+.home-dialog[open]:has(.skills-panel) .home-body {
+  padding: 4px 6px !important;
+}
+.home-dialog[open]:has(.skills-panel) .skills-panel {
+  max-width: none !important;
+  gap: 5px !important;
+}
+@media (min-width: 640px) {
+  .skills-panel .skills-page-wheel {
+    grid-template-columns: minmax(0, 1.5fr) clamp(215px, 28vw, 290px) !important;
+    gap: 8px !important;
+  }
+}
+.skills-panel .talent-wheel {
+  width: min(99cqw, 99cqh) !important;
+  height: min(99cqw, 99cqh) !important;
+  max-width: 99% !important;
+  max-height: 99% !important;
+}
+.skills-panel .wheel-node.node-center .wn-circle {
+  width: 24cqw !important;
+  height: 24cqw !important;
+}
+.skills-panel .wheel-node.node-inner .wn-circle {
+  width: 16.4cqw !important;
+  height: 16.4cqw !important;
+}
+.skills-panel .wheel-node.node-outer .wn-circle {
+  width: 14.8cqw !important;
+  height: 14.8cqw !important;
+}
+
+/* 2. Specialization cards: place Active / Switch badge BELOW specialization text */
+.home-dialog[open]:has(.skills-panel) button.spec-card {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-items: center !important;
+  column-gap: 8px !important;
+  row-gap: 3px !important;
+  padding: 6px 8px !important;
+  text-align: left !important;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-card .spec-icon {
+  grid-column: 1 !important;
+  grid-row: 1 / span 2 !important;
+  align-self: center !important;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-card .spec-meta {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  min-width: 0 !important;
+  display: grid !important;
+  gap: 1px !important;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-card .spec-meta b {
+  white-space: normal !important;
+  overflow: visible !important;
+  font-size: 12px !important;
+  line-height: 1.15 !important;
+}
+.home-dialog[open]:has(.skills-panel) button.spec-card em {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  justify-self: start !important;
+  align-self: start !important;
+  margin-top: 1px !important;
+  font-size: 9px !important;
+  padding: 2px 7px !important;
+}
+
+/* 3. Armory page: smaller top-right X button & tighter header so bottom never clips */
+.home-dialog.inspecting,
+#infoDialog.inspecting,
+#journal.inspecting {
+  max-height: 98dvh !important;
+  padding: 2px !important;
+}
+.home-dialog.inspecting .home-heading,
+#infoDialog.inspecting .modal-head {
+  padding: 4px 10px !important;
+  min-height: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+.home-dialog.inspecting .home-heading h2,
+#infoDialog.inspecting h2 {
+  font-size: 16px !important;
+  margin: 0 auto 0 0 !important;
+  line-height: 1.1 !important;
+}
+.home-dialog.inspecting #home-close,
+#infoDialog.inspecting .close,
+#journal.inspecting #journalClose {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: none !important;
+}
+.home-dialog.inspecting .home-body,
+#infoDialog.inspecting #infoBody,
+#journal.inspecting #journalBody {
+  padding: 6px 10px 8px !important;
+}
+.armory .arm-name { font-size: 16px !important; line-height: 1.15 !important; }
+.armory .arm-sub { margin: 1px 0 4px !important; font-size: 11px !important; }
+.armory .arm-summary { margin-top: 4px !important; padding-top: 4px !important; }
+.armory .arm-frame {
+  min-height: clamp(200px, 50dvh, 330px) !important;
+  max-height: calc(100dvh - 110px) !important;
+}
+
+/* 4. Long-press Hero action pop-up & Customize Hero modal */
+.heroes-hint {
+  text-align: center;
+  color: var(--wow-parchment-dim) !important;
+  font-size: 11.5px;
+  margin: -2px 0 2px;
+}
+.hero-action-card {
+  width: min(310px, 88vw) !important;
+  padding: 16px 18px !important;
+}
+.hero-action-buttons {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.hero-action-buttons button {
+  min-height: 40px !important;
+  width: 100% !important;
+  font-size: 13px !important;
+}
+.hero-action-buttons button.danger {
+  color: #ffb0aa !important;
+  border-color: rgba(186, 70, 62, 0.7) !important;
+}
+.customize-label {
+  font-family: var(--wow-font-display);
+  color: var(--wow-gold);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.customize-swatch-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.dye-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  min-height: 36px !important;
+  padding: 5px 8px !important;
+  font-size: 11.5px !important;
+  background: var(--wow-bronze-bg) !important;
+  border: 1.5px solid #7d5b25 !important;
+  border-radius: 4px !important;
+  color: var(--wow-parchment) !important;
+  cursor: pointer;
+}
+.dye-chip i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #ffe2a0;
+  flex: none;
+}
+.dye-chip[aria-pressed="true"] {
+  border-color: var(--wow-gold-bright) !important;
+  color: var(--wow-gold-bright) !important;
+  box-shadow: 0 0 10px rgba(244, 210, 125, 0.4) !important;
+}
+
+/* 5. Settings page optimized for landscape phones (compact, zero clutter) */
+@media (orientation: landscape) and (max-height: 580px) {
+  #screen-settings {
+    padding: 6px 10px !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .settings-card {
+    width: min(98vw, 920px) !important;
+    max-height: calc(100dvh - 12px) !important;
+    padding: 8px 12px !important;
+    overflow-y: auto !important;
+  }
+  .settings-card #settings-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .settings-card .screen-head {
+    padding-bottom: 4px !important;
+    margin-bottom: 0 !important;
+  }
+  .settings-card .screen-head h2 {
+    font-size: 16px !important;
+  }
+  .settings-card .settings-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .settings-card .settings-group {
+    gap: 6px !important;
+  }
+  .settings-card .choice-group,
+  .settings-card .toggles,
+  .settings-card .volume-rows {
+    padding: 6px 9px !important;
+    gap: 5px !important;
+  }
+  .settings-card .choice-group legend {
+    font-size: 10px !important;
+  }
+  .settings-card .choice {
+    min-height: 30px !important;
+    padding: 4px 6px !important;
+    font-size: 11px !important;
+  }
+  .settings-card .toggle {
+    min-height: 24px !important;
+    font-size: 11.5px !important;
+  }
+  .settings-card .volume-rows .volume {
+    grid-template-columns: 102px minmax(0, 1fr) 38px !important;
+    font-size: 11px !important;
+  }
+  .settings-card #edit-menu-controls,
+  .settings-card #btn-back,
+  .settings-card #btn-start {
+    min-height: 34px !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+  }
+}

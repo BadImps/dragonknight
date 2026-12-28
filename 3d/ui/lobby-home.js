@@ -1982,10 +1982,140 @@ window.LobbyHome = (() => {
       body.append(wrap);
       input.focus?.();
     }
+    function customizeHeroModal(h){
+      const latest=(Warband.list?.()||[]).find(x=>x.id===h.id)||h;
+      const armorNames=['Original','Ruby','Sapphire','Jade','Amethyst','Gold'];
+      const armorSwatches=['#8f8f96','#b8322a','#2c6eb8','#2c9660','#7d42b8','#d4a64a'];
+      const portraits=[['Knight','classic'],['Reaver','auric'],['Rogue','auricf'],['Archer','scout'],['Mage','sentinel'],['Wolf','wolf'],['Dragon','dragon'],['Stag','stag'],['Phoenix','phoenix'],['Storm','storm']];
+      let chosenArmor=Number(latest.look?.armor)||0;
+      let chosenAvatar=latest.avatar||'portraits/'+latest.loadout+'.webp';
+      panel('Customize '+(latest.name||'Hero'));
+      const wrap=document.createElement('section');
+      wrap.className='inline-picker-shell customize-hero-shell';
+
+      const nameRow=document.createElement('div');
+      nameRow.className='create-hero-name-row';
+      const nameInput=document.createElement('input');
+      nameInput.type='text';nameInput.maxLength=18;nameInput.value=latest.name||'';
+      nameInput.placeholder='Hero name...';nameInput.setAttribute('aria-label','Hero name');
+      nameRow.append(nameInput);
+
+      const dyeLabel=document.createElement('div');
+      dyeLabel.className='customize-label';dyeLabel.textContent='Armour Colour';
+      const dyeRow=document.createElement('div');
+      dyeRow.className='customize-swatch-row';
+      const dyeBtns=[];
+      const refreshDye=()=>{for(const {btn,idx} of dyeBtns)btn.setAttribute('aria-pressed',String(idx===chosenArmor));};
+      armorNames.forEach((nm,idx)=>{
+        const b=document.createElement('button');
+        b.type='button';b.className='dye-chip';b.title=nm;
+        b.innerHTML='<i style="background:'+armorSwatches[idx]+'"></i><span>'+nm+'</span>';
+        b.onclick=()=>{chosenArmor=idx;refreshDye();};
+        dyeBtns.push({btn:b,idx});dyeRow.append(b);
+      });
+      refreshDye();
+
+      const faceLabel=document.createElement('div');
+      faceLabel.className='customize-label';faceLabel.textContent='Portrait';
+      const faceRow=document.createElement('div');
+      faceRow.className='avatar-choices';
+      const faceBtns=[];
+      const refreshFace=()=>{for(const {btn,url} of faceBtns)btn.setAttribute('aria-pressed',String(chosenAvatar===url));};
+      for(const [nm,src] of portraits){
+        const url='portraits/'+src+'.webp';
+        const b=document.createElement('button');
+        b.type='button';b.title=nm;
+        b.innerHTML='<img src="'+url+'" alt="'+nm+'" draggable="false">';
+        b.onclick=()=>{chosenAvatar=url;refreshFace();};
+        faceBtns.push({btn:b,url});faceRow.append(b);
+      }
+      refreshFace();
+
+      const status=document.createElement('p');
+      status.className='skills-status';status.setAttribute('role','status');
+      const foot=document.createElement('div');
+      foot.className='inline-picker-actions';
+      const backBtn=document.createElement('button');
+      backBtn.type='button';backBtn.textContent='Back';
+      backBtn.onclick=heroes;
+      const saveBtn=document.createElement('button');
+      saveBtn.type='button';saveBtn.className='done';saveBtn.textContent='Save Changes';
+      saveBtn.onclick=()=>{
+        const draft=JSON.parse(JSON.stringify(latest));
+        const nm=(nameInput.value||'').trim();
+        if(nm) draft.name=nm;
+        draft.look={...(draft.look||{}),armor:chosenArmor};
+        draft.avatar=chosenAvatar;
+        if(!Warband.save(draft)){status.textContent='Could not save hero customization.';return;}
+        if(Warband.selected?.()?.id===draft.id) Warband.select(draft.id);
+        if(!online)actions.refresh?.();
+        heroes();
+      };
+      foot.append(backBtn,saveBtn);
+      wrap.append(nameRow,dyeLabel,dyeRow,faceLabel,faceRow,status,foot);
+      body.append(wrap);
+    }
+    function openHeroActions(h){
+      dialog.querySelectorAll?.('.hero-action-overlay').forEach(n=>n.remove?.());
+      const overlay=document.createElement('section');
+      overlay.className='spec-confirm-overlay hero-action-overlay';
+      overlay.setAttribute('role','dialog');
+      overlay.setAttribute('aria-modal','true');
+      overlay.setAttribute('aria-label','Hero options');
+      const closeOv=()=>{if(overlay.remove)overlay.remove();else if(dialog.children){const i=dialog.children.indexOf(overlay);if(i>=0)dialog.children.splice(i,1);}};
+      const card=document.createElement('div');
+      card.className='spec-confirm-card hero-action-card';
+      const heading=document.createElement('strong');
+      heading.textContent=h.name||'Hero';
+      const sub=document.createElement('p');
+      sub.textContent=(LobbyStage.classes[h.loadout]||'Knight')+' · Level '+Warband.rank(h.xp).level;
+      const btns=document.createElement('div');
+      btns.className='hero-action-buttons';
+
+      const custBtn=document.createElement('button');
+      custBtn.type='button';custBtn.className='done';
+      custBtn.dataset.heroAction='customize';
+      custBtn.textContent='Customize Hero';
+      custBtn.onclick=()=>{closeOv();customizeHeroModal(h);};
+
+      const delBtn=document.createElement('button');
+      delBtn.type='button';delBtn.className='danger';
+      delBtn.dataset.heroAction='delete';
+      delBtn.textContent='Delete Hero';
+      delBtn.onclick=()=>{
+        const list=Warband.list?.()||[];
+        if(list.length<=1){
+          sub.textContent='You must keep at least one hero.';
+          return;
+        }
+        Warband.remove(h.id);
+        const rem=Warband.list?.()||[];
+        if(rem.length && Warband.selected?.()?.id===h.id) Warband.select(rem[0].id);
+        else if(rem.length && !Warband.selected?.()) Warband.select(rem[0].id);
+        closeOv();
+        if(!online)actions.refresh?.();
+        heroes();
+      };
+
+      const cancelBtn=document.createElement('button');
+      cancelBtn.type='button';
+      cancelBtn.dataset.heroAction='cancel';
+      cancelBtn.textContent='Cancel';
+      cancelBtn.onclick=closeOv;
+
+      btns.append(custBtn,delBtn,cancelBtn);
+      card.append(heading,sub,btns);
+      overlay.append(card);
+      overlay.addEventListener?.('click',e=>{if(e.target===overlay)closeOv();});
+      dialog.append(overlay);
+    }
     function heroes(){
       panel('My Heroes');
       const wrap=document.createElement('section');
       wrap.className='inline-picker-shell heroes-list-shell';
+      const hint=document.createElement('small');
+      hint.className='heroes-hint';
+      hint.textContent='Long-press a hero to customize or delete.';
       const saved=typeof Warband!=='undefined'&&Warband.list?Warband.list():[];
       const curId=Warband.selected?.()?.id;
       const grid=document.createElement('div');
@@ -2000,7 +2130,18 @@ window.LobbyHome = (() => {
         b.className='mode-tile hero-slot-tile';
         b.setAttribute('aria-pressed',String(h.id===curId));
         b.innerHTML='<span class="mode-icon"><img class="class-portrait-ico" src="'+av+'" alt="" draggable="false"></span><span class="mode-meta"><strong>'+(h.name||'Hero')+'</strong><small>'+cls+' · Level '+lvl+'</small></span>';
+        let lpTimer=null, lpFired=false;
+        const clearLp=()=>{if(lpTimer){clearTimeout(lpTimer);lpTimer=null;}};
+        b.addEventListener?.('pointerdown',()=>{
+          lpFired=false;clearLp();
+          lpTimer=setTimeout(()=>{lpFired=true;openHeroActions(h);},480);
+        });
+        b.addEventListener?.('pointerup',clearLp);
+        b.addEventListener?.('pointercancel',clearLp);
+        b.addEventListener?.('pointerleave',clearLp);
+        b.addEventListener?.('contextmenu',e=>{e.preventDefault();clearLp();lpFired=true;openHeroActions(h);});
         b.onclick=()=>{
+          if(lpFired){lpFired=false;return;}
           if(!Warband.select(h.id))return line('Could not select hero.');
           try {sessionStorage.removeItem('dk3_campaign_map')}catch{}
           changed(Warband.selected()||h);
@@ -2016,7 +2157,7 @@ window.LobbyHome = (() => {
       newBtn.type='button';newBtn.className='done';newBtn.textContent='Create New Hero';
       newBtn.onclick=()=>createHeroModal();
       foot.append(doneBtn,newBtn);
-      wrap.append(grid,foot);
+      wrap.append(hint,grid,foot);
       body.append(wrap);
     }
     function partyInfo(){
