@@ -82,6 +82,10 @@ test('enemy hierarchy holds advanced enemies until their wave and dragons until 
   assert.equal(Progress.waveRoster(3, roster, 'dragon').includes('orc'), false);
   assert.equal(Progress.waveRoster(4, roster, 'dragon').includes('orc'), true);
   assert.equal(Progress.waveRoster(5, roster, 'dragon').at(-1), 'dragon');
+  assert.equal(Progress.waveRoster(5, roster, 'dragon', 'stoneTroll').at(-1), 'stoneTroll');
+  assert.equal(Progress.waveRoster(10, roster, 'dragon', 'stoneTroll').at(-1), 'dragon');
+  assert.deepEqual(Object.keys(Progress.MINIBOSSES),
+    ['highland', 'forge', 'desert', 'stormwall', 'winterfell', 'castleville']);
   assert.equal(Progress.waveRoster(6, roster, 'dragon').includes('brute'), false);
   assert.equal(Progress.waveRoster(7, roster, 'dragon').includes('brute'), true);
   assert.equal(Progress.waveRoster(10, roster, 'dragon').at(-1), 'dragon');

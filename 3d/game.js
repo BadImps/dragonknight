@@ -576,6 +576,11 @@ async function loadAllModels() {
     reaverNew: 'Monster.glb', dragonNew: 'Dragon.glb',
     ashDragon: 'AshDragon.glb',
     dragonEvolved: 'DragonEvolved.glb',
+    stoneTroll: 'StoneTroll.glb',
+    fireGolemBoss: 'FireGolemMiniboss.glb',
+    desertWorm: 'DesertWorm.glb',
+    giantCrab: 'CoconutCrab.glb',
+    iceYeti: 'IceYeti.glb',
   }).map(async ([key, filename]) => {
     try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=3'); }
     catch (error) { console.warn('Falling back for ' + filename, error); }
@@ -873,6 +878,13 @@ const ENEMY_TYPES = {
   wolf:    { model: 'wolf', creature: 'wolf', tint: '#aeb2b8', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15, r: 0.7, hp: 36, speed: 5.2, damage: 7, xp: 12, gold: 4, name: 'Grey Wolf', role: 'Swift beast', blurb: 'A grey hunter that bounds in fast and bites before you turn.' },
   alphaWolf: { model: 'wolf', creature: 'wolf', tint: '#8c939d', rig: { idle: 'AnimalArmature|Idle', walk: 'AnimalArmature|Walk', run: 'AnimalArmature|Gallop', attack: 'AnimalArmature|Attack', death: 'AnimalArmature|Death' }, height: 1.15 * 1.5, r: 0.9, hp: 165, speed: 5.6, damage: 20, xp: 21, gold: 8, name: 'Alpha Grey Wolf', role: 'Pack leader', blurb: 'The bigger, stronger grey wolf that leads the winter pack.' },
   bear:    { model: 'bear', creature: 'bear', tint: null, rig: { idle: 'Bear_Idle', walk: 'Bear_Walk', run: 'Bear_Run', attack: 'Bear_Attack', hit: 'Bear_Hit', death: 'Bear_Death' }, height: 2.05, r: 1.25, hp: 125, speed: 3.0, damage: 17, xp: 26, gold: 11, name: 'Grizzly Bear', role: 'Apex beast', blurb: 'A massive grizzly — slow to rise, devastating when it swings.' },
+  // Wave 5 Campaign Minibosses (one unique miniboss per battlefield)
+  stoneTroll:     { model: 'stoneTroll',     miniboss: true, creature: 'troll', tint: null, height: 3.4,  r: 1.55, hp: 520, speed: 2.8, damage: 22, xp: 68,  gold: 45, name: 'Stone Troll',       role: 'Wave 5 miniboss', blurb: 'A towering highland troll forged from mossy crag stone.' },
+  fireGolemBoss:  { model: 'fireGolemBoss',  miniboss: true, creature: 'golem', tint: null, height: 3.6,  r: 1.65, hp: 620, speed: 2.6, damage: 25, xp: 78,  gold: 52, name: 'Fire Golem',        role: 'Wave 5 miniboss', blurb: 'A furnace-hearted colossus of cracked obsidian and magma.' },
+  desertWorm:     { model: 'desertWorm',     miniboss: true, creature: 'worm',  tint: null, height: 3.3,  r: 1.85, hp: 680, speed: 3.2, damage: 26, xp: 85,  gold: 56, name: 'Giant Desert Worm', role: 'Wave 5 miniboss', blurb: 'An enormous sand-burrowing terror lurking beneath the dunes.' },
+  giantCrab:      { model: 'giantCrab',      miniboss: true, creature: 'crab',  tint: null, height: 2.7,  r: 1.95, hp: 710, speed: 2.9, damage: 27, xp: 88,  gold: 58, name: 'Giant Tide Crab',   role: 'Wave 5 miniboss', blurb: 'A colossal storm-armoured crustacean of Stormwall harbor.' },
+  iceYeti:        { model: 'iceYeti',        miniboss: true, creature: 'yeti',  tint: null, height: 3.5,  r: 1.60, hp: 780, speed: 3.1, damage: 28, xp: 94,  gold: 62, name: 'Ice Yeti',          role: 'Wave 5 miniboss', blurb: 'A savage frostbound beast prowling the peaks of WinterFell.' },
+  darkKnightBoss: { model: 'knight',         miniboss: true, weapon: 'sword',   tint: '#2e2438', height: 2.75, r: 1.25, hp: 820, speed: 3.5, damage: 30, xp: 100, gold: 66, name: 'Dread Knight',      role: 'Wave 5 miniboss', blurb: 'A fallen royal champion guarding the road to Castleville.' },
 };
 
 /* Dragon bosses (spawnDragon reads these exact stats). Base health is 30%
@@ -890,6 +902,8 @@ const MODEL_FILES = {
   orcNew: 'OrcWarrior.glb', orcCook: 'OrcCook.glb', reaverNew: 'Monster.glb', wolf: 'Wolf.glb', bear: 'GrizzlyBear.glb',
   glacierStag: 'SwampDeer.glb', duskBat: 'MintBat.glb', fireWolf: 'Hellhound.glb', fireGolem: 'LowPolyGolem.glb',
   sunScorpion: 'DesertScorpion.glb', tideCrab: 'CoconutCrab.glb', thornBoar: 'WarBoar.glb',
+  stoneTroll: 'StoneTroll.glb', fireGolemBoss: 'FireGolemMiniboss.glb', desertWorm: 'DesertWorm.glb',
+  giantCrab: 'CoconutCrab.glb', iceYeti: 'IceYeti.glb',
 };
 const WEAPON_LABELS = {
   sword: 'Sword & Shield', greatsword: 'Greatsword', axe: 'Axe', greataxe: 'Greataxe',
@@ -898,9 +912,10 @@ const WEAPON_LABELS = {
 
 /* Pure Forge Index builder: heroes from the loadouts, enemies from the enemy
    and dragon tables. `maps` is GameMaps.MAPS (each with an enemy palette). */
-function buildForgeIndex(loadouts, enemyTypes, dragonTypes, maps) {
+function buildForgeIndex(loadouts, enemyTypes, dragonTypes, maps, minibossMaps) {
   const mapById = {};
   for (const m of maps || []) mapById[m.id] = m;
+  minibossMaps = minibossMaps || (typeof GameProgress !== 'undefined' && GameProgress.MINIBOSSES) || {};
   const heroes = loadouts.filter(lo => lo.heroName).map(lo => {
     const ab = abilityById(lo.id);
     return {
@@ -929,9 +944,18 @@ function buildForgeIndex(loadouts, enemyTypes, dragonTypes, maps) {
     swatch: lo.swatch,
     };
   });
-  const foundIn = (type) => (maps || [])
-    .filter(m => (m.enemies || []).includes(type) || m.boss === type)
-    .map(m => m.name);
+  const foundIn = (type) => {
+    const names = (maps || [])
+      .filter(m => (m.enemies || []).includes(type) || m.boss === type)
+      .map(m => m.name);
+    for (const [mapId, minibossType] of Object.entries(minibossMaps)) {
+      if (minibossType === type) {
+        const map = (maps || []).find(m => m.id === mapId);
+        if (map && !names.includes(map.name)) names.push(map.name);
+      }
+    }
+    return names;
+  };
   const enemies = Object.keys(enemyTypes).map(type => {
     const t = enemyTypes[type];
     const humanoid = !t.creature;
@@ -1026,9 +1050,11 @@ const Q_ANIM = RIG_HUMAN;
 /* ---------------- Waves ---------------- */
 function waveComposition(w) {
   const {enemies:types,boss}=currentMap.palette;
-  const q=Chronicle.roster(state.mode,w,types,boss,state.day,GameProgress.waveRoster);
+  const miniboss=GameProgress.MINIBOSSES?.[selectedMap]||null;
+  const q=Chronicle.roster(state.mode,w,types,boss,state.day,GameProgress.waveRoster,miniboss);
   if(state.mode==='raid')return q;
-  const end = DRAGON_TYPES[q.at(-1)] ? q.length - 1 : q.length;
+  const last=q.at(-1);
+  const end = (DRAGON_TYPES[last] || ENEMY_TYPES[last]?.miniboss) ? q.length - 1 : q.length;
   for (let i = end - 1; i > 0; i--) { const j = randInt(0, i); const tmp = q[i]; q[i] = q[j]; q[j] = tmp; }
   if(['campaign','nightmare','endless'].includes(state.mode)&&[3,6,9].includes(Chronicle.stage(w)))
     q.push({warden:Chronicle.lands[selectedMap][2]});
@@ -1125,7 +1151,13 @@ function spawnEnemy(type,warden=false) {
   currentMap.navigation.place(e);
   ch.wrap.position.set(e.x,0,e.z);
   e.flank = (++state.spawnNumber % 3)-1;
-  if (warden || (state.wave>=3 && state.spawnNumber===2)) {
+  if (t.miniboss) {
+    e.miniboss = true;
+    e.maxHp = e.hp;
+    e.staggerMax = e.maxHp * 0.28;
+    state.bossRef = e;
+    addFloater(player.x, 3.3, player.z, 'Miniboss · ' + e.name, '#ffd27a', 20);
+  } else if (warden || (state.wave>=3 && state.spawnNumber===2)) {
     e.elite=true;
     e.hp=Math.max(e.hp*2.1,150*wave*DIFFICULTY.hp);
     e.damage=Math.max(e.damage*1.5,16*DIFFICULTY.dmg);

@@ -106,14 +106,22 @@
     const ranks = Math.max(0, level - 1);
     return { hp: 1 + .35 * ranks, damage: 1 + .17 * ranks };
   }
-  function waveRoster(wave, roster, boss) {
+  const MINIBOSSES = Object.freeze({
+    highland: 'stoneTroll',
+    forge: 'fireGolemBoss',
+    desert: 'desertWorm',
+    stormwall: 'giantCrab',
+    winterfell: 'iceYeti',
+    castleville: 'darkKnightBoss',
+  });
+  function waveRoster(wave, roster, boss, miniboss = null) {
     const queue = [];
     const add = (index, n, firstWave) => {
       if (wave >= firstWave && roster[index])
         for (let i = 0; i < n; i++) queue.push(roster[index]);
     };
     if (wave === 5) {
-      add(0, 4, 1); add(1, 3, 2); queue.push(boss);
+      add(0, 4, 1); add(1, 3, 2); queue.push(miniboss || boss);
     } else if (wave === 10) {
       add(2, 3, 4); add(3, 2, 7); queue.push(boss);
     } else {
@@ -183,7 +191,7 @@
       && (!nav || nav.clear(e,target));
   }
   const fireballDamage = type => ({dragon:18, wyrm:26, ice:23}[type] * 1.12);
-  const api = { STAGES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
+  const api = { STAGES, MINIBOSSES, STORAGE_KEY, normalize, read, save, isUnlocked, nextStage, addCoins, spend, complete,
     beam, dragonFocus, recordFireball, tickFocus, beamHits, fireballDamage,
     waveMultiplier, enemyLevelScale, waveRoster, spawnInterval, createDragonDash, tickDragonDash };
   root.GameProgress = api;

@@ -83,14 +83,14 @@ window.Chronicle=(()=>{
   const day=()=>Math.floor(Date.now()/86400000);
   const limit=mode=>({endless:Infinity,rush:3,raid:1,daily:3})[mode]??10;
   const stage=w=>1+(w-1)%10;
-  function roster(mode,w,types,boss,date,normal){
+  function roster(mode,w,types,boss,date,normal,miniboss=null){
     if(mode==='rush')return [['dragon','wyrm','ice'][w-1]];
     if(mode==='raid')return [boss,...types.slice(0,2)];
     if(mode==='daily'){
       const offset=(date+w)%types.length;
-      return normal([2,4,5][w-1],types.slice(offset).concat(types.slice(0,offset)),boss);
+      return normal([2,4,5][w-1],types.slice(offset).concat(types.slice(0,offset)),boss,miniboss);
     }
-    return normal(stage(w),types,boss);
+    return normal(stage(w),types,boss,miniboss);
   }
   function budget(hero,level){
     const attrs=hero.attributes||{};

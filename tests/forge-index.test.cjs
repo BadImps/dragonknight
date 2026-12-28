@@ -24,7 +24,8 @@ vm.runInNewContext(fs.readFileSync(path.join(root,'3d/maps.js'),'utf8'),mapsCont
 const MAPS=mapsContext.window.GameMaps.MAPS;
 
 const api = forgeData();
-const index = api.buildForgeIndex(api.LOADOUTS, api.ENEMY_TYPES, api.DRAGON_TYPES, MAPS);
+const Progress = require('../3d/progression.js');
+const index = api.buildForgeIndex(api.LOADOUTS, api.ENEMY_TYPES, api.DRAGON_TYPES, MAPS, Progress.MINIBOSSES);
 const heroById = id => index.heroes.find(h => h.id === id);
 const enemyById = id => index.enemies.find(e => e.id === id);
 
@@ -77,7 +78,7 @@ test('no hero in the index uses an enemy skeleton model', () => {
 });
 
 test('Enemy\'s Index lists every enemy and dragon boss with battle stats', () => {
-  assert.equal(index.enemies.length, 18);
+  assert.equal(index.enemies.length, 24);
   for (const enemy of index.enemies) {
     assert.ok(enemy.name, enemy.id + ' has a name');
     assert.ok(enemy.role, enemy.id + ' has a role');
@@ -89,6 +90,13 @@ test('Enemy\'s Index lists every enemy and dragon boss with battle stats', () =>
   const dragons = index.enemies.filter(e => e.boss);
   assert.deepEqual([...dragons.map(d => d.name)], ['Ash Dragon', 'Inferno Dragon', 'Ice Dragon']);
   assert.deepEqual([...dragons.map(d => d.hp)], [806, 1495, 1716]);
+  const minibosses = ['stoneTroll','fireGolemBoss','desertWorm','giantCrab','iceYeti','darkKnightBoss'];
+  for (const id of minibosses) {
+    const e = enemyById(id);
+    assert.equal(e.boss, false, id + ' is a miniboss, not a dragon boss');
+    assert.equal(e.foundIn.length, 1, id + ' is found in one map');
+  }
+  assert.deepEqual(minibosses.map(id => enemyById(id).foundIn[0]), ['Highland Q','Forged','Desert Lands','Stormwall City','WinterFell','Castleville']);
 });
 
 test('skeleton enemies stay in the Enemy\'s Index with their GLB models', () => {
@@ -160,7 +168,7 @@ test('dragon stats in the index are the stats spawnDragon actually uses', () => 
     { dragon: [806, 28, 120, 80], wyrm: [1495, 35.84, 250, 150], ice: [1716, 32.48, 280, 170] });
   assert.match(gameSource, /DRAGON_TYPES\[kind\]/, 'spawnDragon reads DRAGON_TYPES');
   assert.equal(api.FORGE_INDEX.heroes.length, 5, 'runtime index is built for the Forge page');
-  assert.equal(api.FORGE_INDEX.enemies.length, 18);
+  assert.equal(api.FORGE_INDEX.enemies.length, 24);
 });
 
 test('Forge page is a two-tab index screen inside the main menu', () => {
