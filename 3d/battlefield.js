@@ -161,7 +161,7 @@
       ['Grass tufts', String(map.extraGrass || 0)],
       ['Streets', map.roads === false ? 'None' : String((map.lanes || []).length)],
       ['Walls', map.wallHeight ? map.wallHeight + ' m' : 'Low'],
-      ['Lifetime gold required', String(stage.coins)],
+      ['Current gold required', String(stage.coins)],
     ];
     $('mapDetails').replaceChildren(...rows.flatMap(([label, value]) => {
       const dt = document.createElement('dt');

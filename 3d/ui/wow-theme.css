@@ -1020,7 +1020,24 @@ body:has(#scene),
 }
 
 
-/* Equal-width & equal-height bottom buttons in Talent Tree (Attributes | Specs | Done) */
+.skills-panel .wheel-inspector { background: rgba(18,12,8,.5) !important; }
+.wheel-inspector .detail-rank {
+  margin-left: auto;
+  align-self: flex-start;
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid #b88a43;
+  border-radius: 6px;
+  background: #170f0b;
+  color: #ffdf94;
+  font: 700 13px LobbyUI,sans-serif;
+}
+.home-dialog[open]:has(.skills-panel) .wheel-actions > button {
+  padding-inline: 2px !important;
+  font-size: clamp(10px, 1.25vw, 13px) !important;
+  letter-spacing: 0 !important;
+}
+.skills-panel .wheel-sidebar .wheel-actions { grid-template-columns: 1.4fr 1fr 1fr !important; }
 .skills-actions,
 .skills-panel .wheel-actions {
   display: grid !important;
@@ -1343,6 +1360,120 @@ button.cal-cell {
   min-width: 0;
 }
 .quest-journal-shell .quest-card { margin: 0; scroll-margin: 5px; }
+.quest-journal-shell .quest-tab-btn { position: relative; }
+.quest-journal-shell .quest-tab-btn .quest-tab-count {
+  position: static;
+  min-width: 22px;
+  height: 22px;
+  padding: 2px 5px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid #ffe4a0;
+  border-radius: 999px;
+  background: #ffbd49;
+  color: #28150b;
+  font: 800 13px/16px LobbyUI,sans-serif;
+  box-shadow: 0 0 7px #e99a3977;
+}
+.quest-journal-shell .quest-tab-btn .quest-tab-notice {
+  position: static;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: #ffbd49;
+  border: 1px solid #ffe4a0;
+}
+.quest-journal-shell .quest-tab-btn { gap: 6px; }
+.quest-journal-shell .quest-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-gold-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #ffd477;
+}
+.map-gold-cost svg { width: 15px; height: 15px; }
+.home-head-cal { position: relative; }
+.quest-notice-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+  background: #ffbd49;
+  border: 1px solid #fff0ae;
+  border-radius: 50%;
+  box-shadow: 0 0 7px #e99a39;
+  pointer-events: none;
+}
+.lobby-layout #btn-quests .new.quest-count {
+  width: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 2px 5px;
+  font: 800 13px/16px LobbyUI,sans-serif;
+  color: #28150b;
+  background: #ffbd49;
+  border-color: #ffe4a0;
+}
+.quest-journal-shell .quest-two-cols .quest-col-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.quest-journal-shell .quest-list-choice {
+  width: 100%;
+  text-align: left;
+}
+.quest-journal-shell .quest-list-choice[aria-pressed="true"] {
+  border-color: #ffd28a;
+  background: #59412a;
+}
+.quest-journal-shell .quest-col-list h4 { margin: 0; color: #ffe0a3; }
+.quest-journal-shell .quest-rewards { color: #f4ce8c; }
+.quest-journal-shell .quest-col-list h5 {
+  margin: 12px 0 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #926b39;
+  color: #e8bd75;
+  font: 700 15px LobbyDisplay,serif;
+}
+.quest-journal-shell .quest-item-reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+.quest-journal-shell .quest-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  width: 100%;
+}
+.quest-journal-shell .quest-actions button {
+  margin: 0;
+  width: auto;
+}
+.quest-item-reward .relic-art { width: 48px; height: 48px; flex: none; }
+.quest-item-popup {
+  max-width: min(90vw, 420px);
+  padding: 18px;
+  color: #ffe6bc;
+  background: #241a29;
+  border: 2px solid #b88a43;
+  border-radius: 12px;
+}
+.quest-item-popup::backdrop { background: #100a18bb; }
 @media (max-width: 560px) {
   .quest-journal-shell .quest-tab-btn { flex-direction: column; gap: 4px; font-size: 11px !important; }
   .quest-journal-shell .quest-two-cols > section { gap: 5px; padding: 7px !important; }
@@ -1971,6 +2102,9 @@ button.cal-cell {
 .lobby-layout.tall .bottom .map-split {
   grid-column: 1 / -1;
 }
+.lobby-layout.tall .bottom .lobby-play {
+  grid-column: 1 / -1;
+}
 .lobby-layout.tall .bottom .map-split i.nb3-ico {
   width: 34px !important;
   height: 34px !important;
@@ -2265,7 +2399,31 @@ button.cal-cell {
   gap: 12px;
   min-width: 0;
 }
+.home-dialog[open]:has(.lobby-settings-shell) .home-body:has(.lobby-settings-shell) {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  overflow-y: auto;
+}
+.lobby-settings-shell {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  width: min(100%, 960px);
+  justify-self: center;
+}
+.lobby-settings-shell .lobby-settings-foot {
+  grid-column: 1 / -1;
+}
+@media (max-width: 520px) {
+  .lobby-settings-shell {
+    grid-template-columns: 1fr;
+  }
+  .lobby-settings-shell .lobby-settings-foot {
+    grid-column: auto;
+  }
+}
 .lobby-settings-card {
+  min-width: 0;
+  grid-template-rows: auto 1fr;
   background: url('wow/wow-tile-surface.webp') center/256px 256px repeat, #18120e !important;
   border-style: solid !important;
   border-width: 7px !important;
@@ -2290,7 +2448,8 @@ button.cal-cell {
 }
 .lobby-settings-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 162px), 1fr));
+  align-content: center;
   gap: 10px;
 }
 @media (max-width: 520px) {
@@ -2299,6 +2458,8 @@ button.cal-cell {
   }
 }
 .lobby-settings-fields label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid !important;
   gap: 5px;
   font-size: 12px;
@@ -2306,6 +2467,7 @@ button.cal-cell {
   color: var(--wow-parchment-dim) !important;
 }
 .lobby-settings-fields select {
+  min-width: 0;
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;
@@ -2313,7 +2475,7 @@ button.cal-cell {
 }
 .lobby-settings-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .lobby-settings-actions button {
@@ -2330,6 +2492,39 @@ button.cal-cell {
 }
 
 /* Full Game Options screen (#screen-settings / .settings-card) */
+#screen-settings:not(.hidden) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(8px, 2vw, 24px) !important;
+  box-sizing: border-box;
+  overflow: auto;
+}
+#screen-settings .settings-card {
+  width: min(100%, 920px) !important;
+  height: auto !important;
+  max-height: calc(100dvh - 20px) !important;
+  margin: auto;
+  box-sizing: border-box;
+  overflow: auto !important;
+}
+#screen-settings .settings-body { align-items: start; }
+#screen-settings .settings-salvage {
+  grid-column: 1 / -1;
+  padding: 10px;
+  border: 1px solid #906a39;
+  border-radius: 8px;
+  min-width: 0;
+  overflow-x: auto;
+}
+#screen-settings .settings-salvage summary { cursor: pointer; color: #ffdb98; }
+#screen-settings .settings-salvage table { width: 100%; border-collapse: collapse; }
+#screen-settings .settings-salvage :is(th,td) { padding: 7px; text-align: left; border-bottom: 1px solid #6d5035; }
+@media (max-width: 640px), (max-height: 500px) {
+  #screen-settings .settings-body { grid-template-columns: minmax(0, 1fr); }
+  #screen-settings .settings-card { padding: 10px !important; }
+}
 #screen-settings {
   padding: 12px !important;
   box-sizing: border-box;
@@ -2492,6 +2687,30 @@ button.cal-cell {
     grid-template-columns: minmax(0, 1.5fr) clamp(215px, 28vw, 290px) !important;
     gap: 8px !important;
   }
+}
+@media (orientation: landscape) and (min-width: 760px) {
+  .skills-panel:has(.skills-page-wheel:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 38vw, 420px);
+  }
+  .skills-panel .skills-page-wheel:not([hidden]) { display: contents; }
+  .skills-panel .wheel-stage { grid-area: 1 / 1 / 3 / 2; }
+  .skills-panel .wheel-sidebar { grid-area: 2 / 2; }
+  .skills-panel:has(.skills-page-wheel:not([hidden])) .skills-topbar { grid-area: 1 / 2; }
+  .skills-panel .skills-page-tabs { width: 100%; }
+  .home-dialog[open] .skills-panel button.page-tab {
+    flex: 1 1 auto;
+    padding-inline: 3px !important;
+    font-size: clamp(10px, 1.2vw, 13px) !important;
+  }
+}
+.skills-panel .wheel-spoke {
+  stroke: #dbac66;
+  stroke-width: 4;
+  filter: drop-shadow(0 1px 2px #100815);
+}
+.skills-panel .wheel-spoke.active {
+  stroke: #fff2ad;
+  filter: drop-shadow(0 0 3px var(--spec-color));
 }
 .skills-panel .talent-wheel {
   width: min(99cqw, 99cqh) !important;
@@ -2725,3 +2944,12 @@ button.cal-cell {
     font-size: 12px !important;
   }
 }
+
+/* Guild roster and management */
+.guild-page{display:grid;gap:12px;padding:16px;max-width:680px;margin:auto}
+.guild-page p,.guild-page h3{margin:0}
+.guild-page form,.guild-page label{display:grid;gap:8px}
+.guild-page input,.guild-page select{color:#f3e1bb;background:#211a19;border:1px solid #866439;border-radius:5px;padding:10px;min-width:0}
+.guild-page ul{list-style:none;padding:0;margin:0;display:grid;gap:5px}
+.guild-page li{padding:10px;border:1px solid #705536;border-radius:5px;background:#211a19}
+.guild-page button{justify-self:start}

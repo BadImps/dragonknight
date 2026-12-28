@@ -1125,6 +1125,10 @@ window.GameMaps = (() => {
         Math.abs(x-c.x)<c.hx+.2 && Math.abs(z-c.z)<c.hz+.2 :
         (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + 0.2) ** 2);
     };
+    if(window.LivingGrass?.style(m.kind,0,0)){
+      geometry.dispose();mat.dispose();
+      return window.LivingGrass.install(root,m.kind,canPlant);
+    }
     const plant = (x, z) => {
       const patch = Math.sin(x * 0.45 + z * 0.14) * Math.cos(z * 0.42);
       const s = 0.55 + rng() * 0.6 + Math.max(0, patch) * 0.25;

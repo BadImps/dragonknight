@@ -8,6 +8,20 @@ function setup(){
  ctx.GameProgress.save({...ctx.GameProgress.read(),shieldStage:3});
  return ctx;
 }
+test('declined offers rotate after 72 hours and accepted road loot stays fixed',()=>{
+ const {QuestBook:q,Warband:w}=setup();
+ const hero=w.selected(),now=Date.now();
+ hero.contracts={};w.save(hero);
+ assert.equal(q.decline(hero,'road','highland',now),'');
+ assert.equal(q.available(w.selected(),'road','highland',now+72*3600000-1),false);
+ assert.equal(q.available(w.selected(),'road','highland',now+72*3600000),true);
+ assert.equal(q.catalog(w.selected(),'highland').some(x=>x.id==='road'),false);
+ const fresh=w.selected();fresh.questDeclines={};fresh.contracts={};w.save(fresh);
+ const item=q.rewardFor('road','highland',fresh).item;
+ assert.equal(q.accept(fresh,'road','highland'),'');
+ assert.equal(JSON.stringify(w.selected().contracts.highland.questItem),JSON.stringify(item));
+ assert.ok(q.decline(fresh,'road','highland'));
+});
 test('turn-ins persist across reload and pay once',()=>{
  const {QuestBook:q,Warband:w,GameProgress:g}=setup(),start=g.read().coins;
  for(const key of ['shield','daily','road']){
@@ -15,7 +29,9 @@ test('turn-ins persist across reload and pay once',()=>{
   assert.ok(q.claim(w.selected(),'highland',key));
  }
  assert.equal(g.read().coins,start+585);
- assert.equal(w.selected().bag[0].tier,2);
+ assert.equal(w.selected().xp,400);
+ assert.equal(q.rewardFor('road','highland').item.slot,w.selected().bag[0].slot);
+ assert.equal(w.selected().bag[0].tier,q.rewardFor('road','highland',w.selected()).item.tier);
  assert.equal(w.selected().daily,23);
  assert.equal(g.read().shieldStage,4);
 });

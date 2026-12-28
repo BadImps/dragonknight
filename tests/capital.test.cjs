@@ -4,6 +4,54 @@ const nav=require('../3d/sim/capital-navigation.js');
 const layout=require('../3d/sim/capital-layout.js');
 const sim=require('../3d/sim/coop.js');
 
+test('every fitted railing has a matching solid and a passable avenue',()=>{
+  const bytes=require('node:fs').readFileSync(__dirname+'/../3d/models/capital/capital-scene.json.gz');
+  const city=JSON.parse(require('node:zlib').gunzipSync(bytes));
+  const rails=city.object.children.flatMap(o=>o.children||[]).filter(o=>o.name==='Royal stone railing');
+  assert.equal(rails.length,8);
+  for(const rail of rails){
+    const x=+(rail.matrix[12]+city.object.matrix[12]).toFixed(2),z=rail.matrix[14]+city.object.matrix[14];
+    const solid=layout.solids.find(c=>c.x===x&&c.z===z);
+    assert.ok(solid);
+    const points=city.geometries.find(g=>g.uuid===rail.geometry).data.attributes.position.array;
+    for(let i=0;i<points.length;i+=3){
+      assert.ok(Math.abs(points[i])<=solid.hx+.001&&Math.abs(points[i+2])<=solid.hz+.001);
+    }
+    const side=Math.sign(x);
+    for(const offset of [-22,0,22]){
+      const hero={x:0,z:z+offset};
+      nav.move(hero,side*25,0);
+      assert.ok(hero.x*side>7.8&&hero.x*side<8.18);
+      nav.move(hero,side*4,-5);
+      assert.ok(Math.abs(hero.z-z-offset+5)<.001&&hero.x*side<8.18);
+      assert.ok(!nav.clear({x:0,z:z+offset},{x:side*12,z:z+offset}));
+      const restored={x,z:z+offset};nav.place(restored);
+      assert.ok(nav.reachable(restored.x,restored.z));
+    }
+    for(const dz of [-44,44]){
+      // The northernmost end is inside the existing solid palace foundation.
+      assert.equal(nav.clear({x:0,z:z+dz},{x:side*12,z:z+dz}),z+dz!==-368);
+    }
+  }
+});
+
+test('four co-op heroes press against opposite railings and move uphill together',()=>{
+  const world=sim.createWorld({town:true,map:{id:'stormwall'},seed:1});
+  const players=Array.from({length:4},(_,i)=>sim.addPlayer(world,{id:String(i)}));
+  for(const z of [324,108,-108,-324]){
+    players.forEach((p,i)=>{
+      p.x=0;p.z=z+12+i;
+      sim.applyInput(world,p.id,{moveX:i%2?1:-1,moveZ:-.3});
+    });
+    for(let i=0;i<42;i++)sim.step(world,.05);
+    sim.snapshot(world).players.forEach((p,i)=>{
+      const distance=p.x*(i%2?1:-1);
+      assert.ok(distance>7.75&&distance<=8.18);
+      assert.ok(p.z<z+11+i&&nav.reachable(p.x,p.z));
+    });
+  }
+});
+
 test('Capital terrain and processional route remain walkable',()=>{
   assert.equal(layout.heights.length,(layout.nx+1)*(layout.nz+1));
   assert.ok(nav.height(0,-390)>nav.height(0,425)+90);

@@ -48,15 +48,16 @@ test('the next battlefield is offered only once its ten-wave victory and coin ta
   assert.equal(Progress.nextStage(progress, 'castleville'), null, 'the final stage has no successor');
 });
 
-test('old unlocks survive migration and spending never reverses milestones',()=>{  const old=Progress.normalize({coins:1500,cleared:['highland']});
+test('map access follows current gold even after spending',()=>{  const old=Progress.normalize({coins:3000,cleared:['highland']});
   assert.ok(Progress.isUnlocked(old,'forge'));
-  const paid=Progress.spend(old,1400);
+  const paid=Progress.spend(old,2900);
   assert.equal(paid.coins,100);
-  assert.ok(Progress.isUnlocked(paid,'forge'));
-  const won=Progress.complete(paid,'forge',10,5000);
-  assert.equal(won.coins,5100);
+  assert.equal(Progress.isUnlocked(paid,'forge'),false);
+  assert.equal(Progress.complete(paid,'forge',10,5000).coins,100);
+  const won=Progress.complete(Progress.addCoins(paid,2900),'forge',10,5000);
+  assert.equal(won.coins,8000);
   assert.ok(Progress.isUnlocked(won,'desert'));
-  assert.equal(Progress.spend(won,5101),null);
+  assert.equal(Progress.spend(won,8001),null);
 });
 
 test('addCoins keeps match gold and rejects invalid amounts', () => {

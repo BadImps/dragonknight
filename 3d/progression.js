@@ -36,12 +36,31 @@
     }
     return wallet;
   }
-  function read() {
-    try { return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
+  function read(heroId) {
+    try {
+      const key=walletKey(heroId);
+      return normalize(JSON.parse(localStorage.getItem(key)));
+    }
     catch (_) { return normalize(null); }
   }
-  function save(progress) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalize(progress))); return true; }
+  function walletKey(heroId){
+    const hero=root.Warband?.selected?.();
+    const id=heroId||hero?.id;
+    if(!id)return STORAGE_KEY;
+    const key=STORAGE_KEY+'_'+id;
+    const ownerKey=STORAGE_KEY+'_owner';
+    if(localStorage.getItem(key)==null){
+      const owner=localStorage.getItem(ownerKey);
+      if(!owner){
+        const legacy=localStorage.getItem(STORAGE_KEY);
+        if(legacy!=null)localStorage.setItem(key,legacy);
+        localStorage.setItem(ownerKey,id);
+      }
+    }
+    return key;
+  }
+  function save(progress,heroId) {
+    try { localStorage.setItem(walletKey(heroId), JSON.stringify(normalize(progress))); return true; }
     catch (_) { return false; }
   }
   function isUnlocked(progress, id) {
@@ -49,7 +68,7 @@
     if (i < 0) return false;
     if (i === 0) return true;
     const p = normalize(progress);
-    return i < p.cleared.length || (i === p.cleared.length && (i <= p.legacy || p.earned >= STAGES[i].coins));
+    return p.coins >= STAGES[i].coins;
   }
   // The next battlefield in sequence once its ten-wave victory and coin target
   // are met, so the end screen can offer it without a trip through the menu.

@@ -46,11 +46,24 @@ window.Chronicle=(()=>{
     const wanted=specId||(typeof heroOrLoadout==='object'?heroOrLoadout?.spec:null);
     return list.find(s=>s.id===wanted)||list[0];
   }
+  function specPrice(hero,id,level){
+    const paths=classSpecs(hero.loadout);
+    if(!paths.some(p=>p.id===id))return null;
+    if(hero.spec===id)return 0;
+    return level>=10?(paths.some(p=>p.id===hero.spec)?10000:1000):null;
+  }
+  function hasUltimate(hero,level){
+    return !!hero&&level>=10&&classSpecs(hero.loadout).some(p=>p.id===hero.spec);
+  }
   function setSpec(hero,specId){
     if(!hero)return false;
     const list=classSpecs(hero.loadout);
     const target=list.find(s=>s.id===specId);
     if(!target)return false;
+    if(!list.some(p=>p.id===hero.spec)){
+      hero.spec=target.id;
+      return true;
+    }
     const current=specOf(hero);
     if(current.id===target.id)return false;
     hero.specTalents||={};
@@ -88,6 +101,7 @@ window.Chronicle=(()=>{
   function train(hero,level,key){
     const attr=['strength','agility','focus','vitality'].includes(key);
     const group=attr?'attributes':'talents';
+    if(key==='class'&&!classSpecs(hero.loadout).some(p=>p.id===hero.spec))return false;
     if(!attr&&!['class','power','ward'].includes(key))return false;
     if(!budget(hero,level)[group])return false;
     const values=hero[group]||={};
@@ -158,5 +172,5 @@ window.Chronicle=(()=>{
       set,mastery
     };
   }
-  return {modes,classes,baseClassNames,specs,classSpecs,specOf,setSpec,lands,day,limit,stage,roster,budget,train,craft,commit,relic,bonuses};
+  return {modes,classes,baseClassNames,specs,classSpecs,specOf,specPrice,hasUltimate,setSpec,lands,day,limit,stage,roster,budget,train,craft,commit,relic,bonuses};
 })();

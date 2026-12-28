@@ -6,7 +6,7 @@ window.CapitalWorld=(()=>{
     sun:0xffedcf,sunI:1.05,hemiSky:0xfff5df,hemiGround:0xb9b3cf,hemiI:.9,
     exposure:1,loading:'RAISING THE ROYAL CAPITAL…',lanes:[],laneHalf:2};
   function loadScene(){
-    return fetch('models/capital/capital-scene.json.gz').then(async response=>{
+    return fetch('models/capital/capital-scene.json.gz?v=2').then(async response=>{
       if(!response.ok)throw Error('Capital scene could not be downloaded');
       if(typeof DecompressionStream==='undefined')throw Error('Update Android System WebView to load the Capital');
       const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
@@ -94,6 +94,7 @@ window.CapitalWorld=(()=>{
     const root=new THREE.Group();root.userData.plots=[];root.userData.solids=CapitalLayout.solids;
     scene.add(root);
     const villagers=GameVillagers.installCapital(root);
+    const grass=LivingGrass.install(root,'capital');
     const notice=document.createElement('div');
     notice.setAttribute('role','status');
     notice.style.cssText='position:fixed;inset:0;z-index:1000;display:grid;place-content:center;gap:14px;text-align:center;background:#20162a;color:#ffe0a3;font:bold 16px system-ui;padding:24px';
@@ -113,6 +114,7 @@ window.CapitalWorld=(()=>{
       colliders:CapitalLayout.solids,palette,pond:null,navigation:CapitalNavigation,
       update(time,x,z,sky){
         px=x;pz=z;clock.value=sky?.elapsed??time;
+        grass(clock.value,x,z);
         updateLOD?.(time,x,z,root.userData.renderTier>2?0:1);
         if(sky){this.sky=sky;villagers.update(sky,x,z)}
       }}

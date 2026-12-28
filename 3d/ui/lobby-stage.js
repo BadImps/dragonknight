@@ -60,19 +60,9 @@ window.LobbyStage = (() => {
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const effects=hostTime?LobbyEffects.create(layout,stage,stageCam,actorsById,hostTime,reduced):null;
     const green=effects?lightMap(renderer,true):null;
-    const state={team:[],time:'Sunset',weather:'Local'};
+    const state={team:[]};
     let W,H,portrait,world,clock=0,spin=0,lift=0,visible=false,gesture=null,frame=0,previous=0,lastMapId,lastWorldTry=0;
     const tall=()=>portrait;
-    try {
-      const prefs=JSON.parse(localStorage.getItem('dk3_lobby'));
-      if(Object.hasOwn(hours,prefs?.time))state.time=prefs.time;
-      if(weather.includes(prefs?.weather))state.weather=prefs.weather;
-    } catch {}
-    function atmosphere(time,sky) {
-      state.time=time;state.weather=sky;
-      try { localStorage.setItem('dk3_lobby',JSON.stringify({time,weather:sky})); } catch {}
-      renderer.shadowMap.needsUpdate=true;
-    }
     function resize(){
       const w=home.clientWidth,h=home.clientHeight;
       if(!w||!h||!visible)return;
@@ -267,14 +257,14 @@ window.LobbyStage = (() => {
       return tall() ? (state.team.length>=3 ? 1 : 0) : (state.team.length>4 ? .8 : 0);
     }
     function drawWorld(dt){
-     const hour=hours[state.time]+(reduced?0:.14*Math.sin(clock*.023));
-     world.climate.update(clock,hour,state.weather==='Local'?'Auto':state.weather);
+     const hour=(15.5+clock/20)%24;
+     world.climate.update(clock,hour,'Auto');
      const pan=reduced?0:.22*Math.sin(clock*.14);
      const high=cameraLift();
      lift=dt===0?high:lift+(high-lift)*(1-Math.exp(-6*dt));
      cam.position.set(pan+spin,2.05+lift*1.75,(tall()?6.45:5.8));
      cam.lookAt(0,(tall()?1.05:1.29)-lift*.99,-5);
-     const night=state.time==='Night';
+     const night=hour<6||hour>=20;
      fill.intensity=night ? .74 : 1.02;
      key.intensity=night ? .93 : 1.17;
      rim.intensity=night ? 1.34 : 1;
@@ -348,7 +338,7 @@ window.LobbyStage = (() => {
       gesture=null;
     };
     layout.onpointercancel=()=>gesture=null;
-    return {update,setVisible,atmosphere,state,emote:effects?.emote,dispose(){
+    return {update,setVisible,state,emote:effects?.emote,dispose(){
       setVisible(false);observer.disconnect();
       window.removeEventListener('resize', resize);
       for(const a of actorsById.values())drop(a);

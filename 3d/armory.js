@@ -80,11 +80,6 @@ window.Armory = (() => {
     });
     controls.querySelector('#armSearch').addEventListener('input', ()=>draw());
     controls.querySelector('#armFilter').addEventListener('change', ()=>draw());
-    const guide=node(right,'details','arm-salvage-guide');
-    node(guide,'summary','','Salvage returns');
-    const table=node(guide,'table','');
-    table.innerHTML='<thead><tr><th>Item</th><th>Common · Uncommon · Rare</th><th>Epic</th><th>Legendary</th></tr></thead><tbody><tr><th>Helm · Armor · Weapon</th><td>2 shards</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr><tr><th>Gloves</th><td>1 shard</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr><tr><th>Other gear</th><td>1 shard</td><td>2 shards</td><td>15 shards · 2,000 gold</td></tr></tbody>';
-    guide.append(table);
     // WoW-style item card: it floats beside the pressed tile instead of
     // holding a permanent row above the inventory.
     const detail=node(dialog,'div','arm-detail arm-tooltip');

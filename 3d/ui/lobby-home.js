@@ -725,7 +725,30 @@ window.LobbyHome = (() => {
         link.innerHTML=icon('scroll-text')+'Hero and enemy index'+icon('chevron-right');
       }
     }
-    function quests(tab='active',showCalendar=true){
+    function questNotices(h,map){
+      const fresh={daily:false,road:false,bounties:false};
+      if(!h)return fresh;
+      const key='dk3_seen_quests_'+h.id;
+      let seen={};
+      try{seen=JSON.parse(localStorage.getItem(key)||'{}');}catch{}
+      const entries=QuestBook.catalog?.(h,map)||[];
+      const groups={
+        daily:entries.filter(q=>q.id==='daily'&&q.state==='available'),
+        road:entries.filter(q=>q.id!=='daily'&&q.state==='available'),
+        bounties:window.DailyRewards?DailyRewards.listBounties().filter(q=>!q.claimed):[]
+      };
+      const signatures={};
+      for(const id of Object.keys(groups)){
+        signatures[id]=groups[id].map(q=>q.id+':'+(q.day||Chronicle.day())).sort().join('|');
+        fresh[id]=!!signatures[id]&&seen[id]!==signatures[id];
+      }
+      return {...fresh,mark(id){
+        if(!signatures[id])return;
+        seen[id]=signatures[id];
+        try{localStorage.setItem(key,JSON.stringify(seen));}catch{}
+      }};
+    }
+    function quests(tab='active',showCalendar=false){
       if(tab===0)tab='active';
       else if(tab===1)tab='daily';
       else if(tab===2)tab='road';
@@ -830,6 +853,10 @@ window.LobbyHome = (() => {
           calIconBtn.title='Daily Reward Calendar';
           calIconBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="8" y="14" width="3" height="3" fill="currentColor" stroke="none"/><rect x="13" y="14" width="3" height="3" fill="currentColor" stroke="none"/></svg>';
           calIconBtn.onclick=()=>quests(tab,true);
+          if(!DailyRewards.streakStatus().claimedToday){
+            const dot=document.createElement('span');dot.className='quest-notice-dot';
+            dot.setAttribute('aria-label','Chest available');calIconBtn.append(dot);
+          }
           closeEl.parentElement.insertBefore(calIconBtn, closeEl);
         }
       }
@@ -838,6 +865,12 @@ window.LobbyHome = (() => {
       const capitalReady=capitalJobs.some(job=>job.state==='turn-in');
       const bounties=window.DailyRewards?DailyRewards.listBounties():[];
       const bountyReady=bounties.some(b=>b.ready);
+      const notices=questNotices(h,mapId);
+      notices.mark?.(tab);
+      const remaining=questNotices(h,mapId);
+      const questDot=$('btn-quests')?.querySelector('.new');
+      if(questDot)questDot.hidden=!(window.DailyRewards&&!DailyRewards.streakStatus().claimedToday||
+        ready.length||bountyReady||remaining.daily||remaining.road||remaining.bounties);
 
       const qShell=document.createElement('div');
       qShell.className='quest-journal-shell';
@@ -847,15 +880,26 @@ window.LobbyHome = (() => {
       topBar.className='quest-top-tabs';
       const tabDefs=[
         ['active','scroll-text','Active Quests',ready.length>0||bountyReady],
-        ['daily','swords','Daily Dungeon',ready.includes('daily')],
-        ['road','shield-check','Roadwatch',ready.includes('road')||ready.includes('shield')||capitalReady],
-        ['bounties','sparkles','Bounties',bountyReady],
+        ['daily','swords','Daily Dungeon',ready.includes('daily')||notices.daily],
+        ['road','shield-check','Roadwatch',ready.includes('road')||ready.includes('shield')||capitalReady||notices.road],
+        ['bounties','sparkles','Bounties',bountyReady||notices.bounties],
       ];
       for(const [id,sym,label,hasReady] of tabDefs){
         const b=document.createElement('button');
         b.type='button';
         b.className='quest-tab-btn'+(tab===id?' is-active':'');
-        b.innerHTML=icon(sym)+'<span>'+label+(hasReady?' ◆':'')+'</span>';
+        b.innerHTML=icon(sym)+'<span class="quest-tab-label">'+label+'</span>';
+        const bountyCount=id==='bounties'?bounties.filter(b=>b.ready).length:0;
+        if(bountyCount){
+          const badge=document.createElement('span');badge.className='quest-tab-count';
+          badge.textContent=String(bountyCount);
+          badge.setAttribute('aria-label',bountyCount+' bounties ready to claim');
+          b.querySelector('.quest-tab-label').append(badge);
+        }else if(hasReady&&id!=='bounties'){
+          const badge=document.createElement('span');badge.className='quest-tab-notice';
+          badge.setAttribute('aria-label','Quest update');
+          b.querySelector('.quest-tab-label').append(badge);
+        }
         b.setAttribute('aria-pressed',String(tab===id));
         b.onclick=()=>quests(id,false);
         topBar.append(b);
@@ -902,12 +946,14 @@ window.LobbyHome = (() => {
         return d;
       }
 
+      let questColumns;
       function makeTwoCols(leftTitle,leftSub,rightTitle,rightSub){
         const groups=document.createElement('div');
         groups.className='quest-groups quest-two-cols';
         groups.innerHTML=`<section class="pending-request-group"><h3>${leftTitle}</h3><small>${leftSub}</small><div class="quest-col-list"></div></section><section class="available-request-group"><h3>${rightTitle}</h3><small>${rightSub}</small><div class="quest-col-list"></div></section>`;
         list.append(groups);
-        return [groups.children[0].querySelector('.quest-col-list'), groups.children[1].querySelector('.quest-col-list')];
+        questColumns=[groups.children[0].querySelector('.quest-col-list'), groups.children[1].querySelector('.quest-col-list')];
+        return questColumns;
       }
 
       function addEmpty(container,msg){
@@ -927,7 +973,7 @@ window.LobbyHome = (() => {
       const todayDay=Chronicle.day();
       const dailyPending=ready.includes('daily');
       const dailyCollected=h.daily===todayDay;
-      const dailyInProgress=!dailyPending && !dailyCollected && (h.mode==='daily' || h.dailyRun?.day===todayDay);
+      const dailyInProgress=!dailyPending && !dailyCollected && (h.dailyAccepted===todayDay || h.dailyRun?.day===todayDay);
       const dailyCount=dailyPending||dailyCollected?3:(h.dailyRun?.day===todayDay?Math.min(3,h.dailyRun.count):0);
 
       const roadDone=!!q?.done;
@@ -963,14 +1009,17 @@ window.LobbyHome = (() => {
         const wrapList=sec.querySelector('.quest-col-list');
         list.append(sec);
 
-        if(roadActive){
+        for(const [roadMap,contract] of Object.entries(h.contracts||{})){
+          if(!contract||contract.done)continue;
+          const mapName=GameMaps.MAPS.find(m=>m.id===roadMap)?.name||roadMap;
+          const complete=(contract.count||0)>=8;
           wrapList.append(makeCard(
-            'Roadwatch · '+$('home-map').textContent,
-            roadReady?'Ready to turn in':(q.count||0)+' / 8 defeated',
+            'Roadwatch · '+mapName,
+            complete?'Ready to turn in':(contract.count||0)+' / 8 defeated',
             'Defeat eight enemies on this battlefield in solo play for 60 gold and rare gear.',
-            roadReady?'Turn in':'',
-            ()=>QuestBook.claim(h,mapId,'road'),
-            [q.count||0,8],true
+            complete?'Turn in':'',
+            ()=>QuestBook.claim(h,roadMap,'road'),
+            [Math.min(8,contract.count||0),8],true
           ));
         }
         if(dailyPending || dailyInProgress){
@@ -1121,29 +1170,82 @@ window.LobbyHome = (() => {
         }
         list.append(bWrap);
       }
+      if(questColumns){
+        const [details,available]=questColumns;
+        const questKey=card=>card.dataset.capitalQuest||
+          (card.querySelector('strong').textContent==='Daily Dungeon'?'daily':
+           card.querySelector('strong').textContent.startsWith('Keep the road clear')?'road':'shield');
+        const catalog=QuestBook.catalog(h,mapId);
+        const cards=[...details.querySelectorAll('details'),...available.querySelectorAll('details')]
+          .filter(card=>catalog.some(q=>q.id===questKey(card)));
+        details.parentElement.querySelector('h3').textContent='Quest Details';
+        details.parentElement.querySelector('small').textContent='Selected quest';
+        available.parentElement.querySelector('h3').textContent=tab==='daily'?'Daily Dungeon Quests':'Roadwatch Quests';
+        details.replaceChildren();
+        available.replaceChildren();
+        function select(card,button){
+          for(const b of available.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));
+          details.replaceChildren();
+          const title=document.createElement('h4');title.textContent=card.querySelector('strong').textContent;
+          const status=document.createElement('small');status.textContent=card.querySelector('summary small').textContent;
+          const desc=card.querySelector('p');
+          const rewards=document.createElement('section');rewards.className='quest-rewards';
+          const name=title.textContent;
+          const job=capitalJobs.find(j=>j.id===card.dataset.capitalQuest);
+          const key=questKey(card);
+          const reward=QuestBook.rewardFor(key,mapId,h);
+          const objective=document.createElement('h5');objective.textContent='Objectives';
+          const rewardHead=document.createElement('h5');rewardHead.textContent='Rewards';
+          const currency=document.createElement('p');
+          currency.textContent=reward.xp+' EXP · '+reward.gold+' gold';
+          rewards.append(rewardHead,currency);
+          if(reward.item){
+            const itemBtn=document.createElement('button');itemBtn.type='button';itemBtn.className='quest-item-reward';
+            itemBtn.append(RelicArt(h,reward.item));
+            const caption=document.createElement('span');caption.textContent=Equipment.name(h,reward.item);itemBtn.append(caption);
+            itemBtn.onclick=()=>{
+              const popup=document.createElement('dialog');popup.className='quest-item-popup';
+              const content=document.createElement('div');RelicArt.detail(content,h,reward.item);
+              const close=document.createElement('button');close.type='button';close.textContent='Close';
+              close.onclick=()=>popup.close();popup.onclose=()=>popup.remove();
+              popup.append(content,close);document.body.append(popup);popup.showModal();
+            };
+            rewards.append(itemBtn);
+          }
+          details.append(title,status,desc,objective,status.cloneNode(true),rewards);
+          const offer=QuestBook.catalog(h,mapId).find(q=>q.id===key);
+          if(offer?.state==='available'){
+            const controls=document.createElement('div');controls.className='quest-actions';
+            for(const [label,fn] of [['Accept Quest',QuestBook.accept],['Decline Quest',QuestBook.decline]]){
+              const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+              btn.onclick=()=>{
+                const error=fn(h,key,mapId);
+                if(error){status.textContent=error;return;}
+                if(!online)actions.refresh();
+                quests(tab,false);
+              };
+              controls.append(btn);
+            }
+            details.append(controls);
+          }else{
+            const action=card.querySelector('button');
+            if(action)details.append(action);
+          }
+        }
+        for(const card of cards){
+          const b=document.createElement('button');b.type='button';b.className='quest-list-choice';
+          b.textContent=card.querySelector('strong').textContent;
+          b.onclick=()=>select(card,b);
+          available.append(b);
+          if(available.children.length===1)select(card,b);
+        }
+        if(!cards.length)addEmpty(available,'No quests available.');
+      }
     }
     function settings(){
       panel('Settings');
       const shell=document.createElement('section');
       shell.className='lobby-settings-shell';
-
-      const atmoCard=document.createElement('div');
-      atmoCard.className='lobby-settings-card';
-      const atmoTitle=document.createElement('h3');
-      atmoTitle.textContent='Atmosphere';
-      atmoCard.append(atmoTitle);
-      const atmoGrid=document.createElement('div');
-      atmoGrid.className='lobby-settings-fields';
-      function choice(text,values,current,fn){
-        const label=document.createElement('label'),select=document.createElement('select');
-        const cap=document.createElement('span');cap.textContent=text;
-        for(const value of values)select.add(new Option(value,value));
-        select.value=current;select.onchange=()=>fn(select.value);
-        label.append(cap,select);atmoGrid.append(label);
-      }
-      choice('Time of day',Object.keys(LobbyStage.hours),stage.state.time,v=>stage.atmosphere(v,stage.state.weather));
-      choice('Weather',LobbyStage.weather,stage.state.weather,v=>stage.atmosphere(stage.state.time,v));
-      atmoCard.append(atmoGrid);
 
       const actCard=document.createElement('div');
       actCard.className='lobby-settings-card';
@@ -1174,10 +1276,52 @@ window.LobbyHome = (() => {
       doneBtn.onclick=()=>dialog.close();
       foot.append(doneBtn);
 
-      shell.append(atmoCard,actCard,foot);
+      shell.append(actCard,foot);
       body.append(shell);
     }
-    $('btn-guild').onclick=()=>{panel('My Guild');line('Guilds are coming soon. Your heroes and their banners will be able to gather here.');button('Done',()=>dialog.close()).className='done';};
+    function guild(){
+      panel('My Guild');
+      const hero=Warband.selected();
+      if(!hero){line('Create a hero to join a guild.');button('My Heroes',()=>{$('btn-new').click()});return;}
+      const g=GuildBook.forHero(hero.id);
+      const section=document.createElement('section');section.className='guild-page';body.append(section);
+      const message=document.createElement('p');message.setAttribute('role','status');section.append(message);
+      function run(result){if(result){message.textContent=result;return;}guild();}
+      function addButton(label,fn,parent=section){
+        const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b;
+      }
+      if(!g){
+        message.textContent='Create a guild for your saved heroes on this device.';
+        const form=document.createElement('form'),label=document.createElement('label'),input=document.createElement('input');
+        label.textContent='Guild name';input.required=true;input.minLength=3;input.maxLength=24;input.placeholder='Enter guild name';
+        label.append(input);form.append(label);const submit=document.createElement('button');submit.type='submit';submit.textContent='Create Guild';form.append(submit);
+        form.onsubmit=e=>{e.preventDefault();run(GuildBook.create(hero.id,input.value));};section.append(form);
+      }else{
+        message.textContent=g.name+' · '+g.members.length+' / 10 members';
+        const heading=document.createElement('h3');heading.textContent='Guild roster';section.append(heading);
+        const list=document.createElement('ul');section.append(list);
+        const heroes=Warband.list();
+        for(const id of g.members){
+          const row=document.createElement('li');row.textContent=(heroes.find(h=>h.id===id)?.name||'Unavailable hero')+(id===g.leader?' · Guild Master':' · Member');list.append(row);
+        }
+        if(hero.id===g.leader && g.members.length<10){
+          const available=heroes.filter(h=>!GuildBook.forHero(h.id));
+          if(available.length){
+            const label=document.createElement('label'),select=document.createElement('select');label.textContent='Invite a saved hero';
+            for(const h of available){const option=document.createElement('option');option.value=h.id;option.textContent=h.name;select.append(option);}
+            label.append(select);section.append(label);addButton('Invite Hero',()=>run(GuildBook.invite(hero.id,select.value)));
+          }
+        }
+        const leave=addButton('Leave Guild',()=>{
+          leave.hidden=true;const confirm=document.createElement('div');section.append(confirm);
+          const prompt=document.createElement('p');prompt.textContent='Leave this guild? Leadership passes to the next member if needed.';confirm.append(prompt);
+          addButton('Confirm Leave',()=>run(GuildBook.leave(hero.id)),confirm);
+          addButton('Cancel',()=>{confirm.remove();leave.hidden=false;},confirm);
+        });
+      }
+      button('Done',()=>dialog.close()).className='done';
+    }
+    $('btn-guild').onclick=guild;
     if(online)$('btn-new').onclick=()=>{
       panel('My Heroes');
       const saved=Warband.list();
@@ -1224,25 +1368,22 @@ window.LobbyHome = (() => {
         }
       };
 
-      const SPEC_SWITCH_GOLD=5000, SPEC_SWITCH_SHARDS=100;
-      const specCostHtml='<span class="cost-chip cost-gold">'+icon('coins')+'<b>5,000</b></span><span class="cost-chip cost-shard">'+icon('gem')+'<b>100</b></span>';
-      const applySpecSwitch=(specId,statusEl)=>{
+      const specCostHtml=price=>'<span class="cost-chip cost-gold">'+icon('coins')+'<b>'+(price===10000?'10,000g':'1,000g')+'</b></span>'+(price===10000?'<span class="cost-chip cost-shard">'+icon('gem')+'<b>100 shards</b></span>':'');
+      const applySpecSwitch=(specId,statusEl,confirmed)=>{
         const latest=Warband.selected();
-        if(!latest)return;
+        if(!latest||latest.id!==hero.id)return;
+        const price=Chronicle.specPrice(latest,specId,Warband.rank(latest.xp).level);
+        if(price===null||price!==confirmed)return;
+        if(price===10000&&(latest.shards||0)<100)return;
         const draft=JSON.parse(JSON.stringify(latest));
+        if(price===10000)draft.shards-=100;
+        if(!Chronicle.setSpec(draft,specId))return;
         const curWallet=GameProgress.read();
-        const curShards=draft.shards||0;
-        if((curWallet.coins||0)<SPEC_SWITCH_GOLD||curShards<SPEC_SWITCH_SHARDS){
-          if(statusEl)statusEl.innerHTML='Not enough '+specCostHtml+' to switch specialization.';
-          return;
-        }
-        const nextWallet=GameProgress.spend(curWallet,SPEC_SWITCH_GOLD);
+        const nextWallet=price?GameProgress.spend(curWallet,price):curWallet;
         if(!nextWallet||!GameProgress.save(nextWallet)){
           if(statusEl)statusEl.textContent='Could not save gold for specialization switch.';
           return;
         }
-        draft.shards=curShards-SPEC_SWITCH_SHARDS;
-        Chronicle.setSpec(draft,specId);
         if(!Warband.save(draft)){
           GameProgress.save(curWallet);
           if(statusEl)statusEl.textContent='Could not save specialization switch.';
@@ -1254,23 +1395,13 @@ window.LobbyHome = (() => {
       const chooseSpec=(specId,statusEl)=>{
         const latest=Warband.selected();
         if(!latest)return;
-        const isSwitch=specList.some(s=>s.id===latest.spec)&&latest.spec!==specId;
-        if(!isSwitch){
-          if(!specList.some(s=>s.id===latest.spec)){
-            const draft=JSON.parse(JSON.stringify(latest));
-            draft.spec=specId;
-            if(!Warband.save(draft))return;
-            syncLobby();
-          }
-          skills(specId,'wheel','ult',false);
+        if(latest.spec===specId)return skills(specId,'wheel','ult',false);
+        const price=Chronicle.specPrice(latest,specId,Warband.rank(latest.xp).level);
+        if(price===null||GameProgress.read().coins<price||(price===10000&&(latest.shards||0)<100)){
+          statusEl.textContent=price===10000?'Switching requires 10,000 gold and 100 shards.':'Unlock at level 10 for 1,000 gold.';
           return;
         }
-        const curWallet=GameProgress.read();
-        const curShards=latest.shards||0;
-        if((curWallet.coins||0)<SPEC_SWITCH_GOLD||curShards<SPEC_SWITCH_SHARDS){
-          if(statusEl)statusEl.innerHTML='Not enough '+specCostHtml+' to switch specialization.';
-          return;
-        }
+        if(!price)return applySpecSwitch(specId,statusEl,0);
         const targetSpec=specList.find(s=>s.id===specId);
         dialog.querySelectorAll?.('.spec-confirm-overlay').forEach(n=>n.remove?.());
         const overlay=document.createElement('section');
@@ -1281,9 +1412,9 @@ window.LobbyHome = (() => {
         const card=document.createElement('div');
         card.className='spec-confirm-card';
         const heading=document.createElement('strong');
-        heading.textContent='Switch to '+(targetSpec?.name||specId)+'?';
+        heading.textContent=(price===10000?'Switch to ':'Unlock ')+(targetSpec?.name||specId)+'?';
         const msg=document.createElement('p');
-        msg.innerHTML='Are you sure you want to pay '+specCostHtml+' to switch your specialization?';
+        msg.innerHTML='Confirm the specialization '+(price===10000?'switch':'unlock')+' for '+specCostHtml(price)+'?';
         const actions=document.createElement('div');
         actions.className='spec-confirm-actions';
         const cancelBtn=document.createElement('button');
@@ -1296,7 +1427,7 @@ window.LobbyHome = (() => {
         confirmBtn.className='done';
         confirmBtn.dataset.confirmSpec=specId;
         confirmBtn.innerHTML='Pay '+specCostHtml;
-        confirmBtn.onclick=()=>{closePopup();applySpecSwitch(specId,statusEl);};
+        confirmBtn.onclick=()=>{closePopup();applySpecSwitch(specId,statusEl,price);};
         actions.append(cancelBtn,confirmBtn);
         card.append(heading,msg,actions);
         overlay.append(card);
@@ -1304,7 +1435,7 @@ window.LobbyHome = (() => {
       };
 
       // First-time WoW-style Specialization Selection screen (big 2-card collage).
-      if(!hasValidSpec||forcePicker){
+      if(forcePicker||!hasValidSpec){
         panel('Choose '+baseName+' Specialization');
         const pickerWrap=document.createElement('section');
         pickerWrap.className='skills-panel spec-picker-panel';
@@ -1312,7 +1443,7 @@ window.LobbyHome = (() => {
         pickerStatus.className='skills-status';pickerStatus.setAttribute('role','status');
         const sub=document.createElement('p');
         sub.className='spec-picker-sub';
-        sub.textContent=hero.name+' · Level '+level+' '+baseName+' — choose your path.';
+        sub.textContent=hero.name+' · Level '+level+' '+baseName+' — Lv 10 · 1,000g per path.';
         const grid=document.createElement('div');
         grid.className='spec-picker';
         for(const sp of specList){
@@ -1339,9 +1470,10 @@ window.LobbyHome = (() => {
           const tal=document.createElement('span');tal.className='spec-choice-talent';
           tal.textContent=sp.talent[0]+' · '+sp.talent[1];
           const cta=document.createElement('span');cta.className='spec-choice-cta';
-          cta.textContent=isCurrent?'Active':hasValidSpec?'Switch':'Choose '+sp.name;
+          cta.textContent=isCurrent?'Active':Chronicle.specPrice(hero,sp.id,level)===10000?'Switch · 10,000g + 100 shards':'Lv 10 · 1,000g';
           info.append(title,role,ult,tal,cta);
           card.append(bgImg,art,info);
+          card.disabled=(!isCurrent&&Chronicle.specPrice(hero,sp.id,level)===null);
           card.onclick=()=>chooseSpec(sp.id,pickerStatus);
           grid.append(card);
         }
@@ -1355,7 +1487,7 @@ window.LobbyHome = (() => {
       const activePage=['attributes','build'].includes(viewPage)?viewPage:'wheel';
       const bonuses=Chronicle.bonuses(hero,level);
       const wallet=GameProgress.read();
-      panel(activeSpec.name+' · Talent Tree');
+      panel((hasValidSpec?activeSpec.name:baseName)+' · Talent Tree');
 
       const wrap=document.createElement('section');
       wrap.className='skills-panel';
@@ -1392,16 +1524,16 @@ window.LobbyHome = (() => {
         for(const sp of specList){
           const sb=document.createElement('button');
           sb.type='button';
-          const isCurrent=sp.id===activeSpec.id;
+          const isCurrent=hasValidSpec&&sp.id===activeSpec.id;
           sb.className='spec-card'+(isCurrent?' is-active':'');
           sb.dataset.specTab=sp.id;
           sb.style.setProperty('--spec-color',sp.color);
           sb.setAttribute('role','tab');
           sb.setAttribute('aria-pressed',String(isCurrent));
-          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':'Switch')+'</em>';
+          sb.innerHTML='<span class="spec-icon"><img class="spec-icon-img" src="ui/lobby-assets/specs/icon-'+sp.id+'.webp?v=4" alt=""></span><span class="spec-meta"><b>'+sp.name+'</b><small>'+sp.role+' · '+sp.ultName+'</small></span><em>'+(isCurrent?'Active':Chronicle.specPrice(hero,sp.id,level)===10000?'10,000g + 100 shards':'Lv 10 · 1,000g')+'</em>';
           sb.onclick=()=>{
-            if(sp.id===heroSpec.id){skills(sp.id,activePage,selectedKey,false);return;}
-            chooseSpec(sp.id,status);
+            if(hasValidSpec&&sp.id===heroSpec.id){skills(sp.id,activePage,selectedKey,false);return;}
+            chooseSpec(sp.id,inspector.querySelector('.insp-desc')||status);
           };
           specBar.append(sb);
         }
@@ -1426,7 +1558,6 @@ window.LobbyHome = (() => {
       pageTabs.setAttribute('aria-label','Skill tree pages');
       for(const [pid,label,badge] of [
         ['wheel','Talent Wheel',free.talents>0?free.talents:0],
-        ['attributes','Attributes',free.attributes>0?free.attributes:0],
         ['build','Build & Set',0]
       ]){
         const pb=document.createElement('button');
@@ -1457,23 +1588,24 @@ window.LobbyHome = (() => {
         ].map(([k,t,d,ic,deg])=>{
           const n=hero.talents?.[k]||0;
           const maxed=n>=5;
-          const canTrain=free.talents>0&&!maxed;
+          const locked=k==='class'&&!hasValidSpec;
+          const canTrain=!locked&&free.talents>0&&!maxed;
           return {
-            key:k,talent:k,ring:'inner',r:25.5,deg,
-            icon:ic,label:t,short:t,
-            pill:n+'/5',desc:d,
+            key:k,talent:k,ring:'inner',r:25.5,deg:deg+30,
+            icon:ic,label:locked?'Specialization':t,short:locked?'Specialization':t,
+            pill:n+'/5',desc:locked?'Choose Spec at level 10 to unlock a path for 1,000 gold.':d,
             stateCls:canTrain?'node-trainable':n>0?'node-active':'node-locked',
-            stateLabel:maxed?'Maxed':canTrain?'Trainable (+1)':'No skill pts',
+            stateLabel:locked?'Locked':maxed?'Maxed':canTrain?'Trainable (+1)':'No skill pts',
             trainable:canTrain
           };
         })),
         ...([
           ['fullUlt','Full '+activeSpec.ultName,'Full UP','Boosted AoE power & full status effect duration.','sparkles',5,-90],
-          ['lv10','Second Wind','2nd Wind','Perfect dodge restores 5% HP.','heart',10,-30],
-          ['lv15','Reprisal','Reprisal','Parries chill nearby attackers for 3s.','zap',15,30],
-          ['lv20','Overcharge','Overcharge','Double UP (Ultimate Power) charge gained from hits.','flame',20,90],
-          ['lv25','Sanctuary','Sanctuary','Casting your UP shields you for 2s.','shield',25,150],
-          ['lv30',activeSpec.name+' Mastery','Mastery','+15% damage and max UP scaling (8×).','crown',30,210]
+          ['lv10','Second Wind','2nd Wind','Perfect dodge restores 5% HP.','heart',10,30],
+          ['lv15','Reprisal','Reprisal','Parries chill nearby attackers for 3s.','zap',15,150],
+          ['lv20','Overcharge','Overcharge','Double UP (Ultimate Power) charge gained from hits.','flame',20,-30],
+          ['lv25','Sanctuary','Sanctuary','Casting your UP shields you for 2s.','shield',25,90],
+          ['lv30',(hasValidSpec?activeSpec.name:baseName)+' Mastery','Mastery','+15% damage and max UP scaling (8×).','crown',30,210]
         ].map(([k,t,sh,d,ic,lv,deg])=>{
           const active=level>=lv;
           return {
@@ -1511,17 +1643,13 @@ window.LobbyHome = (() => {
       };
       const innerActive=level>=5;
       const lines=[];
-      for(const deg of [-90,150,30]){
-        const [x2,y2]=svgPt(102,deg);
-        lines.push('<line x1="200" y1="200" x2="'+x2+'" y2="'+y2+'" class="wheel-spoke'+(innerActive?' active':'')+'"/>');
-      }
-      const outerSpokes=[
-        [-90,-90,5],[-90,-30,10],[30,30,15],[30,90,20],[150,150,25],[150,210,30]
-      ];
-      for(const [a1,a2,lv] of outerSpokes){
-        const [x1,y1]=svgPt(102,a1);
-        const [x2,y2]=svgPt(166,a2);
-        lines.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" class="wheel-spoke'+(level>=lv?' active':'')+'"/>');
+      for(const node of nodeDefs.filter(n=>n.ring==='inner')){
+        const [x2,y2]=svgPt(node.r*4,node.deg);
+        lines.push('<line x1="200" y1="200" x2="'+x2+'" y2="'+y2+'" class="wheel-spoke'+(hero.talents?.[node.key]?' active':'')+'"/>');
+        for(const child of nodeDefs.filter(n=>n.ring==='outer'&&Math.abs(n.deg-node.deg)===30)){
+          const [x,y]=svgPt(child.r*4,child.deg);
+          lines.push('<line x1="'+x2+'" y1="'+y2+'" x2="'+x+'" y2="'+y+'" class="wheel-spoke'+(level>=child.lv?' active':'')+'"/>');
+        }
       }
       lines.push('<circle cx="200" cy="200" r="102" class="wheel-ring'+(innerActive?' active':'')+'"/>');
       lines.push('<circle cx="200" cy="200" r="166" class="wheel-ring'+(level>=30?' active':'')+'"/>');
@@ -1573,12 +1701,13 @@ window.LobbyHome = (() => {
         const inspTop=document.createElement('div');inspTop.className='insp-top';
         const inspFrame=document.createElement('span');inspFrame.className='node-frame '+nd.stateCls;
         const inspArt=nodeArtMap[nd.key];
-        inspFrame.innerHTML=(inspArt?'<img class="spec-icon-img" src="ui/lobby-assets/specs/'+inspArt+'.webp?v=4" alt="">':icon(nd.icon))+'<span class="rank-pill">'+nd.pill+'</span>';
+        inspFrame.innerHTML=(inspArt?'<img class="spec-icon-img" src="ui/lobby-assets/specs/'+inspArt+'.webp?v=4" alt="">':icon(nd.icon));
+        const badge=document.createElement('span');badge.className='detail-rank';badge.textContent=nd.pill;
         const inspMeta=document.createElement('div');inspMeta.className='insp-meta';
         const inspTitle=document.createElement('b');inspTitle.textContent=nd.label;
         const inspState=document.createElement('small');inspState.textContent=nd.stateLabel;
         inspMeta.append(inspTitle,inspState);
-        inspTop.append(inspFrame,inspMeta);
+        inspTop.append(inspFrame,inspMeta,badge);
         const inspDesc=document.createElement('p');inspDesc.className='insp-desc';inspDesc.textContent=nd.desc;
         inspector.append(inspTop,inspDesc);
         if(nd.trainable){
@@ -1621,11 +1750,11 @@ window.LobbyHome = (() => {
       wheelActions.className='wheel-actions';
       const toAttrs=document.createElement('button');
       toAttrs.type='button';toAttrs.className='wheel-page-link';
-      toAttrs.textContent='Attributes →';
+      toAttrs.textContent='Attributes';
       toAttrs.onclick=()=>switchPage('attributes');
       const openPickerBtn=document.createElement('button');
       openPickerBtn.type='button';openPickerBtn.className='wheel-spec-btn';
-      openPickerBtn.textContent='Specs';
+      openPickerBtn.textContent='Spec';
       openPickerBtn.onclick=()=>skills(activeSpec.id,'wheel',currentKey,true);
       const done1=document.createElement('button');
       done1.type='button';done1.className='done';done1.textContent='Done';
@@ -1764,7 +1893,7 @@ window.LobbyHome = (() => {
       roster=players;mapId=id;
       const me=players.find(p=>p.self);
       const hero=Warband.selected(),rank=Warband.rank(hero?.xp);
-      const role=(window.Chronicle?.specOf?Chronicle.specOf(hero||me.loadout).name:null)||LobbyStage.classes[me.loadout]||'Knight';
+      const role=(hero?.spec&&window.Chronicle?.specOf?Chronicle.specOf(hero||me.loadout).name:null)||LobbyStage.classes[me.loadout]||'Knight';
       const map=GameMaps.MAPS.find(m=>m.id===id);
       $('home-portrait').src=me.avatar?.startsWith('data:image/')?me.avatar:'portraits/'+(me.avatar?.startsWith('portraits/')?me.avatar.slice(10,-5):me.loadout)+'.webp';
       $('home-name').textContent=me.name;
@@ -1802,8 +1931,17 @@ window.LobbyHome = (() => {
         }
       }
 
+      const notices=questNotices(hero,id);
+      const chest=!!window.DailyRewards&&!DailyRewards.streakStatus().claimedToday;
       const questReady=QuestBook.ready(hero,id).length+(window.DailyRewards?DailyRewards.readyCount():0);
-      home.querySelector('.new').hidden=!questReady;
+      const questDot=$('btn-quests').querySelector('.new');
+      if(questDot){
+        const count=window.DailyRewards?DailyRewards.listBounties().filter(b=>b.ready).length:0;
+        questDot.hidden=!(chest||questReady||notices.daily||notices.road||notices.bounties);
+        questDot.textContent=count?String(count):'';
+        questDot.classList.toggle('quest-count',count>0);
+        questDot.setAttribute('aria-label',count+' bounties ready');
+      }
       const armDot=home.querySelector('.armory-new');
       const unseen = hero?.unseenGear||0;
       if(armDot){ armDot.hidden = !(unseen>0); armDot.textContent = unseen>99 ? '99+' : String(unseen); }
@@ -1842,7 +1980,7 @@ window.LobbyHome = (() => {
         b.className='mode-tile inline-map-tile'+(open?'':' is-locked');
         b.dataset.mapChoice=m.id;
         b.disabled=!open;
-        const req=!open&&st?'Requires '+st.coins.toLocaleString()+' lifetime gold':'Unlocked';
+        const req=!open&&st?'Requires <span class="map-gold-cost">'+icon('coins')+st.coins.toLocaleString()+'</span>':'Unlocked';
         b.innerHTML='<span class="mode-icon"><img src="ui/lobby-assets/menu-icons/campaign.webp?v=1" alt="" draggable="false"></span><span class="mode-meta"><strong>'+m.name+'</strong><small>'+(open?'Ready · 10-wave arena':req)+'</small></span>';
         b.onclick=()=>{chosen=m.id;refreshSel();status.textContent='';};
         buttons.push({btn:b,id:m.id});

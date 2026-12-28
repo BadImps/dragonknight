@@ -9,8 +9,30 @@ for(const file of ['chronicle','equipment','progression']){
 }
 const {Chronicle:C,Equipment:gear,GameProgress:bank}=window;
 
+test('each path unlocks at 10 and retains its own build',()=>{
+  for(const loadout of Object.keys(C.specs)){
+    const hero={loadout};
+    const [a,b]=C.classSpecs(loadout);
+    assert.equal(C.specPrice(hero,a.id,9),null);
+    assert.equal(C.train(hero,5,'class'),false);
+    assert.ok(C.train(hero,5,'power'));
+    assert.equal(C.specPrice(hero,a.id,10),1000);
+    assert.ok(C.setSpec(hero,a.id));
+    assert.equal(C.hasUltimate(hero,9),false);
+    assert.equal(C.hasUltimate(hero,10),true);
+    assert.equal(C.hasUltimate({...hero,spec:undefined},30),false);
+    assert.equal(hero.talents.power,1);
+    assert.equal(C.specPrice(hero,b.id,10),10000);
+    assert.ok(C.setSpec(hero,b.id));
+    assert.equal(hero.talents.power,undefined);
+    assert.equal(C.specPrice(hero,a.id,10),10000);
+    assert.ok(C.setSpec(hero,a.id));
+    assert.equal(hero.talents.power,1);
+  }
+});
+
 test('existing heroes can spend earned points, never borrow future ranks',()=>{
-  const hero={loadout:'auric'};
+  const hero={loadout:'auric',spec:C.classSpecs('auric')[0].id};
   assert.equal(C.train(hero,1,'strength'),false);
   assert.equal(C.train(hero,4,'class'),false);
   assert.ok(C.train(hero,5,'class'));
@@ -82,7 +104,7 @@ test('all five classes have two distinct specializations with dual-spec memory a
     assert.notEqual(list[0].id,list[1].id);
     assert.notEqual(list[0].ultName,list[1].ultName);
   }
-  const knight={loadout:'classic'};
+  const knight={loadout:'classic',spec:'paladin'};
   assert.equal(C.specOf(knight).id,'paladin');
   assert.ok(C.train(knight,5,'class'));
   assert.equal(C.bonuses(knight,5).defence,.02);

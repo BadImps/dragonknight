@@ -71,6 +71,17 @@ export function createSettingsScreen() {
           </div>
           <small id="backup-status" role="status" style="display:block;margin-top:6px;opacity:.85"></small>
         </fieldset>
+        <details class="settings-salvage">
+          <summary>Salvage returns</summary>
+          <table>
+            <thead><tr><th>Item</th><th>Common · Uncommon · Rare</th><th>Epic</th><th>Legendary</th></tr></thead>
+            <tbody>
+              <tr><th>Helm · Armor · Weapon</th><td>2 shards</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr>
+              <tr><th>Gloves</th><td>1 shard</td><td>3 shards</td><td>15 shards · 2,000 gold</td></tr>
+              <tr><th>Other gear</th><td>1 shard</td><td>2 shards</td><td>15 shards · 2,000 gold</td></tr>
+            </tbody>
+          </table>
+        </details>
         </div>
         </div>
         <button type="button" class="btn ghost wide" id="btn-back">‹ Back to Menu</button>

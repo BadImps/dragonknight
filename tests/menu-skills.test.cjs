@@ -177,16 +177,26 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.equal(skDot.textContent, '6');
   assert.equal(profile.classList.contains('has-points'), true);
 
-  // First time opening #btn-skills (hero.spec not set): shows WoW-style 2-card specialization collage picker, NO 5-class tabs.
   btnSkills.onclick();
-  assert.equal(dialog.open, true);
+  assert.equal(dialog.open,true);
+  const pick=id=>findAll(body,'button').find(b=>b.dataset.chooseSpec===id).onclick();
+  ctx.GameProgress.save(ctx.GameProgress.addCoins(ctx.GameProgress.read(),1000));
+  pick('paladin');
+  assert.equal(ctx.Warband.selected().spec,undefined);
+  assert.equal(ctx.GameProgress.read().coins,1000);
+  for(let i=6;i<10;i++){xp+=need;need=Math.floor(need*1.35)+15;}
+  ctx.Warband.save({...hero,xp});
+  assert.equal(ctx.Warband.rank(xp).level,10);
+  btnSkills.onclick();
+  assert.equal(findAll(body,'button').filter(b=>b.dataset.chooseSpec).length,2);
   assert.match(makeId('home-heading').textContent, /Choose Knight Specialization/);
   assert.equal(findAll(body, 'button').filter(b => b.dataset.classTab).length, 0, 'must not show other class tabs');
   const chooseCards = findAll(body, 'button').filter(b => b.dataset.chooseSpec);
   assert.deepEqual(chooseCards.map(c => c.dataset.chooseSpec), ['paladin', 'darkknight']);
 
-  // Choosing Paladin saves hero.spec and opens the Paladin Talent Wheel directly.
-  chooseCards.find(c => c.dataset.chooseSpec === 'paladin').onclick();
+  chooseCards.find(c=>c.dataset.chooseSpec==='paladin').onclick();
+  findAll(dialog,'button').find(b=>b.dataset.confirmSpec==='paladin').onclick();
+  assert.equal(ctx.GameProgress.read().coins,0);
   assert.equal(ctx.Warband.selected().spec, 'paladin');
   assert.match(makeId('home-heading').textContent, /Paladin · Talent Tree/);
 
@@ -200,6 +210,7 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.ok(wheelEl, 'renders .talent-wheel container');
   const wheelSvgWrap = findAll(body, '.wheel-svg-wrap')[0];
   assert.ok(wheelSvgWrap && wheelSvgWrap.innerHTML.includes('<svg'), 'renders wheel SVG spokes');
+  assert.equal(wheelSvgWrap.innerHTML.match(/<line /g)?.length, 9, 'three spokes and six milestone branches');
   const wheelNodes = findAll(body, 'button').filter(b => b.dataset.wheelNode);
   assert.equal(wheelNodes.length, 10, 'wheel renders 1 center + 3 inner + 6 outer = 10 nodes');
 
@@ -211,12 +222,12 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.equal(attrsPage.hidden, true);
   assert.equal(buildPage.hidden, true);
   const pageTabs = findAll(body, 'button').filter(b => b.dataset.skillsPage);
-  assert.deepEqual(pageTabs.map(p => p.dataset.skillsPage), ['wheel', 'attributes', 'build']);
+  assert.deepEqual(pageTabs.map(p => p.dataset.skillsPage), ['wheel', 'build']);
   pageTabs.find(p => p.dataset.skillsPage === 'build').onclick();
   assert.equal(wheelPage.hidden, true);
   assert.equal(attrsPage.hidden, true);
   assert.equal(buildPage.hidden, false);
-  pageTabs.find(p => p.dataset.skillsPage === 'attributes').onclick();
+  findAll(buildPage,'button').find(p=>p.textContent==='Attributes').onclick();
   assert.equal(wheelPage.hidden, true);
   assert.equal(attrsPage.hidden, false);
   assert.equal(buildPage.hidden, true);
@@ -225,7 +236,7 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.ok(strBtn && !strBtn.disabled, 'strength button should be enabled');
   strBtn.onclick();
   assert.equal(ctx.Warband.selected().attributes.strength, 1);
-  assert.equal(skDot.textContent, '5');
+  assert.equal(skDot.textContent, '10');
   assert.ok(refreshed >= 1);
 
   // Switch back to Talent Wheel page and train class talent directly from the wheel.
@@ -237,20 +248,20 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.ok(classBtn && !classBtn.disabled, 'class skill branch should be enabled');
   classBtn.onclick();
   assert.equal(ctx.Warband.selected().talents.class, 1);
-  assert.equal(skDot.textContent, '4');
+  assert.equal(skDot.textContent, '9');
 
   // Verify top-left class/spec tile is removed on Talents page & Attributes page has no spec switcher.
   assert.equal(findAll(body, '.skills-hero-tag').length, 0, 'top-left class/spec tile should be removed');
   assert.equal(findAll(findAll(body, '.skills-page-attrs')[0], 'button').filter(b => b.dataset.specTab).length, 0, 'attributes page should not allow switching specialization');
 
-  // Switch Knight from Paladin to Dark Knight: requires 5,000 gold and 100 shards.
+  // Switching requires 10,000 gold and 100 shards.
   const specTabs = findAll(findAll(body, '.skills-page-wheel')[0], 'button').filter(b => b.dataset.specTab);
   assert.deepEqual(specTabs.map(s => s.dataset.specTab), ['paladin', 'darkknight']);
   specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
-  assert.equal(ctx.Warband.selected().spec, 'paladin', 'switching spec without 5,000g and 100 shards must be blocked');
+  assert.equal(ctx.Warband.selected().spec, 'paladin');
 
-  // Grant 5,000 gold and 100 shards: clicking switch opens confirmation popup; Cancel keeps Paladin, Confirm deducts & switches.
-  ctx.GameProgress.save(ctx.GameProgress.addCoins(ctx.GameProgress.read(), 5000));
+  // Grant 1,000 gold: clicking switch opens confirmation popup; Cancel keeps Paladin, Confirm deducts & switches.
+  ctx.GameProgress.save(ctx.GameProgress.addCoins(ctx.GameProgress.read(), 10000));
   const richHero = ctx.Warband.selected();
   richHero.shards = 120;
   ctx.Warband.save(richHero);
@@ -259,7 +270,7 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   const cancelBtn = findAll(dialog, 'button').find(b => b.dataset.cancelSpec === 'darkknight');
   assert.ok(cancelBtn, 'confirmation popup should render a Cancel button');
   cancelBtn.onclick();
-  assert.equal(ctx.GameProgress.read().coins, 5000, 'cancelling must not spend gold');
+  assert.equal(ctx.GameProgress.read().coins, 10000, 'cancelling must not spend gold');
   assert.equal(ctx.Warband.selected().shards, 120, 'cancelling must not spend shards');
 
   specTabs.find(s => s.dataset.specTab === 'darkknight').onclick();
@@ -267,8 +278,8 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   assert.ok(confirmBtn, 'confirmation popup should render a Confirm button');
   confirmBtn.onclick();
   assert.equal(ctx.Warband.selected().spec, 'darkknight');
-  assert.equal(ctx.GameProgress.read().coins, 0, '5,000 gold should be deducted on spec switch');
-  assert.equal(ctx.Warband.selected().shards, 20, '100 shards should be deducted on spec switch');
+  assert.equal(ctx.GameProgress.read().coins, 0, 'switch deducts 10,000 gold');
+  assert.equal(ctx.Warband.selected().shards, 20, 'switch deducts 100 shards');
   assert.equal(ctx.Warband.selected().specTalents.paladin.class, 1);
   assert.match(makeId('home-heading').textContent, /Dark Knight · Talent Tree/);
   const dkTalentBtn = findAll(findAll(body, '.skills-page-wheel')[0], 'button').find(b => b.dataset.talent === 'class');
@@ -283,12 +294,14 @@ test('opening Skills & Attributes from the main menu works without Lodge and per
   const mage = { id: 'h2', name: 'Lyra', loadout: 'sentinel', xp, bag: [] };
   ctx.Warband.save(mage);
   ctx.Warband.select('h2');
+  ctx.GameProgress.save(ctx.GameProgress.addCoins(ctx.GameProgress.read(),1000));
   btnSkills.onclick();
   assert.match(makeId('home-heading').textContent, /Choose Mage Specialization/);
   const mageChoices = findAll(body, 'button').filter(b => b.dataset.chooseSpec);
   assert.deepEqual(mageChoices.map(c => c.dataset.chooseSpec), ['archmage', 'pyromancer']);
   assert.equal(findAll(body, 'button').filter(b => b.dataset.classTab).length, 0);
   mageChoices.find(c => c.dataset.chooseSpec === 'pyromancer').onclick();
+  findAll(dialog,'button').find(b=>b.dataset.confirmSpec==='pyromancer').onclick();
   assert.equal(ctx.Warband.selected().spec, 'pyromancer');
   assert.match(makeId('home-heading').textContent, /Pyromancer · Talent Tree/);
 });

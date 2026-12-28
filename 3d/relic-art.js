@@ -85,6 +85,16 @@ RelicArt.describe=(row,hero,item,action='')=>{
   text.append(title,stats);
   row.replaceChildren(RelicArt(hero,item),text);
 };
+RelicArt.detail=(row,hero,item)=>{
+  const heading=document.createElement('div');RelicArt.describe(heading,hero,item);
+  const meta=document.createElement('p');meta.className='inv-meta';
+  meta.textContent=Equipment.tiers[item.tier]+' · '+Equipment.slots[item.slot];
+  const stats=document.createElement('div');stats.className='inv-stats';
+  for(const text of [Equipment.describe(item),...Equipment.bonusLines(item)]){
+    const line=document.createElement('div');line.textContent=text;stats.append(line);
+  }
+  row.replaceChildren(heading,meta,stats);
+};
 RelicArt.shop=id=>{
   const shapes={
     timber:'<path fill="#b77749" d="M6 27 30 6l13 14-24 22Z"/><circle cx="13" cy="34" r="9" fill="#795039"/><path d="m15 26 18-15M10 34h6"/>',

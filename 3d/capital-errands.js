@@ -69,7 +69,15 @@ window.CapitalErrands=(()=>{
   function claim(id){
     const w=GameProgress.read(),q=find(id);
     if(!q||stage(w,q)!==q.readyAt)return 'No reward available.';
-    return store(GameProgress.addCoins(w,q.reward),id,q.readyAt+1);
+    const hero=Warband.selected();
+    if(!hero)return 'Select a hero to claim this reward.';
+    const original=JSON.parse(JSON.stringify(hero));
+    const draft=JSON.parse(JSON.stringify(hero));
+    draft.xp=(draft.xp||0)+q.reward*2;
+    if(!Warband.save(draft))return 'Could not save experience.';
+    const error=store(GameProgress.addCoins(w,q.reward),id,q.readyAt+1);
+    if(error)Warband.save(original);
+    return error;
   }
 
   // A merchant sells herbs to the account. Equipment is delivered to the

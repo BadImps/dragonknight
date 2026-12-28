@@ -14,7 +14,7 @@ function load() {
 test('rename charges the quoted price once per hero and keeps XP',()=>{
   const {Warband:w,GameProgress:g}=load();
   const hero={id:'a',loadout:'classic',name:'Ari',xp:109};
-  w.save(hero);w.save({...hero,id:'b'});
+  w.save(hero);w.save({...hero,id:'b'});w.select('a');
   g.save({coins:30000});
   assert.equal(w.rename('a',' Ari ',10000),null);
   assert.equal(w.rename('a','\u200b',10000),null);
@@ -26,6 +26,21 @@ test('rename charges the quoted price once per hero and keeps XP',()=>{
   assert.equal(g.read().coins,0);
   assert.equal(w.rename('a','Extra',30000),null);
   assert.equal(w.renamePrice(w.list()[0]),30000);
+});
+test('campaign balances and equipment stay with their selected hero',()=>{
+  const {Warband:w,GameProgress:g}=load();
+  w.save({id:'a',loadout:'classic',name:'A',shards:12,bag:[{slot:1}]});
+  w.select('a');g.save({coins:5000});
+  w.save({id:'b',loadout:'scout',name:'B',shards:0,bag:[]});
+  w.select('b');
+  assert.equal(g.read().coins,0);
+  assert.equal(g.isUnlocked(g.read(),'forge'),false);
+  g.save(g.addCoins(g.read(),3000));
+  assert.equal(g.isUnlocked(g.read(),'forge'),true);
+  w.select('a');
+  assert.equal(g.read().coins,5000);
+  assert.equal(w.selected().shards,12);
+  assert.equal(w.selected().bag.length,1);
 });
 test('names do not identify slots; XP and custom style survive other hero deletion',()=>{
   const {Warband:w}=load();

@@ -1,5 +1,5 @@
 'use strict';
-// Campaign currency belongs to the account. Each hero owns their own XP and kit.
+// Each hero owns their XP, equipment and shards. Campaign wallets are keyed by hero ID.
 window.Warband = (() => {
   const key = 'dk3_warband_v1';
   const selectedKey = 'dk3_selected_hero';
@@ -66,11 +66,11 @@ window.Warband = (() => {
     const name=value.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g,'').trim();
     if(!hero || !name || name.length>18 || name===hero.name || quote!==renamePrice(hero))return null;
     const wallet=window.GameProgress;
-    const before=wallet.read(), after=wallet.spend(before,quote);
-    if(!after || !wallet.save(after))return null;
+    const before=wallet.read(id), after=wallet.spend(before,quote);
+    if(!after || !wallet.save(after,id))return null;
     const updated={...hero,name,renameCount:quote/10000};
     if(save(updated))return updated;
-    wallet.save(before);
+    wallet.save(before,id);
     return null;
   }
   return { list, save, remove, selected, select, rank, appearance, colors, styles, renamePrice, rename };

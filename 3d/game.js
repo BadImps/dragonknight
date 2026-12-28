@@ -1498,38 +1498,45 @@ function getGameVfxTex(file, repeatV = false) {
 }
 function spawnMeleeSlashVfx(x, z, facing, range, weapon, combo = 0, tint = null) {
   if (typeof THREE === 'undefined' || typeof scene === 'undefined') return false;
-  const tex = getGameVfxTex('vfx-slash-arc.webp');
-  if (!tex || tex.userData?._dkFailed) return false;
   const heavy = weapon === 'greataxe' || weapon === 'greatsword';
   const dual = weapon === 'dual-knives';
   const color = tint || (dual ? 0xcb87ff : heavy ? 0xff9237 : 0x52e6ff);
-  const size = Math.max(2.6, range * (heavy ? 1.75 : dual ? 1.35 : 1.55));
   const group = new THREE.Group();
-  group.position.set(x + Math.sin(facing) * range * 0.42, 1.28, z + Math.cos(facing) * range * 0.42);
+  group.position.set(x, 1.28, z);
   group.rotation.y = facing;
-  const geo = new THREE.PlaneGeometry(size, size);
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0.94, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const p1 = new THREE.Mesh(geo, mat);
-  p1.rotation.x = -Math.PI / 2 + (combo === 1 ? 0.34 : -0.22);
-  p1.rotation.z = combo === 1 ? Math.PI * 0.85 : -0.35;
-  group.add(p1);
-  if (dual) {
-    const p2 = new THREE.Mesh(geo, mat);
-    p2.rotation.x = -Math.PI / 2 - 0.34;
-    p2.rotation.z = Math.PI * 0.72;
-    group.add(p2);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent:true, opacity:.94, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending, vertexColors:true });
+  const arcs=[];
+  function addArc(reverse, lift) {
+    const positions=[], colors=[], indices=[];
+    for(let i=0;i<=32;i++){
+      const t=i/32, angle=(t-.5)*2.1*(reverse?-1:1);
+      const width=Math.sin(Math.PI*t)*range*.22;
+      for(const radius of [range-width,range]){
+        positions.push(Math.sin(angle)*radius,lift+Math.sin(Math.PI*t)*.12,Math.cos(angle)*radius);
+        const brightness=Math.sin(Math.PI*t);
+        colors.push(brightness,brightness,brightness);
+      }
+      if(i<32){const j=i*2;indices.push(j,j+1,j+2,j+1,j+3,j+2);}
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    group.add(new THREE.Mesh(geo,mat));
+    arcs.push(geo);
   }
+  addArc(combo===1,0);
+  if(dual)addArc(combo!==1,.18);
   group.renderOrder = 54;
   scene.add(group);
   let life = heavy ? 0.28 : 0.2, max = life;
   const step = () => {
     life -= 0.016;
     const p = 1 - Math.max(0, life / max);
-    group.scale.setScalar(0.72 + p * 0.45);
-    p1.rotation.z += (combo === 1 ? -0.14 : 0.14);
+    for(const arc of arcs)arc.setDrawRange(0,Math.min(32,Math.max(1,Math.ceil(p*40)))*6);
     mat.opacity = 0.94 * Math.max(0, 1 - p * p);
     if (life > 0) requestAnimationFrame(step);
-    else { scene.remove(group); geo.dispose(); mat.dispose(); }
+    else { scene.remove(group); for(const arc of arcs)arc.dispose(); mat.dispose(); }
   };
   requestAnimationFrame(step);
   return true;
@@ -3196,9 +3203,9 @@ function showEndScreen(win) {
     const curIdx = GameProgress.STAGES.findIndex(s => s.id === selectedMap);
     const targetStage = curIdx >= 0 && curIdx < GameProgress.STAGES.length - 1 ? GameProgress.STAGES[curIdx + 1] : null;
     if (targetStage && !GameProgress.isUnlocked(wallet, targetStage.id)) {
-      const need = Math.max(0, targetStage.coins - wallet.earned);
-      const label = need > 0 ? `${need.toLocaleString()}g to unlock ${targetStage.name}` : `Clear wave 10 to unlock ${targetStage.name}`;
-      lines.push(`<div class="goal-line"><div class="goal-row"><span>Next battlefield</span><span>${label}</span></div><progress max="${targetStage.coins}" value="${Math.min(targetStage.coins, wallet.earned)}"></progress></div>`);
+      const need = Math.max(0, targetStage.coins - wallet.coins);
+      const label = `${need.toLocaleString()}g to unlock ${targetStage.name}`;
+      lines.push(`<div class="goal-line"><div class="goal-row"><span>Next battlefield</span><span>${label}</span></div><progress max="${targetStage.coins}" value="${Math.min(targetStage.coins, wallet.coins)}"></progress></div>`);
     }
     if (state.hero) {
       const r = Warband.rank(state.hero.xp);

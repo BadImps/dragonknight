@@ -3,6 +3,7 @@ const Lodge=(()=>{
   const C=Chronicle;
   const ultId=()=>({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
   const activeSpec=()=>C.specOf(state.hero||ultId());
+  const canUseUltimate=()=>!!state.hero&&C.hasUltimate(state.hero,Warband.rank(state.hero.xp).level);
   const path=()=>C.classes[state.hero?.loadout||getLoadout().id]||C.classes.classic;
   const ultColor=()=>activeSpec().color||'#ffd36a';
   const say=(text,color='#ffda85')=>addFloater(player.x,3,player.z,text,color,17);
@@ -30,8 +31,8 @@ const Lodge=(()=>{
     const fill=$('ultFill');
     const color=ultColor();
     document.documentElement.style.setProperty('--ult-color', color);
-    const ready = state.charge>=100 && !state.town && state.screen==='play' && !interior.active && !state.intro;
-    const pct = clamp(state.charge||0,0,100);
+    const ready = canUseUltimate() && state.charge>=100 && !state.town && state.screen==='play' && !interior.active && !state.intro;
+    const pct = canUseUltimate()?clamp(state.charge||0,0,100):0;
     if(fill) fill.style.width = pct + '%';
     if(guardBtn){
       guardBtn.classList.toggle('ult-ready', !!ready);
@@ -58,6 +59,7 @@ const Lodge=(()=>{
     state.ultReady = !!ready;
   }
   function charge(points){
+    if(!canUseUltimate()){state.charge=0;return;}
     const mult=window.Boons&&state.runBoons?Boons.summary(state.runBoons).chargeMult:1;
     state.charge=Math.min(100,state.charge+points*mult);
   }
@@ -341,6 +343,7 @@ const Lodge=(()=>{
   }
 
   function ultimate(){
+    if(!canUseUltimate())return;
     if(state.town||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
     const spec=activeSpec(), specId=spec.id;
     state.charge=0;
@@ -465,12 +468,23 @@ const Lodge=(()=>{
     const level=state.hero&&state.screen!=='menu'?player.level:Warband.rank(h?.xp).level;
     const spec=C.specOf(h||getLoadout().id);
     const specs=C.classSpecs(h?.loadout||getLoadout().id);
-    const b=panel(spec.name+' path · Lv '+level);
+    const specialized=specs.some(sp=>sp.id===h?.spec);
+    const b=panel((specialized?spec.name:C.baseClassNames[h?.loadout])+' path · Lv '+level);
     if(!h)return journalText(b,'Enter the world with a saved hero to train.');
     const specGrid=journalText(b,'','div');
     specGrid.className='lodge-grid';
     for(const sp of specs){
-      row(specGrid,`${sp.name}${sp.id===spec.id?' (Active)':''} · ${sp.ultName}`,()=>buy(d=>C.setSpec(d,sp.id)?0:null,skills),sp.id===spec.id);
+      const price=C.specPrice(h,sp.id,Warband.rank(h.xp).level);
+      const label=sp.id===h.spec?'Active':price===10000?'Switch · 10,000g + 100 shards':'Lv 10 · 1,000g';
+      row(specGrid,sp.name+' · '+label,()=>{
+        if(price===null||price===10000&&(h.shards||0)<100)return;
+        if(price&&!window.confirm('Confirm '+label+'?'))return;
+        buy(d=>{
+          if(C.specPrice(d,sp.id,Warband.rank(d.xp).level)!==price||price===10000&&(d.shards||0)<100||!C.setSpec(d,sp.id))return null;
+          if(price===10000)d.shards-=100;
+          return price;
+        },skills);
+      },sp.id===h.spec||price===null);
     }
     const free=C.budget(h,level);
     journalText(b,`${free.attributes} attribute points · 1 per level after level 1`);
@@ -487,6 +501,7 @@ const Lodge=(()=>{
     journalText(b,`${free.talents} skill points · 1 every five levels. Choose a branch to train.`);
     for(const [key,title,desc] of [['class',spec.talent[0],spec.talent[1]],['power',spec.power[0],spec.power[1]],['ward',spec.ward[0],spec.ward[1]]]){
       const n=h.talents?.[key]||0;
+      if(key==='class'&&!specialized){journalText(b,'Specialization · Lv 10 · 1,000g');continue;}
       row(b,`${title} ${n}/5 · ${desc}`,()=>learn(key),!free.talents||n>=5);
     }
     journalText(b,`Lv 1 · Starter ${spec.ultName} unlocked early! Lv 5 upgrades it to full power — ${spec.ultDesc} Charge by hitting enemies, parrying or dodging. Tap the full meter or press U.`);
