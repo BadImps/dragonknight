@@ -51,6 +51,11 @@ export function createSettingsScreen() {
         </div>
         </div>
         <div class="settings-group">
+        <fieldset class="choice-group" style="grid-column:1/-1;min-width:0">
+          <legend>Auto Attack</legend>
+          <label class="toggle"><input type="checkbox" id="menu-autoAttack"><span class="track"></span><span>Auto Attack</span></label>
+          <label class="toggle" style="padding-left:18px"><input type="checkbox" id="menu-autoAim"><span class="track"></span><span>Auto Aim</span></label>
+        </fieldset>
         <fieldset class="choice-group">
           <legend>Battle feedback</legend>
           <label class="toggle"><input type="checkbox" id="show-damage"><span class="track"></span><span>Damage numbers</span></label>
@@ -175,6 +180,8 @@ export function createSettingsScreen() {
     event.preventDefault();
     const config = updateConfig({
       ...selection,
+      autoAttack: el.querySelector('#menu-autoAttack').checked,
+      autoAim: el.querySelector('#menu-autoAim').checked,
       damageNumbers: el.querySelector('#show-damage').checked,
       haptics: el.querySelector('#vibration').checked,
       monitor: el.querySelector('#show-meter').checked,
@@ -198,7 +205,9 @@ export function createSettingsScreen() {
 
   el.addEventListener('screenenter', () => {
     GameState.screen = SCREENS.SETTINGS;
-    Object.assign(selection, GameState.config);
+    Object.assign(selection, GameState.config, GamePreferences.read());
+    el.querySelector('#menu-autoAttack').checked = selection.autoAttack;
+    el.querySelector('#menu-autoAim').checked = selection.autoAim;
     el.querySelector('#show-damage').checked = selection.damageNumbers;
     el.querySelector('#vibration').checked = selection.haptics;
     el.querySelector('#show-meter').checked = selection.monitor;

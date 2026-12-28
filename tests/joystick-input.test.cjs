@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../3d/game.js'), 'utf8');
 const start = source.indexOf('/* ---------------- Input: touch and desktop pointer drag');
-const end = source.indexOf('function tryAttack()', start);
+const end = source.indexOf('function tryAttack(', start);
 assert.ok(start !== -1 && end > start);
 
 function inputHarness() {

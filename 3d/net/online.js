@@ -494,6 +494,11 @@
     c.on('snap', message => {
       if(!buffer || client!==c)return;
       buffer.push(message, performance.now());
+      if(nameplates.autoAttack && matchMode==='coop'){
+        const self=message.players.find(p=>p.id===c.id);
+        c.autoUntil=self?.hp>0 && GamePreferences.targetAngle(self,message.enemies,4.2,true)!==null
+          ? performance.now()+200 : 0;
+      }
       // Snapshots contain the party total, including rewards seen before a reconnect.
       if(inMatch && matchMode==='coop' && Number.isSafeInteger(message.gold)
         && message.gold>creditedGold && message.gold<=100000){
@@ -1407,7 +1412,8 @@
       seq: ++sequence, fieldAction, hunt: matchMode==='hub'?HuntUI.challenge():undefined,
       resident:TownLife.resident,
       moveX: move.x, moveZ: move.z,
-      attack: matchMode==='hub' ? !document.querySelector("dialog[open]") && WatchUI.attacking() : input.attack, potion: input.potion,
+      attack: matchMode==='hub' ? !document.querySelector("dialog[open]") && WatchUI.attacking() : input.attack ||
+        (matchMode==='coop' && client.autoUntil>performance.now() && !document.hidden && !document.querySelector('dialog[open]')), potion: input.potion,
     });
     input.potion = false;
   }

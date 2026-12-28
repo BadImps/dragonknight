@@ -12,6 +12,8 @@ window.GamePreferences = (() => {
       soundVolume: volume(saved?.soundVolume),
       musicVolume: volume(saved?.musicVolume, 0.4),
       touchSensitivity: sensitivity(saved?.touchSensitivity, 1.5),
+      autoAttack: saved?.autoAttack === true,
+      autoAim: saved?.autoAim === true,
       damageNumbers: saved?.damageNumbers !== false,
       haptics: saved?.haptics === true,
       monitor: saved?.monitor === true,
@@ -19,15 +21,28 @@ window.GamePreferences = (() => {
       otherNameplates: saved?.otherNameplates !== false,
     };
   }
-  function save({ difficulty, sound, music, soundVolume, musicVolume, touchSensitivity, ownNameplate, otherNameplates, damageNumbers, haptics, monitor }) {
+  function save({ difficulty, sound, music, soundVolume, musicVolume, touchSensitivity, ownNameplate, otherNameplates, autoAttack, autoAim, damageNumbers, haptics, monitor }) {
     try {
       localStorage.setItem('dk3_options', JSON.stringify({
         difficulty, sound, music,
         soundVolume: volume(soundVolume), musicVolume: volume(musicVolume),
         touchSensitivity: sensitivity(touchSensitivity, 1.5),
-        ownNameplate, otherNameplates, damageNumbers, haptics, monitor,
+        ownNameplate, otherNameplates, autoAttack, autoAim, damageNumbers, haptics, monitor,
       }));
     } catch {}
   }
-  return { read, save, volume, sensitivity };
+  function targetAngle(hero,enemies,range,aim,clear){
+    let angle=null,best=Infinity;
+    for(const e of enemies){
+      if(e.dead || e.hp<=0)continue;
+      const dx=e.x-hero.x,dz=e.z-hero.z,d=Math.hypot(dx,dz);
+      if(d>range+(e.r||0) || d>=best)continue;
+      const bearing=Math.atan2(dx,dz);
+      if(!aim && Math.cos(bearing-hero.facing)<Math.cos(1.45))continue;
+      if(clear && !clear(e,hero))continue;
+      best=d;angle=bearing;
+    }
+    return angle;
+  }
+  return { read, save, volume, sensitivity, targetAngle };
 })();

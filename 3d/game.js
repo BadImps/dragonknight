@@ -2778,12 +2778,12 @@ function releaseCharge(id, cancelled) {
   if (charge.normalOnly || chargeProgress() < 1) {
     cancelCharge();
     if (angle !== null && player.attackCd <= 0) player.facing = angle;
-    return tryAttack();
+    return tryAttack(angle !== null);
   }
   chargeCooldown = RECOVERY;
   dismissTip('charge');
   cancelCharge();
-  player.facing = angle ?? player.facing;
+  player.facing = angle ?? (preferences.autoAim ? combatTarget(true) : null) ?? player.facing;
   player.dashTime = 0;
   if (ability?.id === 'auricf') {
     breakVanish();
@@ -3008,11 +3008,15 @@ const followThrough = {
   'dual-knives': ['Dualwield_Melee_Attack_Stab', 'Dualwield_Melee_Attack_Chop'],
 };
 
-function tryAttack() {
+function combatTarget(aim){
+  return GamePreferences.targetAngle(player,enemies,currentStats().attackRange,aim,(e,p)=>currentMap.navigation.clear(e,p));
+}
+function tryAttack(manualDirection=false) {
   if(state.town)return;
   if (state.screen !== 'play' || interior.active || state.shop) return;
   if (player.attackCd > 0) return;
   if (ability && ability.id === 'auricf') breakVanish();
+  if(preferences.autoAim && !manualDirection)player.facing=combatTarget(true) ?? player.facing;
   player.attackCd = currentStats().attackCooldown;
   player.attackAnim = currentStats().attackCooldown;
   player.strikeTime = 0.15;
@@ -3681,6 +3685,14 @@ function update(dt) {
     player.strikeTime -= dt;
     if (player.strikeTime <= 0) performPlayerStrike();
   }
+  if(preferences.autoAttack && !charge && !rush && !state.town && !state.shop && !interior.active &&
+      player.hp>0 && !player.attackCd && !player.dashTime && ability?.id!=='auricf' && !document.hidden){
+    const angle=combatTarget(preferences.autoAim);
+    if(angle!==null){
+      if(preferences.autoAim)player.facing=angle;
+      tryAttack(true);
+    }
+  }
   const mom = comboMomentum();
   player.dashCd = Math.max(0, player.dashCd - dt * mom);
   player.dashTime = Math.max(0, player.dashTime - dt);
@@ -4245,7 +4257,7 @@ if (ui.shopClose) ui.shopClose.addEventListener('click', closeShop);
    ============================================================ */
 let lastTs = 0, pausedFrame=false;
 const preferences = GamePreferences.read();
-const feedbackKeys=['damageNumbers','haptics','monitor'];
+const feedbackKeys=['autoAttack','autoAim','damageNumbers','haptics','monitor'];
 let lastPulse=-Infinity;
 function vibrateHit(ms){
   const now=performance.now();
