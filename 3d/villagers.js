@@ -617,7 +617,10 @@ window.GameVillagers = (() => {
     };
     CapitalLife.residents.forEach((spec,index)=>{
       const height=spec.watch?1.94:spec.model==='woman'?1.73:1.82;
-      const limb=GameMapAssets.person(spec.model,height);
+      // A missing costume must not remove a quest contact on just one device.
+      const limb=GameMapAssets.person(spec.model,height)||
+        GameMapAssets.person('townsman',height)||GameMapAssets.person('woman',height)||
+        GameMapAssets.person('farmer',height);
       if(!limb)return;
       const anchor=limb.anchor;
       anchor.name='capital-'+spec.id;anchor.visible=false;root.add(anchor);

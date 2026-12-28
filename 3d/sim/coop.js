@@ -13,6 +13,7 @@
    ============================================================ */
 (function (root) {
   const skies=typeof module!=='undefined'?require('./skies.js'):root.HighlandSkies;
+  const capitalLife=typeof module!=='undefined'&&module.exports?require('./capital-life.js'):root.CapitalLife;
   const hunt=typeof module!=='undefined'?require('./world-hunt.js'):root.WorldHunt;
   const events=typeof module!=='undefined'?require('./village-events.js'):root.VillageEvents;
   const field=typeof module!=='undefined'?require('./fieldcraft.js'):root.Fieldcraft;
@@ -121,6 +122,7 @@
     if(world.town&&world.map.id==='stormwall'){
       world.navigation=typeof module!=='undefined'&&module.exports
         ?require('./capital-navigation.js'):root.CapitalNavigation;
+      world.residentPositions=capitalLife.timeline();
       // The Capital uses its own districts, without arena-scale encounters.
       world.hunt=world.event=null;
     }
@@ -176,6 +178,18 @@
       player.trip=(player.trip||0)+1;
     }
     if(world.field)field.request(world,player,input.fieldAction);
+    // Only relay a resident ID. Never share dialog text, wallets or quest saves.
+    if(world.residentPositions){
+      player.speaking=null;
+      const spec=capitalLife.byId.get(input.resident);
+      if(spec&&!player.offline&&!player.downed&&!player.job&&!input.moveX&&!input.moveZ&&!input.capitalStop){
+        const pos=world.residentPositions(world.skies,Date.now())[capitalLife.residents.indexOf(spec)];
+        if(Math.hypot(player.x-pos.x,player.z-pos.z)<=11&&world.navigation.clear(player,pos)){
+          player.speaking=spec.id;
+          player.speakingUntil=world.time+1;
+        }
+      }
+    }
     const axis = value => Number.isFinite(+value) ? clamp(+value, -1, 1) : 0;
     let moveX = axis(input.moveX), moveZ = axis(input.moveZ);
     const length = Math.hypot(moveX, moveZ);
@@ -329,6 +343,7 @@
 
     for (const player of world.players.values()) {
       if(world.field)field.step(world,player,dt);
+      if(player.speaking&&(player.offline||player.speakingUntil<=world.time))player.speaking=null;
       if (player.offline) continue;
       if (player.downed) {
         recover(world, player, dt);
@@ -455,6 +470,7 @@
       players: [...world.players.values()].map(player => ({
         id: player.id, name: player.name, loadout: player.loadout,
         ...(player.trip?{trip:player.trip}:{}),
+          ...(player.speaking?{resident:player.speaking}:{}),
         ...(player.job?{job:{id:player.job.id,finish:player.job.finish}}:{}),
         relic: player.relic,
         x: round2(player.x), z: round2(player.z), facing: round2(player.facing),

@@ -219,7 +219,7 @@ window.TownLife=(()=>{
     if(!dialog.open)dialog.showModal();
     return true;
   }
-  function draw(camera,me,active){
+  function draw(camera,me,active,party){
     if(!wallet||!people.length)return;
     hero=active?me:null;
     if(dialog.open&&(!active||(capital&&!near(speaker))))dialog.close();
@@ -263,12 +263,17 @@ window.TownLife=(()=>{
       if(y>innerHeight-40){button.hidden=true;continue;}
       occupied.push({x,y});
       const marked=capital?targets.has(v.role):tasks[wallet.shieldStage||0]===v.role;
-      const label=direction+(marked?'◆ ':'')+title;
+      // Conversations don't reserve the resident. Other players may join
+      // without interrupting a purchase or advancing anyone else's request.
+      const talking=capital&&party?.filter(p=>p.id!==me.id&&!p.offline&&p.resident===v.role).length;
+      const label=direction+(marked?'◆ ':'')+(talking?v.spec.name+' · '+talking+' talking':title);
       if(capital)button.toggleAttribute('data-target',marked);
       if(button.textContent!==label)button.textContent=label;
       button.hidden=false;
       button.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';
     }
   }
-  return {open,close,draw,talk,talkNearest,targets,districts,get busy(){return dialog.open}};
+  return {open,close,draw,talk,talkNearest,targets,districts,
+    get resident(){return capital&&dialog.open?speaker?.spec?.id:undefined},
+    get busy(){return dialog.open}};
 })();

@@ -234,6 +234,51 @@ test('the game client browses rooms and resumes after a dropped connection', asy
   await request(b, { t: 'ping' }, 'pong');
   assert.equal(server.rooms.size, 0);
 });
+test('Capital residents share a clock and accept simultaneous visitors, including late arrivals',async t=>{
+  const life=require('../../3d/sim/capital-life.js');
+  const server=createGameServer(),port=await server.listen(0,'127.0.0.1');
+  const clients=Array.from({length:4},()=>createClient({WebSocket}));
+  t.after(async()=>{clients.forEach(c=>c.close());await server.close()});
+  const host=clients[0],plans=[];
+  async function join(c,late=false){
+    await c.connect('ws://127.0.0.1:'+port+'/ws');
+    const joined=next(c,late?'started':'joined');
+    c.join({name:'Visitor',room:host.room,mapId:'stormwall',hometown:true});
+    return joined;
+  }
+  for(const c of clients.slice(0,3))await join(c);
+  const starts=clients.slice(0,3).map(c=>next(c,'started'));
+  host.start();
+  for(const m of await Promise.all(starts))assert.equal(m.mapId,'stormwall');
+  const updates=clients.slice(0,3).map(c=>next(c,'skies'));
+  host.setSkies({hour:12,weather:'Clear',playing:false,length:180,intensity:85});
+  for(const m of await Promise.all(updates))plans.push(m.skies);
+  plans.push((await join(clients[3],true)).skies);
+  const clocks=clients.map(()=>life.timeline());
+  let previous;
+  for(const dt of [500,1800,4100]){
+    const poses=clocks.map((sample,i)=>sample(plans[i],plans[0].at+dt));
+    assert.equal(poses[0].length,30);
+    for(const pose of poses)assert.deepEqual(pose,poses[0]);
+    if(previous)assert.notDeepEqual(poses[0],previous);
+    previous=poses[0];
+  }
+  const everyone=predicate=>Promise.all(clients.map(c=>next(c,'snap',m=>m.players.length===4&&predicate(m.players))));
+  const arrived=everyone(ps=>ps.every(p=>p.trip===1));
+  for(const c of clients)c.sendInput({capitalStop:'market'});
+  await arrived;
+  const chatting=everyone(ps=>ps.every(p=>p.resident==='lark'));
+  for(const c of clients)c.sendInput({resident:'lark'});
+  await chatting;
+  const changed=everyone(ps=>ps.filter(p=>p.resident==='lark').length===1&&
+    ps.filter(p=>p.resident==='pip').length===1&&ps.filter(p=>!p.resident).length===2);
+  clients[0].sendInput({resident:'soren'});
+  clients[1].sendInput({resident:'pip'});
+  clients[2].sendInput({});
+  await changed;
+  await everyone(ps=>ps.every(p=>!p.resident));
+});
+
 test('online weather uses one clock through host overrides and late joins',async t=>{
   const server=createGameServer(),port=await server.listen(0);
   const clients=Array.from({length:5},()=>createClient({WebSocket}));

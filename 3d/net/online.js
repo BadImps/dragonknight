@@ -1293,7 +1293,7 @@
     const sky=Hometown.updateClimate(currentMap.climate,state.time,client);
     currentMap.update(matchMode==='hub'?Math.max(0,state.time):lastTs*.001, me.x, me.z,sky);
     if(matchMode==='hub'){
-      TownLife.draw(camera,me,me.id===client.id&&!me.offline);
+      TownLife.draw(camera,me,me.id===client.id&&!me.offline,state.players);
       FieldUI.draw(camera,me,me.id===client.id,state);
     }
     if(matchMode==='hub'&&!currentMap.capital){
@@ -1387,6 +1387,7 @@
     const move = Hometown.busy || TownLife.busy || FieldUI.busy || Number.isInteger(fieldAction) ? {x:0,z:0} : moveVector();
     client.sendInput({
       seq: ++sequence, fieldAction, hunt: matchMode==='hub'?HuntUI.challenge():undefined,
+      resident:TownLife.resident,
       moveX: move.x, moveZ: move.z,
       attack: matchMode==='hub' ? !document.querySelector("dialog[open]") && WatchUI.attacking() : input.attack, potion: input.potion,
     });
