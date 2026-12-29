@@ -1402,19 +1402,7 @@ window.LobbyHome = (() => {
       button('Done',()=>dialog.close()).className='done';
     }
     $('btn-guild').onclick=guild;
-    if(online)$('btn-new').onclick=()=>{
-      panel('My Heroes');
-      const saved=Warband.list();
-      if(!saved.length)line('Create a hero in the solo menu before joining a room to use saved heroes here.');
-      for(const h of saved){
-        button(h.name+' · '+LobbyStage.classes[h.loadout]+' · Level '+Warband.rank(h.xp).level,()=>{
-          if(!Warband.select(h.id))return line('Could not select hero.');
-          try {sessionStorage.removeItem('dk3_campaign_map')}catch{}
-          changed(h);
-        });
-      }
-    };
-    else $('btn-new').onclick=heroes;
+    $('btn-new').onclick=heroes;
     $('btn-coop').onclick=online?actions.party:partyInfo;
     $('home-battlefield').onclick=()=>online?actions.map?.():openMapPicker();
     const modeBtn=$('home-mode');
@@ -2137,144 +2125,35 @@ window.LobbyHome = (() => {
       wrap.append(grid,status,foot);
       body.append(wrap);
     }
-    function createHeroModal(){
-      const classes=[
-        ['classic','Knight','Sword & Shield · Balanced'],
-        ['auric','Reaver','Greataxe · Heavy Melee'],
-        ['auricf','Rogue','Dual Knives · Swift Crit'],
-        ['scout','Archer','Crossbow · Ranged & Wolves'],
-        ['sentinel','Mage','Staff · Arcane & Fire']
-      ];
-      const names=['Alden','Lyra','Thorn','Vexra','Cael','Mira','Dorian','Kira','Soren','Nyra'];
-      let chosen='classic';
-      panel('Create New Hero');
-      const wrap=document.createElement('section');
-      wrap.className='inline-picker-shell create-hero-shell';
-      const grid=document.createElement('div');
-      grid.className='create-hero-classes';
-      const classBtns=[];
-      const refreshCls=()=>{for(const {btn,id} of classBtns)btn.setAttribute('aria-pressed',String(id===chosen));};
-      for(const [id,label,role] of classes){
-        const b=document.createElement('button');
-        b.type='button';
-        b.className='mode-tile create-class-tile';
-        b.dataset.heroClass=id;
-        b.innerHTML='<span class="mode-icon"><img class="class-portrait-ico" src="portraits/'+id+'.webp" alt="" draggable="false"></span><span class="mode-meta"><strong>'+label+'</strong><small>'+role+'</small></span>';
-        b.onclick=()=>{chosen=id;refreshCls();};
-        classBtns.push({btn:b,id});
-        grid.append(b);
+    function heroWizard(hero){
+      const modal=document.createElement('dialog');
+      modal.className='hero-wizard-modal';
+      const frame=document.createElement('iframe');
+      frame.title=hero?'Customize Hero':'Create New Hero';
+      const url=new URL('../character-select.html',location.href);
+      url.searchParams.set('roster',hero?'edit':'create');
+      if(hero)url.searchParams.set('heroId',hero.id);
+      frame.src=url.href;
+      modal.append(frame);
+      document.body.append(modal);
+      function finish(event){
+        if(event.source!==frame.contentWindow||event.origin!==location.origin||event.data?.type!=='hero-wizard-close')return;
+        modal.close(event.data.saved?'saved':'cancel');
       }
-      refreshCls();
-      const nameRow=document.createElement('div');
-      nameRow.className='create-hero-name-row';
-      const input=document.createElement('input');
-      input.type='text';input.maxLength=18;input.placeholder='Enter hero name...';
-      input.setAttribute('aria-label','Hero name');
-      const randBtn=document.createElement('button');
-      randBtn.type='button';randBtn.textContent='Random';
-      randBtn.onclick=()=>{input.value=names[Math.floor(Math.random()*names.length)];};
-      nameRow.append(input,randBtn);
-      const status=document.createElement('p');
-      status.className='skills-status';status.setAttribute('role','status');
-      const foot=document.createElement('div');
-      foot.className='inline-picker-actions';
-      const backBtn=document.createElement('button');
-      backBtn.type='button';backBtn.textContent='Back';
-      backBtn.onclick=heroes;
-      const createBtn=document.createElement('button');
-      createBtn.type='button';createBtn.className='done';createBtn.textContent='Create Hero';
-      createBtn.onclick=()=>{
-        const nm=(input.value||'').trim();
-        if(!nm){status.textContent='Please enter a hero name.';return;}
-        const newHero={
-          id:'h_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),
-          name:nm,loadout:chosen,xp:0,shards:0,bag:[],mode:'campaign',
-          map:(()=>{try{return sessionStorage.getItem('dk3_campaign_map')}catch{return null}})()||'highland',
-          look:{armor:0,skin:0,hair:0}
-        };
-        if(!Warband.save(newHero)){status.textContent='Could not save hero. Check device storage.';return;}
-        Warband.select(newHero.id);
-        dialog.close();
-        if(!online)actions.refresh?.();
+      window.addEventListener('message',finish);
+      modal.onclose=()=>{
+        window.removeEventListener('message',finish);
+        modal.remove();
+        if(modal.returnValue==='saved'){
+          const current=Warband.selected();
+          if(online&&current)actions.changeHero(current);
+          else actions.refresh?.();
+          heroes();
+        }
       };
-      foot.append(backBtn,createBtn);
-      wrap.append(grid,nameRow,status,foot);
-      body.append(wrap);
-      input.focus?.();
+      modal.showModal();
     }
-    function customizeHeroModal(h){
-      const latest=(Warband.list?.()||[]).find(x=>x.id===h.id)||h;
-      const armorNames=['Original','Ruby','Sapphire','Jade','Amethyst','Gold'];
-      const armorSwatches=['#8f8f96','#b8322a','#2c6eb8','#2c9660','#7d42b8','#d4a64a'];
-      const portraits=[['Knight','classic'],['Reaver','auric'],['Rogue','auricf'],['Archer','scout'],['Mage','sentinel'],['Wolf','wolf'],['Dragon','dragon'],['Stag','stag'],['Phoenix','phoenix'],['Storm','storm']];
-      let chosenArmor=Number(latest.look?.armor)||0;
-      let chosenAvatar=latest.avatar||'portraits/'+latest.loadout+'.webp';
-      panel('Customize '+(latest.name||'Hero'));
-      const wrap=document.createElement('section');
-      wrap.className='inline-picker-shell customize-hero-shell';
-
-      const nameRow=document.createElement('div');
-      nameRow.className='create-hero-name-row';
-      const nameInput=document.createElement('input');
-      nameInput.type='text';nameInput.maxLength=18;nameInput.value=latest.name||'';
-      nameInput.placeholder='Hero name...';nameInput.setAttribute('aria-label','Hero name');
-      nameRow.append(nameInput);
-
-      const dyeLabel=document.createElement('div');
-      dyeLabel.className='customize-label';dyeLabel.textContent='Armour Colour';
-      const dyeRow=document.createElement('div');
-      dyeRow.className='customize-swatch-row';
-      const dyeBtns=[];
-      const refreshDye=()=>{for(const {btn,idx} of dyeBtns)btn.setAttribute('aria-pressed',String(idx===chosenArmor));};
-      armorNames.forEach((nm,idx)=>{
-        const b=document.createElement('button');
-        b.type='button';b.className='dye-chip';b.title=nm;
-        b.innerHTML='<i style="background:'+armorSwatches[idx]+'"></i><span>'+nm+'</span>';
-        b.onclick=()=>{chosenArmor=idx;refreshDye();};
-        dyeBtns.push({btn:b,idx});dyeRow.append(b);
-      });
-      refreshDye();
-
-      const faceLabel=document.createElement('div');
-      faceLabel.className='customize-label';faceLabel.textContent='Portrait';
-      const faceRow=document.createElement('div');
-      faceRow.className='avatar-choices';
-      const faceBtns=[];
-      const refreshFace=()=>{for(const {btn,url} of faceBtns)btn.setAttribute('aria-pressed',String(chosenAvatar===url));};
-      for(const [nm,src] of portraits){
-        const url='portraits/'+src+'.webp';
-        const b=document.createElement('button');
-        b.type='button';b.title=nm;
-        b.innerHTML='<img src="'+url+'" alt="'+nm+'" draggable="false">';
-        b.onclick=()=>{chosenAvatar=url;refreshFace();};
-        faceBtns.push({btn:b,url});faceRow.append(b);
-      }
-      refreshFace();
-
-      const status=document.createElement('p');
-      status.className='skills-status';status.setAttribute('role','status');
-      const foot=document.createElement('div');
-      foot.className='inline-picker-actions';
-      const backBtn=document.createElement('button');
-      backBtn.type='button';backBtn.textContent='Back';
-      backBtn.onclick=heroes;
-      const saveBtn=document.createElement('button');
-      saveBtn.type='button';saveBtn.className='done';saveBtn.textContent='Save Changes';
-      saveBtn.onclick=()=>{
-        const draft=JSON.parse(JSON.stringify(latest));
-        const nm=(nameInput.value||'').trim();
-        if(nm) draft.name=nm;
-        draft.look={...(draft.look||{}),armor:chosenArmor};
-        draft.avatar=chosenAvatar;
-        if(!Warband.save(draft)){status.textContent='Could not save hero customization.';return;}
-        if(Warband.selected?.()?.id===draft.id) Warband.select(draft.id);
-        if(!online)actions.refresh?.();
-        heroes();
-      };
-      foot.append(backBtn,saveBtn);
-      wrap.append(nameRow,dyeLabel,dyeRow,faceLabel,faceRow,status,foot);
-      body.append(wrap);
-    }
+    function createHeroModal(){heroWizard(null);}
     function openHeroActions(h){
       dialog.querySelectorAll?.('.hero-action-overlay').forEach(n=>n.remove?.());
       const overlay=document.createElement('section');
@@ -2296,7 +2175,7 @@ window.LobbyHome = (() => {
       custBtn.type='button';custBtn.className='done';
       custBtn.dataset.heroAction='customize';
       custBtn.textContent='Customize Hero';
-      custBtn.onclick=()=>{closeOv();customizeHeroModal(h);};
+      custBtn.onclick=()=>{closeOv();heroWizard(h);};
 
       const delBtn=document.createElement('button');
       delBtn.type='button';delBtn.className='danger';
@@ -2335,7 +2214,7 @@ window.LobbyHome = (() => {
       wrap.className='inline-picker-shell heroes-list-shell';
       const hint=document.createElement('small');
       hint.className='heroes-hint';
-      hint.textContent='Long-press a hero to customize or delete.';
+      hint.textContent='Select a hero to play, or hold for more options.';
       const saved=typeof Warband!=='undefined'&&Warband.list?Warband.list():[];
       const curId=Warband.selected?.()?.id;
       const grid=document.createElement('div');
@@ -2349,7 +2228,16 @@ window.LobbyHome = (() => {
         b.type='button';
         b.className='mode-tile hero-slot-tile';
         b.setAttribute('aria-pressed',String(h.id===curId));
-        b.innerHTML='<span class="mode-icon"><img class="class-portrait-ico" src="'+av+'" alt="" draggable="false"></span><span class="mode-meta"><strong>'+(h.name||'Hero')+'</strong><small>'+cls+' · Level '+lvl+'</small></span>';
+        b.innerHTML='<span class="mode-icon"><img class="class-portrait-ico" alt="" draggable="false"></span><span class="mode-meta"><strong></strong><small></small></span>';
+        b.querySelector('img').src=av;
+        b.querySelector('strong').textContent=h.name||'Hero';
+        b.querySelector('small').textContent=cls+' · Level '+lvl;
+        if(h.id===curId){
+          const active=document.createElement('span');
+          active.className='hero-selected-mark';
+          active.textContent='✓';
+          b.append(active);
+        }
         let lpTimer=null, lpFired=false;
         const clearLp=()=>{if(lpTimer){clearTimeout(lpTimer);lpTimer=null;}};
         b.addEventListener?.('pointerdown',()=>{
@@ -2366,7 +2254,15 @@ window.LobbyHome = (() => {
           try {sessionStorage.removeItem('dk3_campaign_map')}catch{}
           changed(Warband.selected()||h);
         };
-        grid.append(b);
+        const row=document.createElement('div');
+        row.className='hero-edit-row';
+        const edit=document.createElement('button');
+        edit.type='button';
+        edit.textContent='Customize';
+        edit.setAttribute('aria-label','Customize '+h.name);
+        edit.onclick=()=>heroWizard(h);
+        row.append(b,edit);
+        grid.append(row);
       }
       const foot=document.createElement('div');
       foot.className='inline-picker-actions';

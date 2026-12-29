@@ -1,0 +1,145 @@
+/* Warband roster */
+.home-dialog[open]:has(.heroes-list-shell) {
+  width:min(580px,96vw)!important;height:fit-content!important;min-height:0!important;
+  max-height:96dvh!important;padding:clamp(16px,3vw,26px)!important;
+  grid-template-rows:auto minmax(0,1fr)!important;gap:8px!important;
+}
+.home-dialog[open]:has(.heroes-list-shell) .home-heading {
+  display:grid!important;grid-template-columns:38px 1fr 38px;align-items:center;
+  border-bottom:1px solid #91632f;padding:0 0 8px!important;margin:0!important;
+}
+.home-dialog[open]:has(.heroes-list-shell) #home-heading {
+  grid-column:2;text-align:center;font:700 clamp(19px,4vw,24px) Georgia,serif!important;
+  color:#ffda87!important;letter-spacing:.06em;
+}
+.home-dialog[open]:has(.heroes-list-shell) #home-close {width:36px!important;height:36px!important;min-width:0!important;min-height:0!important;padding:0!important}
+.home-dialog[open] .home-body:has(.heroes-list-shell) {
+  display:block!important;min-height:0!important;background:none!important;border:0!important;padding:0!important;
+}
+.home-dialog[open] .heroes-list-shell {display:grid;gap:12px;min-width:0;width:100%;padding:0!important}
+.heroes-list-shell .heroes-hint {color:#ddc69f!important;text-align:center;font:500 13px/1.35 system-ui;margin:6px 0 0}
+.heroes-list-shell .heroes-grid {display:grid!important;gap:8px!important;max-height:min(52dvh,390px);overflow:auto;padding:2px}
+.heroes-list-shell .hero-edit-row {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;
+  background:linear-gradient(90deg,#311f11c9,#100d0c99),url('wow/wow-tile-surface.webp') center/250px;
+  border:1px solid #6a4c28;border-radius:5px;padding:7px 10px;box-shadow:inset 0 0 0 2px #140e09;
+}
+.heroes-list-shell .hero-edit-row:has([aria-pressed=true]){
+  background:linear-gradient(90deg,#a36d244d,#1a1611c9),url('wow/wow-tile-surface.webp') center/250px;
+  border-color:#dbab55;box-shadow:inset 0 0 0 2px #25180b,inset 0 0 14px #ad722737;
+}
+.home-dialog[open] .hero-edit-row button.hero-slot-tile {
+  display:flex!important;align-items:center;justify-content:flex-start;gap:10px;
+  width:100%!important;min-width:0!important;min-height:54px!important;height:auto!important;
+  padding:0!important;margin:0!important;border:0!important;border-image:none!important;
+  background:none!important;box-shadow:none!important;text-align:left!important;
+}
+.hero-edit-row .hero-slot-tile .mode-icon {display:block!important;flex:none;width:46px!important;height:46px!important}
+.hero-edit-row .hero-slot-tile .class-portrait-ico {display:block;width:100%!important;height:100%!important;object-fit:cover;border-radius:50%;border:1px solid #d09b49;background:#14110d}
+.hero-edit-row .mode-meta {min-width:0;display:grid;gap:3px}
+.hero-edit-row .mode-meta strong {color:#ffe3a3!important;font:700 17px/1.15 Georgia,serif!important;overflow-wrap:anywhere}
+.hero-edit-row .mode-meta small {color:#dec7a1!important;font-size:12px!important}
+.hero-edit-row .hero-selected-mark {color:#ffda75;font-size:16px;margin-left:auto;padding-right:6px}
+.home-dialog[open] .hero-edit-row button:last-child {font-size:13px!important;min-height:38px!important;color:#ffdc96!important;border-color:#aa7836!important}
+.heroes-list-shell .inline-picker-actions {display:grid!important;grid-template-columns:1fr 1.65fr!important;align-items:stretch;gap:10px;padding:0!important;margin:0!important}
+.home-dialog[open] .heroes-list-shell .inline-picker-actions button {margin:0!important;min-height:44px!important;padding:6px!important;text-align:center!important;justify-content:center!important}
+
+/* Character wizard */
+#app #selectionPanel {
+  padding:clamp(16px,2.5vmin,26px)!important;gap:10px 18px!important;
+  background:linear-gradient(115deg,#1b17149c,#100d0b33),url('wow/wow-panel.webp') center/300px!important;
+}
+#app #selectionPanel .hero-header {justify-content:center;gap:10px;align-items:center}
+#selectionPanel #heroEmblem {display:block;width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 3px #000)}
+#selectionPanel .hero-header .eyebrow,#selectionPanel .hero-header .subtitle,#selectionPanel .hero-identity .hero-title {display:none!important}
+#selectionPanel .hero-header .title {color:#ffda8a!important;font:800 clamp(15px,2.1vw,21px)/1.25 LobbyDisplay,Georgia,serif!important;letter-spacing:.045em!important}
+#app #selectionPanel .hero-identity {text-align:center;padding:0;margin:0}
+#selectionPanel #heroName {display:flex;gap:10px;align-items:center;justify-content:center;color:#ffebbc!important;font:700 clamp(20px,3.2vw,29px)/1.12 Georgia,serif!important;margin:0!important}
+#heroName::before,#heroName::after{content:'';width:17%;height:1px;background:linear-gradient(90deg,transparent,#cf9747)}
+#heroName::after{transform:rotate(180deg)}
+#selectionPanel .hero-identity p{margin:4px 0 0!important;color:#dec9a6!important;font:600 13px/1.2 LobbyUI,sans-serif!important}
+#app #selectionPanel #modelStage {
+  position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;
+  background:linear-gradient(#29192a44,#160f1238 58%,#100a0dca),url('lobby-background.jpg') center 60%/cover!important;
+  border:1px solid #98713d!important;border-radius:5px!important;
+  box-shadow:inset 0 0 0 3px #1b120b,inset 0 0 38px 10px #110a09dc!important;
+}
+#selectionPanel #modelStage:after {opacity:.45}
+#selectionPanel .stage-tools {left:10px;right:10px;bottom:10px;justify-content:space-between}
+#selectionPanel .stage-tools:after {content:'Drag to rotate';position:absolute;left:50%;bottom:0;transform:translateX(-50%);white-space:nowrap;font:600 12px LobbyUI,sans-serif;color:#ffdf9f;text-shadow:0 1px 4px #000}
+#app #selectionPanel .stage-tools button {width:34px!important;height:34px!important;min-height:0!important;padding:0!important;border-color:#d49b50!important}
+#app #wizard {box-sizing:border-box;min-width:0;gap:10px;padding:clamp(10px,1.9vmin,18px)!important}
+#wizard #stepInfo {display:flex;flex-direction:column;gap:4px;text-align:center;align-items:center}
+#wizard #stepCount {font:600 11px/1.2 LobbyUI,sans-serif!important;letter-spacing:.2em;color:#cfaa73!important}
+#wizard #stepTitle {font:700 clamp(19px,2.6vw,26px)/1.1 Georgia,serif!important;letter-spacing:.02em;color:#ffe4a6!important;margin:0}
+#wizard #track {gap:6px;padding:0 5px;align-items:center}
+#wizard #track i {height:3px;background:#593e26;box-shadow:0 1px 1px #000}
+#wizard #track i.lit {background:linear-gradient(90deg,#ce8b34,#ffdc80);box-shadow:0 0 6px #f8ae4280}
+#wizard #choices {min-width:0;scrollbar-width:thin;scrollbar-color:#8e622e #21180f}
+#app #wizard :is(#rosterList,.swatches,#heroPortraits) button {
+  margin:0!important;box-sizing:border-box;border-radius:5px!important;border:1px solid #856138!important;
+  background:linear-gradient(#664b2926,#160f0ab8),url('wow/wow-tile-surface.webp') center/220px!important;
+  color:#ecd7ad!important;box-shadow:inset 0 0 0 2px #160f09aa!important;
+}
+#app #wizard :is(#rosterList,.swatches,#heroPortraits) button[aria-pressed=true] {
+  background:radial-gradient(ellipse at top,#af773d88,#36231099),url('wow/wow-tile-surface.webp') center/220px!important;
+  border-color:#ffcf69!important;box-shadow:inset 0 0 0 2px #543310,inset 0 0 12px #ffca5259!important;
+  outline:none!important;color:#fff0b8!important;
+}
+#app #wizard button:focus-visible {outline:2px solid #ffe1a4!important;outline-offset:-4px}
+#app #wizard #rosterList .portrait-crest {border:0!important;background:none!important;box-shadow:none!important}
+#wizard #rosterList .character-name {font:700 clamp(13px,1.9vw,17px)/1.1 Georgia,serif!important;color:#ffe6ad!important}
+#app #wizard #swatch-style img {min-height:0;flex:1;width:100%;object-fit:contain}
+#app #wizard #swatch-style button {white-space:normal;font-size:12px}
+#app #wizard #heroPortraits img {border-radius:4px}
+#app #wizard .menu-actions {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)!important;align-items:stretch;gap:8px}
+#app #wizard .menu-actions button {margin:0!important;min-height:44px!important;max-width:none;width:100%!important;padding:6px!important;font:700 14px Georgia,serif!important;letter-spacing:.035em!important}
+#app #wizard .menu-actions button.primary {background:var(--wow-crimson-bg)!important;color:#ffecb7!important;border:1px solid #d69e4a!important}
+@media(orientation:portrait){
+  #app #selectionPanel {grid-template-rows:auto auto minmax(118px,1fr) min(360px,47dvh);gap:8px!important}
+  #selectionPanel #heroEmblem{width:32px;height:32px}
+}
+@media(max-height:450px){
+  #app #selectionPanel{gap:5px 12px!important;padding:12px!important}
+  #app #wizard{gap:7px;padding:9px!important}
+  #selectionPanel #heroEmblem{width:28px;height:28px}
+  #app #wizard .menu-actions button{min-height:38px!important}
+}
+@media(max-width:400px){
+  .home-dialog[open] .hero-edit-row button:last-child{font-size:12px!important;padding:6px!important}
+  .hero-edit-row .hero-slot-tile .mode-icon{width:35px!important;height:35px!important}
+  .hero-edit-row .mode-meta strong{font-size:14px!important}
+  .hero-edit-row .hero-selected-mark{display:none}
+}
+
+#app #wizard #swatch-style {min-height:135px;row-gap:5px}
+#app #wizard #swatch-style button {gap:1px;padding:2px}
+#app #wizard #choices {scroll-padding:5px}
+#app #wizard #stepTitle {text-wrap:balance}
+#app #selectionPanel #heroName {font-size:clamp(17px,2.6vw,25px)!important}
+#app #selectionPanel #heroName:before,#app #selectionPanel #heroName:after {flex:0 1 17%;min-width:0}
+#app #wizard #nameEntry {color:#edcd8a;text-align:center;letter-spacing:.06em}
+#app #wizard #player-name {text-align:center;font:700 18px Georgia,serif;color:#ffe8b6;border:1px solid #977141;background:#140f0b;width:100%;box-sizing:border-box}
+@media(max-height:365px),(max-width:360px) and (orientation:portrait){
+  #app #wizard {gap:5px;padding:5px!important}
+  #app #wizard #stepInfo {gap:1px}
+  #app #wizard #stepTitle {font-size:17px!important}
+  #app #wizard #stepCount {font-size:10px!important}
+  #app #wizard #choices {gap:4px}
+  #app #wizard .menu-actions button {min-height:34px!important;font-size:12px!important}
+  #app #wizard #swatch-style {min-height:117px}
+  #app #wizard #swatch-style button {font-size:10px}
+  #app #wizard #heroPortraits img{height:30px}
+  #app #wizard #nameManage{margin:0;padding:0}
+  #app #wizard #changeName{height:34px;min-height:0!important;font-size:12px}
+  #app #selectionPanel #heroEmblem{width:24px;height:24px}
+  #app #selectionPanel .stage-tools:after{display:none}
+}
+@media(max-width:365px),(orientation:landscape) and (max-width:630px){
+  #app #wizard #rosterList {column-gap:4px}
+  #app #wizard #rosterList .character {padding:2px!important}
+  #app #wizard #rosterList .character-name {font-size:11px!important;letter-spacing:0!important}
+  #app #wizard #palettes {padding:2px}
+  #app #wizard #swatch-style {min-height:108px}
+  #app #selectionPanel #heroName:before,#app #selectionPanel #heroName:after{display:none}
+}

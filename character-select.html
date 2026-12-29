@@ -252,7 +252,8 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
 @media(orientation:landscape){#atelier[open]{width:min(96vw,870px);grid-template-columns:1fr 1.1fr;grid-template-rows:minmax(0,1fr);gap:16px;height:94dvh}
 #atelier .character-stage{height:calc(94dvh - 102px)}}
 </style>
-<link rel="stylesheet" href="3d/ui/hero-wizard.css?v=7">
+<link rel="stylesheet" href="3d/ui/hero-wizard.css?v=8">
+
 </head>
 <body>
 <div class="mist" aria-hidden="true"></div><div class="mist second" aria-hidden="true"></div><div class="motes" id="motes" aria-hidden="true"></div>
@@ -260,7 +261,7 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
   <div class="menu-root-inner">
     <section class="menu-card" id="selectionPanel" aria-label="Character selection">
       <header class="hero-header">
-        <img src="3d/icon.png" alt="">
+        <img id="heroEmblem" src="3d/portraits/classes/knight.webp" alt="">
         <div><p class="eyebrow">Dragonknight</p>
         <h1 class="title">Choose your class</h1></div>
         <p class="subtitle">Drag to rotate</p>
@@ -303,6 +304,7 @@ dialog[open]{animation:menu-fade .24s cubic-bezier(.16,1,.3,1)}
         <input id="player-name" type="text" maxlength="18" required autocomplete="nickname" placeholder="Your name" enterkeyhint="done">
       </label>
       <div class="name-manage" id="nameManage" hidden>
+        <div id="heroPortraits" aria-label="Portrait"></div>
         <button class="battlefield-tile" type="button" id="changeName">Change name<span class="battlefield-tile-open" id="renameCost"></span></button>
       </div>
       <div id="palettes"></div>
@@ -417,8 +419,14 @@ function notify(message) { clearTimeout(toastTimer);$('toast').textContent=messa
 function currentHero() { return heroes.find(h=>h.id===selectedId); }
 const nameInput = $('player-name');
 let slot = null, look = Warband.appearance({style:1});
+const params=new URLSearchParams(location.search);
+const rosterMode=window.parent!==window&&params.get('roster');
+function closeWizard(saved){
+  window.parent.postMessage({type:'hero-wizard-close',saved},location.origin);
+}
+let chosenPortrait;
 try {
-  const draft = JSON.parse(sessionStorage.getItem('dk3_hero_draft'));
+  const draft = !rosterMode && JSON.parse(sessionStorage.getItem('dk3_hero_draft'));
   if (draft) {
     slot = Warband.list().find(h => h.id === draft.id) || null;
     if(slot)selectedId=heroes.find(h=>h.loadout===slot.loadout).id;
@@ -433,7 +441,7 @@ function enteredName() {
 function validateName() {
   $('enterWorld').disabled = !currentHero() || !enteredName();
 }
-try { nameInput.value = sessionStorage.getItem('dk3_name_draft') || ''; } catch {}
+if(!rosterMode)try { nameInput.value = sessionStorage.getItem('dk3_name_draft') || ''; } catch {}
 nameInput.addEventListener('input', validateName);
 window.addEventListener('pageshow', validateName);
 /* Battlefield choice made on 3d/battlefield.html, kept for this session. */
@@ -449,14 +457,14 @@ for(let i=0;i<24;i++){const mote=document.createElement('i');mote.className='mot
 
 function render(attackPreview=false) {
   const hero=currentHero();
-  const progress=GameProgress.read();
-  const mapId=chosenMap(hero);
+  const progress=GameProgress.read(slot?.id);
+  const mapId=slot?.map||chosenMap(hero);
   const stage=GameProgress.STAGES.find(s=>s.id===mapId);
   $('battlefieldName').textContent=stage?stage.name:'Highland Q';
   $('campaignStatus').textContent='Gold in bag: '+progress.coins.toLocaleString('en-US');
   $('nameEntry').hidden=!!slot||step!==6;
   nameInput.disabled=!!slot;
-  $('nameManage').hidden=!slot||step!==5;
+  $('nameManage').hidden=!slot||step!==6;
   if(slot)$('renameCost').textContent=Warband.renamePrice(slot).toLocaleString('en-US')+' gold ›';
   $('rosterList').replaceChildren();
   const roster=slot?Warband.list():heroes;
@@ -481,10 +489,11 @@ function render(attackPreview=false) {
   }
   validateName();
   $('app').style.setProperty('--class',CLASS_INFO[hero.className].color);
+  $('heroEmblem').src='3d/portraits/classes/'+hero.className.toLowerCase()+'.webp';
   $('heroName').textContent=slot?.name || hero.name;
   $('heroTitle').textContent=CLASS_INFO[hero.className].title;
   $('heroMeta').textContent='Level '+Warband.rank(slot?.xp).level+' '+hero.className;
-  $('heroZone').textContent=hero.zone;
+  $('heroZone').textContent=stage?.name||hero.zone;
   $('heroCanvas').setAttribute('aria-label',(slot?.name||hero.name)+', animated cel-shaded '+hero.className);
   if(window.CharacterPreview) window.CharacterPreview.select({...hero,attackPreview,look,bag:slot?.bag||[]});
   else { $('modelStatus').textContent='The 3D preview could not start. Serve the project over HTTP and reload.'; }
@@ -517,7 +526,7 @@ $('confirmAction').onclick=()=>{const action=confirmCallback;$('confirmDialog').
 $('changeName').onclick=()=>{
   if(!slot)return;
   const price=Warband.renamePrice(slot), cost=price.toLocaleString('en-US')+' gold';
-  const balance=GameProgress.read().coins;
+  const balance=GameProgress.read(slot.id).coins;
   showInfo('Change name',body=>{
     paragraph(body,`${slot.name} · ${balance.toLocaleString('en-US')} gold in bag`);
     paragraph(body,`This change costs ${cost}. The next will cost ${(price+10000).toLocaleString('en-US')} gold.`);
@@ -596,7 +605,7 @@ function palettes(){
     const row=document.createElement('div'),label=document.createElement('strong');
     row.className='swatches';row.id='swatch-'+key;label.textContent=title;row.append(label);
     labels.forEach((name,i)=>{
-      if(key==='style'&&i===0&&look.style!==0)return;
+
       const b=document.createElement('button');
       b.title=name;b.setAttribute('aria-label',title+': '+name);
       b.setAttribute('aria-pressed',String(look[key]===i));
@@ -604,6 +613,11 @@ function palettes(){
       else if(key==='style'){
         const portrait=hairPortrait(i);
         if(portrait)b.append(portrait);
+        else if(!i){
+          const original=new Image();
+          original.src='3d/portraits/'+currentHero().loadout+'.webp';
+          original.alt='';b.append(original);
+        }
         b.append(name);
       }
       else {
@@ -628,13 +642,13 @@ function palettes(){
     }
   }
 }
-const steps=['Choose your class','Male or female','Hairstyle','Hair colour','Skin tone','Armour colour','Name your hero'];
+const steps=['Choose your class','Choose appearance','Hairstyle','Hair colour','Skin tone','Armour colour','Name your hero'];
 let step=0;
 function showStep(index){
-  const first=slot?1:0, last=slot?5:6;
+  const first=slot?1:0, last=6;
   step=Math.min(last,Math.max(first,index));
   $('stepCount').textContent='Step '+(step-first+1)+' of '+(last-first+1);
-  $('stepTitle').textContent=steps[step];
+  $('stepTitle').textContent=slot&&step===6?'Portrait & name':steps[step];
   $('track').replaceChildren(...steps.slice(first,last+1).map((_,i)=>{
     const mark=document.createElement('i');
     mark.classList.toggle('lit',i<=step-first);return mark;
@@ -642,24 +656,43 @@ function showStep(index){
   $('wizard').dataset.step=step;
   $('rosterList').hidden=step!==0;
   $('palettes').hidden=step===0||step===6;
-  $('nameEntry').hidden=step!==6;
+  $('nameEntry').hidden=!!slot||step!==6;
   $('nameManage').hidden=!slot||step!==last;
   $('nextStep').hidden=step===last;
   $('enterWorld').hidden=step!==last;
+  $('enterWorld').textContent=slot?'Save Changes':'Create Hero';
+  if(slot&&step===6)renderPortraits();
   $('back').textContent=step===first?'Cancel':'‹ Back';
-  $('back').hidden=step===first&&!Warband.list().length;
+  $('back').hidden=step===first&&!rosterMode&&!Warband.list().length;
   $('choices').scrollTop=0;
   palettes();
   validateName();
 }
 $('nextStep').onclick=()=>showStep(step+1);
 nameInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&step===6)$('enterWorld').click()});
+function renderPortraits(){
+  const row=$('heroPortraits');
+  row.replaceChildren();
+  for(const [src,label] of Object.entries({classic:'Knight',auric:'Reaver',auricf:'Rogue',scout:'Archer',sentinel:'Mage',wolf:'Wolf',dragon:'Dragon',stag:'Stag',phoenix:'Phoenix',storm:'Storm'})){
+    const url='portraits/'+src+'.webp';
+    const button=document.createElement('button'),image=new Image();
+    image.src='3d/'+url;image.alt=label;
+    button.append(image);
+    button.setAttribute('aria-pressed',String((chosenPortrait||slot.avatar||'portraits/'+slot.loadout+'.webp')===url));
+    button.onclick=()=>{
+      chosenPortrait=url;
+      for(const child of row.children)child.setAttribute('aria-pressed',String(child===button));
+    };
+    row.append(button);
+  }
+}
 function chooseSlot(hero){
+  chosenPortrait=undefined;
   slot=hero;look=Warband.appearance(hero?.look||{style:1});nameInput.value='';
   if(hero){
     selectedId=heroes.find(h=>h.loadout===hero.loadout).id;
     $('adventureMode').value = Object.hasOwn(Chronicle.modes, hero.mode) ? hero.mode : 'campaign';
-    try {sessionStorage.setItem('dk3_campaign_map',hero.map);}catch{}
+    if(!rosterMode)try {sessionStorage.setItem('dk3_campaign_map',hero.map);}catch{}
   }
   $('infoDialog').close();render();save();
   showStep(0);
@@ -755,6 +788,7 @@ $('menu').onclick=()=>showInfo('Warband Menu',body=>{
    this page is opened directly in a fresh tab). */
 $('back').onclick=()=>{
   if(step>(slot?1:0))showStep(step-1);
+  else if(rosterMode)closeWizard(false);
   else savedHeroes();
 };
 function showWorld() {
@@ -792,15 +826,24 @@ $('battlefieldTile').onclick=()=>{
 $('enterWorld').onclick=()=>{
   if(slot){
     const saved=Warband.list().find(h=>h.id===slot.id);
-    if(!saved){chooseSlot(null);notify('Hero no longer available.');return;}
+    if(!saved){if(rosterMode)closeWizard(false);else chooseSlot(null);notify('Hero no longer available.');return;}
     slot=saved;
   }
   const hero=currentHero();
   const playerName=enteredName();
   if (!hero || !playerName) { validateName(); nameInput.focus(); return; }
+  if(slot){
+    const selected=Warband.selected()?.id;
+    const updated={...slot,look};
+    if(chosenPortrait)updated.avatar=chosenPortrait;
+    if(!Warband.save(updated)){notify('Unable to save hero. Check storage.');return;}
+    if(selected)Warband.select(selected);
+    if(rosterMode)closeWizard(true);else returnHome();
+    return;
+  }
   save();
   window.CharacterPreview?.setPaused(true);
-  const map=chosenMap(hero);
+  const map=rosterMode?'highland':chosenMap(hero);
   if (!GameProgress.isUnlocked(GameProgress.read(),map)) { notify('This battlefield is locked.'); return; }
   const profile={...(slot || {id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),xp:0}),name:playerName,loadout:hero.loadout,map,look,mode:$('adventureMode').value};
   if(!Warband.save(profile)){
@@ -814,15 +857,22 @@ $('enterWorld').onclick=()=>{
     sessionStorage.removeItem('dk3_hero_draft');
     sessionStorage.setItem('dk3_campaign_map',map);
   } catch(e) { /* The hero's saved map remains available. */ }
-  returnHome();
+  if(rosterMode)closeWizard(true);else returnHome();
 };
 $('returnWorld').onclick=closeWorld;
 $('quit').onclick=()=>askConfirmation('Leave the warband?','End this local session? Your selection will be here when you return.','End session',()=>{save();showWorld();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('worldOverlay').hidden)closeWorld();});
-applySettings();render();showStep(0);
-if(Warband.list().length && !slot && location.hash!=='#create')savedHeroes();
+applySettings();
+if(rosterMode==='edit'){
+  const target=Warband.list().find(h=>h.id===params.get('heroId'));
+  if(target)chooseSlot(target);else closeWizard(false);
+}else{
+  render();showStep(0);
+  if(!rosterMode&&Warband.list().length&&!slot&&location.hash!=='#create')savedHeroes();
+}
 window.addEventListener('pageshow',e=>{if(e.persisted){CharacterPreview.setPaused(false);if(slot)chooseSlot(Warband.list().find(h=>h.id===slot.id)||null);}});
 </script>
-<link rel="stylesheet" href="3d/ui/wow-theme.css?v=55">
+<link rel="stylesheet" href="3d/ui/wow-theme.css?v=56">
+<link rel="stylesheet" href="3d/ui/hero-hall.css?v=1">
 </body>
 </html>

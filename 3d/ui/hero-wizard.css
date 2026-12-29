@@ -82,3 +82,15 @@
 #wizard #swatch-hair button span{font-size:clamp(10px,1.55vw,13px);white-space:normal;line-height:1}
 #wizard #swatch-hair{column-gap:5px}
 @media(max-width:440px){#wizard #swatch-hair button span::before{display:none}}
+
+#selectionPanel #wizard .menu-actions {
+  display:grid!important;grid-template-columns: minmax(0,1fr) minmax(0,1.6fr);gap:8px;
+}
+#selectionPanel #wizard .menu-actions button {margin:0!important;min-width:0;width:100%;padding:6px}
+#wizard #swatch-style {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));min-height:168px}
+#wizard #nameManage{margin:auto 0;padding:4px;box-sizing:border-box;width:100%}
+#wizard #heroPortraits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 8px}
+#wizard #heroPortraits button{border:1px solid #82633d;background:#231824;border-radius:8px;padding:2px;min-width:0;min-height:0}
+#wizard #heroPortraits button[aria-pressed=true]{border-color:#ffdb78;box-shadow:0 0 5px #ffcd66}
+#wizard #heroPortraits img{display:block;width:100%;height:clamp(32px,11dvh,54px);object-fit:contain}
+#wizard #changeName{width:100%;display:flex;justify-content:space-between;align-items:center;padding:6px 10px}
