@@ -88,7 +88,7 @@
   let roomStage = null, lastLobby = null;
   const heroData = hero => ({
     loadout:hero?.loadout || read('dk3_loadout') || 'classic',
-    look:hero?.look, finish:hero?.finish, bag:hero?.bag, level:Warband.rank(hero?.xp).level,
+    look:hero?.look, showHelmet:hero?.showHelmet===true, finish:hero?.finish, bag:hero?.bag, level:Warband.rank(hero?.xp).level,
     avatar:hero?.avatar
   });
   const AVATAR_THUMBNAIL_MAX=6000;
@@ -790,7 +790,7 @@
   function setMatchLooks(players) {
     // Compare once per roster change, never serialize equipment on every frame.
     matchLooks = new Map(players.map(p=>[p.id,{
-      ...p, signature:JSON.stringify([p.loadout,p.look,p.finish,p.bag])
+      ...p, signature:JSON.stringify([p.loadout,p.look,p.showHelmet,p.finish,p.bag])
     }]));
   }
   const playerEntries = new Map(), enemyEntries = new Map(), labelEls = new Map();

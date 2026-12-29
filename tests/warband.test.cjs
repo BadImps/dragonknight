@@ -131,18 +131,19 @@ test('enemy loot is limited to elites and dragons with the exact tier chances',(
 test('combatDrop guarantees dragon trophies, raises elite drops, and enforces pity',()=>{
   const {Equipment:g}=load();
   const hero={};
+  assert.equal(g.combatDrop('elite',hero,()=>0,2),null);
   const ash=g.combatDrop('dragon',hero,()=>.99);
   assert.equal(ash.source,'dragon');
   assert.ok(ash.tier>=2);
-  assert.equal(g.combatDrop('wyrm',hero,()=>.2).tier,4);
+  assert.equal(g.combatDrop('wyrm',hero,()=>.18).tier,4);
   assert.equal(g.combatDrop('ice',hero,()=>.5).tier,3);
   assert.equal(hero.lootPity,0);
   hero.lootPity=0;
-  for(let i=0;i<18;i++)assert.equal(g.combatDrop('goblin',hero,()=>.99),null);
-  assert.equal(hero.lootPity,18);
+  for(let i=0;i<35;i++)assert.equal(g.combatDrop('goblin',hero,()=>.99),null);
+  assert.equal(hero.lootPity,35);
   const pityDrop=g.combatDrop('goblin',hero,()=>.99);
   assert.ok(pityDrop&&pityDrop.tier>=0);
   assert.equal(hero.lootPity,0);
-  assert.ok(g.combatDrop('elite',hero,()=>.19));
-  assert.equal(g.combatDrop('elite',hero,()=>.21),null);
+  assert.ok(g.combatDrop('elite',hero,()=>.09));
+  assert.equal(g.combatDrop('elite',hero,()=>.10),null);
 });

@@ -161,9 +161,9 @@
     };
 
     const presetPortrait = value => typeof value === 'string' && /^portraits\/(?:(?:classic|auric|auricf|scout|sentinel|wolf|dragon|stag|bat|crab|scorpion|golem|phoenix|storm|boar)|classes\/(?:knight|reaver|rogue|archer|mage))\.webp$/.test(value);
-    const costume = ({loadout, look, finish, level, bag, avatar}) => ({
-      loadout, look, finish, level,
-      bag: bag?.filter(i => i.worn && (i.slot === 0 || i.slot === 1))
+    const costume = ({loadout, look, finish, level, bag, avatar, showHelmet}) => ({
+      loadout, look, finish, level, showHelmet:showHelmet===true,
+      bag: bag?.filter(i => i.worn && (i.slot === 0 || i.slot === 1 || i.slot === 3))
         .map(({slot, tier, element, upgrade}) => ({slot, worn:true, tier, element, upgrade})),
       ...(presetPortrait(avatar) ? {avatar} : {}),
     });

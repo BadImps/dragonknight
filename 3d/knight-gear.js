@@ -101,6 +101,7 @@ window.KnightGear = (() => {
     if((!name&&hero?.loadout!=='classic')||!root.getObjectByName(body+'_Body'))return;
     const selected={};
     for(const i of [0,1,3,4,6,7]){
+      if(i===3&&hero.showHelmet!==true)continue;
       const key=design(hero,Equipment.equipped(hero,i));
       if(key)selected[i]=key;
     }

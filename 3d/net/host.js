@@ -27,13 +27,13 @@
     const look = {};
     for (const [key,max] of Object.entries({gender:1,style:8,skin:5,hair:9,armor:5})) look[key]=number(data.look?.[key],max);
     const bag = [];
-    for (const slot of [0,1]) {
+    for (const slot of [0,1,3]) {
       const item = Array.isArray(data.bag) && data.bag.find(i => i?.slot === slot && i.worn === true);
-      if (item) bag.push({slot, worn:true, tier:number(item.tier,4), element:number(item.element,2), upgrade:number(item.upgrade,15)});
+      if (item) bag.push({slot, worn:true, tier:number(item.tier,5), element:number(item.element,2), upgrade:number(item.upgrade,15)});
     }
     const raw = typeof data.avatar === 'string' ? data.avatar : '';
     const avatar = raw.length <= AVATAR_MAX_LENGTH && AVATAR_DATA.test(raw) ? raw : AVATAR_PRESET.test(raw) ? raw : '';
-    return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1, avatar:avatar || 'portraits/'+loadout+'.webp'};
+    return {loadout, look, bag, showHelmet:data.showHelmet===true, finish:number(data.finish,3), level:number(data.level,1000) || 1, avatar:avatar || 'portraits/'+loadout+'.webp'};
   }
 
   // Custom portraits are downscaled on the client and sent in ordered chunks
