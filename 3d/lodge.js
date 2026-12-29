@@ -342,69 +342,90 @@ const Lodge=(()=>{
     requestAnimationFrame(run);
   }
 
+  function applyUltStatus(specId, e, power) {
+    if (!e || e.dead) return;
+    if (specId === 'paladin') {
+      e.staggered = Math.max(e.staggered || 0, e.boss ? 1.0 : 1.5);
+      e.attackCd = Math.max(e.attackCd || 0, e.staggered);
+    } else if (specId === 'darkknight') {
+      e.exposed = Math.max(e.exposed || 0, 5);
+    } else if (specId === 'warlord') {
+      e.staggered = Math.max(e.staggered || 0, e.boss ? 1.2 : 1.8);
+      e.attackCd = Math.max(e.attackCd || 0, e.staggered);
+    } else if (specId === 'berserker') {
+      e.burn = { dmg: Math.max(8, Math.round(power * 0.14)), ticks: 3, next: 1 };
+    } else if (specId === 'nightblade') {
+      e.exposed = Math.max(e.exposed || 0, 5);
+    } else if (specId === 'venomblade') {
+      e.chilled = Math.max(e.chilled || 0, player.level >= 5 ? 4.5 : 3.5);
+      e.burn = { dmg: Math.max(10, Math.round(power * 0.16)), ticks: 4, next: 1 };
+    } else if (specId === 'beastmaster') {
+      e.chilled = Math.max(e.chilled || 0, 5);
+      e.staggered = Math.max(e.staggered || 0, e.boss ? 0.6 : 0.9);
+      e.attackCd = Math.max(e.attackCd || 0, e.staggered);
+    } else if (specId === 'sharpshooter') {
+      e.staggered = Math.max(e.staggered || 0, e.boss ? 1.0 : 1.5);
+      e.attackCd = Math.max(e.attackCd || 0, e.staggered);
+      e.exposed = Math.max(e.exposed || 0, 4);
+    } else if (specId === 'archmage') {
+      e.chilled = Math.max(e.chilled || 0, 4.5);
+    } else if (specId === 'pyromancer') {
+      e.burn = { dmg: Math.max(10, Math.round(power * 0.18)), ticks: 4, next: 1 };
+    }
+  }
+
   function ultimate(){
     if(!canUseUltimate())return;
     if(state.town||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
     const spec=activeSpec(), specId=spec.id;
     state.charge=0;
+    const cx = player.x, cz = player.z;
     const radius={paladin:16,darkknight:16,warlord:18,berserker:18,nightblade:18,venomblade:19,beastmaster:26,sharpshooter:28,archmage:22,pyromancer:22}[specId]||16;
-    const targets=enemies.filter(e=>!e.dead&&Math.hypot(e.x-player.x,e.z-player.z)<radius);
-    if(specId==='paladin')player.invuln=player.level>=5?4:2;
-    if(player.level>=25)player.invuln=Math.max(2,player.invuln);
-    if(specId==='warlord')player.hp=Math.min(player.maxHp,player.hp+(player.level>=5?.3:.18)*player.maxHp);
-    if(specId==='berserker')player.frenzy=Math.max(player.frenzy||0,player.level>=5?6:3.5);
+    const targets=enemies.filter(e=>!e.dead&&Math.hypot(e.x-cx,e.z-cz)<radius);
+    // Toned-down defensive windows so Ultras never make heroes invincible
+    if(specId==='paladin')player.invuln=Math.max(player.invuln||0,player.level>=5?1.8:1.2);
+    if(player.level>=25)player.invuln=Math.max(player.invuln||0,1.0);
+    if(specId==='warlord')player.hp=Math.min(player.maxHp,player.hp+(player.level>=5?.16:.10)*player.maxHp);
+    if(specId==='berserker')player.frenzy=Math.max(player.frenzy||0,player.level>=5?4.5:3.0);
     if(specId==='archmage'){if(ability)endAbility();abilityCd=0;}
     ultVfx(specId, radius);
     if(typeof combat!=='undefined'&&combat?.decal){
-      combat.decal(player.x, player.z, Math.min(radius*0.62, 10.5), spec.hex||0xffd36a, 7.2, specId);
+      combat.decal(cx, cz, Math.min(radius*0.62, 10.5), spec.hex||0xffd36a, 7.2, specId);
     }
-    const ultScale=state.build?.mastery?8:player.level>=5?5.5:3.5;
+    // Medium-rate damage (cut ~50% from the old burst scaling)
+    const ultScale=state.build?.mastery?3.8:player.level>=5?2.8:2.0;
     const power=(currentStats().attackDamage+5*(player.level-1))*ultScale;
-    const multMap={paladin:1.25,darkknight:1.35,warlord:1.45,berserker:1.4,nightblade:1.3,venomblade:1.25,beastmaster:1.25,sharpshooter:1.5,archmage:1.45,pyromancer:1.6};
-    const forceMap={paladin:2.6,darkknight:2.4,warlord:3.5,berserker:3.0,nightblade:2.4,venomblade:2.0,beastmaster:2.2,sharpshooter:3.8,archmage:2.6,pyromancer:3.0};
+    const multMap={paladin:1.05,darkknight:1.1,warlord:1.15,berserker:1.15,nightblade:1.1,venomblade:1.05,beastmaster:1.0,sharpshooter:1.2,archmage:1.15,pyromancer:1.25};
+    const forceMap={paladin:2.0,darkknight:1.8,warlord:2.6,berserker:2.2,nightblade:1.8,venomblade:1.6,beastmaster:1.8,sharpshooter:2.6,archmage:2.0,pyromancer:2.2};
     let totalDealt=0;
     for(const e of targets){
-      // Status effects applied across all enemies in the heavy AoE zone.
-      if(specId==='paladin'){
-        e.staggered=Math.max(e.staggered||0,e.boss?1.0:1.5);
-        e.attackCd=Math.max(e.attackCd||0,e.staggered);
-      }
-      if(specId==='darkknight')e.exposed=Math.max(e.exposed||0,6);
-      if(specId==='warlord'){
-        e.staggered=Math.max(e.staggered||0,e.boss?1.2:2.0);
-        e.attackCd=Math.max(e.attackCd||0,e.staggered);
-      }
-      if(specId==='berserker')e.burn={dmg:Math.max(10,Math.round(power*0.14)),ticks:3,next:1};
-      if(specId==='nightblade')e.exposed=Math.max(e.exposed||0,5);
-      if(specId==='venomblade'){
-        e.chilled=Math.max(e.chilled||0,player.level>=5?5:3.5);
-        e.burn={dmg:Math.max(12,Math.round(power*0.18)),ticks:5,next:1};
-      }
-      if(specId==='beastmaster')e.chilled=Math.max(e.chilled||0,6);
-      if(specId==='sharpshooter'){
-        e.staggered=Math.max(e.staggered||0,e.boss?1.1:1.8);
-        e.attackCd=Math.max(e.attackCd||0,e.staggered);
-        e.exposed=Math.max(e.exposed||0,5);
-      }
-      if(specId==='archmage')e.chilled=Math.max(e.chilled||0,4);
-      if(specId==='pyromancer')e.burn={dmg:Math.max(14,Math.round(power*0.2)),ticks:4,next:1};
-      const mult=specId==='nightblade'&&e.hp<.5*e.maxHp?2:(multMap[specId]||1.3);
-      const force=forceMap[specId]||2.6;
+      const mult=specId==='nightblade'&&e.hp<.5*e.maxHp?1.5:(multMap[specId]||1.1);
+      const force=forceMap[specId]||2.0;
       const dealt=power*mult;
       totalDealt+=dealt;
-      damageEnemy(e,dealt,angleTo(player.x,player.z,e.x,e.z),force);
-      burst(e.x,2,e.z,spec.hex||0xffc067,12,7);
+      damageEnemy(e,dealt,angleTo(cx,cz,e.x,e.z),force);
+      burst(e.x,2,e.z,spec.hex||0xffc067,10,6);
     }
+    // Delayed 1.0s zone check: foes who remain inside the blast radius receive the Ultra's status effect!
+    setTimeout(() => {
+      if (state.screen !== 'play' || state.town) return;
+      for (const e of enemies) {
+        if (!e.dead && Math.hypot(e.x - cx, e.z - cz) < radius) {
+          applyUltStatus(specId, e, power);
+          burst(e.x, 1.8, e.z, spec.hex || 0xffd36a, 8, 5);
+        }
+      }
+    }, 1000);
     if(specId==='darkknight'&&totalDealt>0){
-      const heal=Math.round(totalDealt*(player.level>=5?.35:.2));
+      const heal=Math.min(Math.round(player.maxHp*0.30),Math.round(totalDealt*(player.level>=5?.12:.08)));
       player.hp=Math.min(player.maxHp,player.hp+heal);
       say('+'+heal+' HP','#c94bff');
     }
     state.charge=0;
-    state.hitstop=Math.max(state.hitstop||0,.075);
-    if(typeof fovKick==='function') fovKick(7.5);
+    state.hitstop=Math.max(state.hitstop||0,.055);
+    if(typeof fovKick==='function') fovKick(6.0);
     yell(spec.ultName+'!!!');
-    AudioSys.levelUp();shake(specId==='warlord'||specId==='berserker'||specId==='pyromancer'?0.6:0.48);hud();
+    AudioSys.levelUp();shake(specId==='warlord'||specId==='berserker'||specId==='pyromancer'?0.48:0.38);hud();
   }
 
   function counter(dodge){

@@ -1075,6 +1075,7 @@ function waveComposition(w) {
 function startWave(w) {
   state.spawnNumber=0;
   state.wave = w;
+  state.waveDrops = 0;
   if(w>=5)window.DailyRewards?.record('wave5',w);
   if(w===1&&!state.town)maybeShowTip('charge','Tip: Hold Attack 3s to unleash a Charged Attack');
   if(state.mode==='daily'&&state.hero){
@@ -2046,6 +2047,35 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   }
   e.hp -= dmg;
   if (e.boss && e.flight && e.hp > 0) GameProgress.checkFlightSegments(e);
+  // Every miniboss and dragon spawns 2 random elites whenever a 20% HP segment (of 5) depletes
+  if ((e.boss || e.miniboss) && !e.dead && e.hp > 0 && e.maxHp > 0) {
+    const segs = GameProgress.DRAGON_HP_SEGMENTS || 5;
+    const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    const depleted = Math.min(segs - 1, Math.floor((1 - ratio) * segs + 1e-9));
+    const prev = e.eliteSegmentsDepleted || 0;
+    if (depleted > prev) {
+      const crossed = depleted - prev;
+      e.eliteSegmentsDepleted = depleted;
+      const pool = (currentMap?.enemies && currentMap.enemies.length) ? currentMap.enemies : ['goblin', 'soldier', 'orc', 'brute'];
+      if (typeof spawnEnemy === 'function') {
+        for (let c = 0; c < crossed; c++) {
+          for (const s of [-1, 1]) {
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            const ex = clamp(e.x + s * (4.5 + c * 1.2), -ARENA_R + 3, ARENA_R - 3);
+            const ez = clamp(e.z + 2.5 + c * 0.8, -ARENA_R + 3, ARENA_R - 3);
+            const ne = spawnEnemy(pick, true);
+            if (ne) {
+              ne.x = ex; ne.z = ez;
+              if (ne.char?.wrap) ne.char.wrap.position.set(ex, 0, ez);
+              if (ne.mesh) ne.mesh.position.set(ex, 0, ez);
+              currentMap?.navigation?.place?.(ne);
+            }
+          }
+        }
+      }
+      addFloater(e.x, e.boss ? 5.2 : 4.2, e.z, 'ELITE REINFORCEMENTS!', '#ffca6b', 22, 'big');
+    }
+  }
   if(!fromProc && state.build?.lifesteal>0) player.hp=Math.min(player.maxHp,player.hp+dmg*state.build.lifesteal);
   if(!fromProc && state.build?.burn>0) e.burn={dmg:Math.max(e.burn?.dmg||0,state.build.burn),ticks:Math.max(e.burn?.ticks||0,3),next:1};
   e.hitFlash = 0.12;
@@ -2149,7 +2179,7 @@ function killEnemy(e) {
   const comboBonus=1+Math.min(.5,Math.floor(state.combo/5)*.05);
   if(Expedition.quest&&!Expedition.quest.done&&state.kills-Expedition.quest.start<=8)Expedition.saveQuest();
   state.score += Math.round((e.boss ? 1000 : 50 + state.wave * 5) * comboBonus);
-  const gold=Math.round(e.gold*(state.mode==='nightmare'?2:1)*(boon?boon.goldMult:1)*comboBonus);
+  const gold=Math.max(1,Math.round(e.gold*0.45*(state.mode==='nightmare'?1.6:1)*(boon?boon.goldMult:1)*comboBonus));
   state.gold += gold;
   Lodge.track(e);
   if(boon && boon.lifestealPct>0){
@@ -2159,10 +2189,11 @@ function killEnemy(e) {
   // Rewarding loot system: dragons always drop trophies, elites frequently drop gear,
   // and ordinary foes feed a pity counter so dry streaks always pay out.
   if (state.hero) {
-    const item=Equipment.combatDrop(e.boss ? DRAGON_TYPES[e.type].loot : e.elite ? 'elite' : e.type, state.hero);
+    const item=Equipment.combatDrop(e.boss ? DRAGON_TYPES[e.type].loot : e.elite ? 'elite' : e.type, state.hero, Math.random, state.waveDrops || 0);
     if(item){
       awardGear(item,e.x,e.z);
       state.runDrops=(state.runDrops||0)+1;
+      if(!e.boss) state.waveDrops=(state.waveDrops||0)+1;
       AudioSys.loot(item.tier);
       const hue=Equipment.hues[item.tier]||'#ffe08a';
       const hex=parseInt(hue.slice(1),16);
@@ -2171,7 +2202,7 @@ function killEnemy(e) {
       addFloater(e.x,3.3,e.z,`${Equipment.tiers[item.tier]} drop!`,hue,item.tier>=3?22:18);
     } else Warband.save(state.hero);
   }
-  gainXP(Math.round(e.xp*(boon?boon.xpMult:1)));
+  gainXP(Math.max(1,Math.round(e.xp*0.60*(boon?boon.xpMult:1))));
   if (ability && ability.id === 'scout') {
     // Hunter & Prey: each kill the wolves make restores 2 health to the hero.
     player.hp = Math.min(player.maxHp, player.hp + 2);
@@ -2210,11 +2241,11 @@ function killEnemy(e) {
     fallenDragons.push(e);
   }
   if (e.boss) {
-    for (let i = 0; i < 6; i++) spawnCoin(e.x + rand(-4, 4), e.z + rand(-4, 4), 15);
+    for (let i = 0; i < 3; i++) spawnCoin(e.x + rand(-4, 4), e.z + rand(-4, 4), 8);
     spawnPotion(e.x, e.z);
   } else if (e.elite) {
-    if (Math.random() < 0.35) spawnCoin(e.x, e.z, randInt(3, 8));
-    if (Math.random() < 0.06 && player.potions < player.maxPotions) spawnPotion(e.x, e.z);
+    if (Math.random() < 0.20) spawnCoin(e.x, e.z, randInt(2, 5));
+    if (Math.random() < 0.05 && player.potions < player.maxPotions) spawnPotion(e.x, e.z);
   }
 }
 function gainXP(amount) {
@@ -2230,7 +2261,7 @@ function gainXP(amount) {
       Lodge.refresh();
       addFloater(player.x,4.5,player.z,'Skill point · Pause → Skills','#ffcf78',17);
     }
-    player.xpNext = Math.floor(player.xpNext * 1.35) + 15;
+    player.xpNext = Math.floor(player.xpNext * 1.62) + 45;
     player.maxHp += 18; player.damage += 5;
     player.hp = Math.min(player.maxHp, player.hp + Math.floor(player.maxHp * 0.35));
     addFloater(player.x, 3.6, player.z, 'LEVEL UP!', '#7dffb0', 28, 'big');

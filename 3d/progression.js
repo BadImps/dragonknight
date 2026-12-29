@@ -130,15 +130,15 @@
       add(2, Math.floor((wave - 1) * 1.3), 4);
       add(3, Math.floor((wave - 2) * .8), 7);
     }
-    // Reinforce the ordinary ranks, leaving the boss alone at the back.
+    // Reinforce the ordinary ranks (+125% extra), leaving the boss alone at the back.
     const count = queue.length - Number(wave === 5 || wave === 10);
-    const extra = Math.ceil(count * .65);
+    const extra = Math.ceil(count * 1.25);
     for (let i = 0; i < extra; i++) queue.splice(count + i, 0, queue[Math.floor((i + .5) * count / extra)]);
     return queue;
   }
   function spawnInterval(wave, opening) {
-    const base = Math.max(.4, 1.35 - wave * .09);
-    return opening ? base : base * .75;
+    const base = Math.max(.32, 1.22 - wave * .085);
+    return opening ? base : base * .72;
   }
   function createDragonDash(random = Math.random) {
     return { phase: 'waiting', cooldown: 2 + random() * 5, time: 0, targetX: 0, targetZ: 0 };

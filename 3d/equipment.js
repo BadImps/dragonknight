@@ -207,27 +207,31 @@ window.Equipment = (() => {
     if(dragon)item.source=source;
     return ensureAffixes(item);
   }
-  // Rewarding combat loot with guaranteed dragon trophies, boosted elite odds,
-  // and a pity counter so dry streaks never last an entire run.
-  function combatDrop(source,hero,random=Math.random) {
+  // Balanced combat loot: dragons guarantee 1 trophy drop, elites & normal foes
+  // have tighter odds, and a per-wave cap (2 drops) prevents bag flooding.
+  const MAX_DROPS_PER_WAVE = 2;
+  function combatDrop(source,hero,random=Math.random,waveDrops=0) {
     const dragon=Object.hasOwn(trophies,source);
     const r=random();
     if(dragon){
-      const tier=['dragon','arcane','sandKing'].includes(source)?(r<.015?5:r<.08?4:r<.46?3:2):(r<.05?5:r<.28?4:3);
+      const tier=['dragon','arcane','sandKing'].includes(source)
+        ?(r<.008?5:r<.058?4:r<.38?3:2)
+        :(r<.025?5:r<.185?4:r<.70?3:2);
       if(hero)hero.lootPity=0;
       const item=stampLootRules({slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3),source},hero,random);
       return ensureAffixes(item);
     }
+    if(waveDrops>=MAX_DROPS_PER_WAVE)return null;
     const pity=hero&&Number.isInteger(hero.lootPity)?hero.lootPity:0;
     const isElite=source==='elite';
-    const chance=isElite?.20:(pity>=18?1:pity>=10?.015+(pity-9)*.03:.015);
+    const chance=isElite?.10:(pity>=35?1:pity>=22?.006+(pity-21)*.015:.006);
     if(random()>=chance){
       if(hero)hero.lootPity=pity+1;
       return null;
     }
     const tier=isElite
-      ?(r<.01?5:r<.11?3:r<.36?2:r<.70?1:0)
-      :(pity>=18?(r<.15?2:r<.55?1:0):(r<.08?2:r<.35?1:0));
+      ?(r<.004?5:r<.019?4:r<.079?3:r<.299?2:r<.649?1:0)
+      :(pity>=35?(r<.10?2:r<.45?1:0):(r<.05?2:r<.28?1:0));
     if(hero)hero.lootPity=0;
     const item=stampLootRules({slot:Math.floor(random()*slots.length),tier,element:Math.floor(random()*3)},hero,random);
     return ensureAffixes(item);
@@ -275,5 +279,5 @@ window.Equipment = (() => {
     });
     window.KnightGear?.paint(root,hero);
   }
-  return { tiers,hues,elements,sparks,slots,ARMOR_CLASS,WEAPON_RULES,armorClassFor,allowedWeaponsFor,canEquip,stampLootRules,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,combatDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,ensureAffixes,bonusLines,CAPACITY };
+  return { tiers,hues,elements,sparks,slots,ARMOR_CLASS,WEAPON_RULES,MAX_DROPS_PER_WAVE,armorClassFor,allowedWeaponsFor,canEquip,stampLootRules,power,equipped,bonus,factor,describe,kind,title,name,trophy,roll,enemyDrop,combatDrop,collect,equip,unequip,paint,resonance,procPercent,salvageQuote,ensureAffixes,bonusLines,CAPACITY };
 })();
