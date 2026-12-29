@@ -92,6 +92,7 @@ test('endless repeats bounded rosters, daily rotates and boss rush has no adds',
   assert.equal(roster('endless',105).at(-1),'ice');
   assert.notDeepEqual(roster('daily',1),roster('daily',1,1));
   assert.equal(roster('daily',3).at(-1),'ice');
+  assert.deepEqual([...roster('raid',1)],['ice','a','b','a','b']);
   assert.deepEqual([1,2,3].flatMap(w=>roster('rush',w)),['dragon','wyrm','ice']);
 });
 

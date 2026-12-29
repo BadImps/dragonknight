@@ -211,7 +211,7 @@
     world.wave = Math.max(1, Math.floor(wave));
     world.waveState = 'spawning';
     world.spawnQueue = progress().waveRoster(world.wave, world.map.enemies, world.map.boss);
-    if(world.activity==='raid')world.spawnQueue=[world.map.boss,...world.map.enemies.slice(0,3)];
+    if(world.activity==='raid')world.spawnQueue=[world.map.boss,...world.map.enemies.slice(0,3),...world.map.enemies.slice(0,3)];
     if(world.activity==='dungeon'){
       world.spawnQueue=progress().waveRoster(wave===3?5:wave+1,world.map.enemies,world.map.boss);
       for(const p of world.players.values()){p.x=(p.slot-1)*3;p.z=6;}

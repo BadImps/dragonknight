@@ -2329,7 +2329,8 @@ button.cal-cell {
 }
 .armory .arm-frame {
   display: grid !important;
-  grid-template-columns: var(--cell) minmax(130px, 1fr) var(--cell) !important;
+  grid-template-columns: var(--cell) minmax(0, 1fr) var(--cell) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
   align-items: stretch !important;
   min-height: clamp(230px, 52dvh, 360px) !important;
   max-height: calc(100dvh - 150px) !important;
@@ -2345,8 +2346,8 @@ button.cal-cell {
   justify-self: stretch !important;
   width: 100% !important;
   height: 100% !important;
-  min-height: 220px !important;
-  min-width: 120px !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
   overflow: hidden !important;
   z-index: 1 !important;
 }
@@ -2390,9 +2391,7 @@ button.cal-cell {
   .armory .arm-frame {
     min-height: clamp(190px, 56dvh, 250px) !important;
   }
-  .armory .arm-frame #modelStage {
-    min-height: 185px !important;
-  }
+
   .armory .arm-slots {
     gap: 3px !important;
     padding: 2px 0 !important;

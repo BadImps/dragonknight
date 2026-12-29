@@ -95,7 +95,7 @@ test('reinforcements keep wave openings and single final bosses intact', () => {
   const roster = ['goblin', 'soldier', 'orc', 'brute'];
   for (const wave of [1, 5, 10]) {
     const queue = Progress.waveRoster(wave, roster, 'ice');
-    assert.equal(queue.length, { 1: 7, 5: 17, 10: 13 }[wave]);
+    assert.equal(queue.length, { 1: 14, 5: 33, 10: 25 }[wave]);
     assert.equal(queue.filter(type => type === 'ice').length, wave === 1 ? 0 : 1);
     if (wave !== 1) assert.equal(queue.at(-1), 'ice');
     assert.equal(Progress.spawnInterval(wave, true), Math.max(.32, 1.22 - wave * .085));

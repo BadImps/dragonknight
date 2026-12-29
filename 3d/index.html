@@ -59,6 +59,7 @@
   .barOuter.slim { height: 5px; margin-top: 5px; border-color: rgba(255, 255, 255, .14); }
   .barOuter.ult { height: 4px; margin-top: 4px; background: rgba(255,255,255,.08); }
   #hpFill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff8a3d, #ff5f87); box-shadow: 0 0 12px rgba(255, 138, 61, .55); transition: width .15s; }
+  .barOuter.ult.up-spent { background:repeating-linear-gradient(120deg,#745841 0 4px,#2a1d1a 4px 8px); }
   #ultFill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--ult-color,#ffd36a), #fff3b0); box-shadow: 0 0 8px color-mix(in srgb, var(--ult-color,#ffd36a) 70%, transparent); transition: width .12s; }
   #xpFill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #c79bff, #8f6ad6); transition: width .15s; }
   #hpRow { display: flex; align-items: center; gap: 8px; }
@@ -900,7 +901,7 @@
 <script src="interiors.js?v=3"></script>
 <script src="render-budget.js?v=5"></script>
 <script src="creatures.js?v=2"></script>
-<script src="progression.js?v=16"></script>
+<script src="progression.js?v=17"></script>
 <script src="combat-fx.js?v=10"></script>
 <script src="preferences.js?v=5"></script>
 <script src="controls.js"></script>
@@ -914,11 +915,11 @@
 <script src="boons.js?v=1"></script>
 <script src="daily.js?v=1"></script>
 <script src="backup.js?v=1"></script>
-<script src="chronicle.js?v=7"></script>
+<script src="chronicle.js?v=8"></script>
 <script src="elite-art.js?v=2"></script>
 <script src="hazard-vfx.js?v=3"></script>
 <script src="wilds.js?v=6"></script>
-<script src="lodge.js?v=328"></script>
+<script src="lodge.js?v=329"></script>
 <script src="expeditions.js?v=309"></script>
 <script src="appearance.js?v=312"></script>
 <div hidden id="stageDock"><div id="modelStage">
@@ -926,7 +927,7 @@
   <div id="modelMessage"><span id="modelStatus"></span><button id="previewRetry" hidden>Retry</button></div>
 </div></div>
 <link rel="stylesheet" href="armory.css?v=8">
-<script src="character-preview.js?v=14"></script>
+<script src="character-preview.js?v=15"></script>
 <script src="relic-art.js?v=311"></script>
 <script src="armory.js?v=19"></script>
 <script src="atlas.js?v=310"></script>
@@ -947,7 +948,7 @@
 <script src="world-hunt.js?v=3"></script>
 <script src="hometown.js?v=314"></script>
 <script src="campaign-loot.js?v=1"></script>
-<script src="game.js?v=395"></script>
+<script src="game.js?v=398"></script>
 <script type="module" src="ui/main.js?v=318"></script>
 <script>
   // wire up DOM buttons (kept out of game.js for clarity)
@@ -1044,7 +1045,7 @@
     } catch (e) {}
   });
 </script>
-<link rel="stylesheet" href="ui/wow-theme.css?v=54">
+<link rel="stylesheet" href="ui/wow-theme.css?v=55">
 </body>
 </html>
 

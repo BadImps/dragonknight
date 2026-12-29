@@ -1168,7 +1168,10 @@ function spawnEnemy(type,warden=false) {
     e.miniboss = true;
     // Keep the worm's mouth near its combat radius while its tail trails behind.
     if(type==='desertWorm' && imported)ch.root.position.z=e.r-.49*ch.root.scale.z;
-    e.specialCd=4;
+    e.specialCd=type==='stoneTroll'?MINI_MOVES.stoneTroll.cooldown:4;
+    e.orbCd=1;
+    e.rushCd=3;
+    e.rush=null;
     e.maxHp = e.hp;
     e.attackAngle = 0;
     state.bossRef = e;
@@ -2098,7 +2101,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
       e.stagger = 0;
       e.staggered = e.boss ? 1.2 : 1.6;
       e.attackCd = Math.max(e.attackCd||0, e.staggered);
-      e.attackTime = 0; e.strikeTime = 0; e.charging = 0; e.special=null;
+      e.attackTime = 0; e.strikeTime = 0; e.charging = 0; e.special=null; e.rush=null;
       if(e.focusPhase && e.focusPhase!=='idle'){ e.focusPhase='idle'; e.beamWarned=false; }
       if(!e._staggerFloatCd || state.time>=e._staggerFloatCd){ addFloater(e.x,(e.boss?3.6:2.8),e.z,'STAGGER!', '#ffd36a', e.boss?24:20,'big'); e._staggerFloatCd = state.time + 0.8; }
       shake(e.boss?0.18:0.1);
@@ -2835,7 +2838,7 @@ function updateHeroProjectiles(p, dt) {
 }
 // Ground strikes lock their center at wind-up. Fans lock their bearings.
 const MINI_MOVES = {
-  stoneTroll: {name:'Fault Slam', color:0xffba66, range:6, radius:5.4, cooldown:7},
+  stoneTroll: {name:'Fault Slam', color:0xffba66, range:6, radius:5.4, cooldown:7, windup:3},
   fireGolemBoss: {name:'Magma Burst', color:0xff5729, range:17, shots:[-.54,-.27,0,.27,.54], speed:10, cooldown:9},
   desertWorm: {name:'Sand Eruption', color:0xffcf77, range:19, radius:3.5, target:true, cooldown:7},
   giantCrab: {name:'Tidal Crossfire', color:0x45dfed, range:16, shots:[-.38,-.14,.14,.38], speed:12, cooldown:7},
@@ -3025,6 +3028,70 @@ function spawnBossSpellFx(kind, x, z, angle, radius, color) {
   };
   requestAnimationFrame(step);
 }
+const MINI_ORBS={
+  stoneTroll:['Boulder',0xa69780],
+  desertWorm:['Mud Blast',0x98532b],
+  iceYeti:['Ice Ball',0x8be6ff],
+  darkKnightBoss:['Dark Orb',0xb05aff],
+  giantCrab:['Fireball',0xff762b],
+  fireGolemBoss:['Fireball',0xff762b]
+};
+function minibossOrb(type,color){
+  if(type==='fireGolemBoss'||type==='giantCrab')return makeFireOrb(0xfff6d0,color,0xdd2504,1);
+  const group=new THREE.Group();
+  const mud=type==='desertWorm',ice=type==='iceYeti',dark=type==='darkKnightBoss';
+  function chunk(geo,tint,glow=0){
+    const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+      color:tint,emissive:glow,flatShading:true,roughness:mud?.32:ice?.15:.88
+    }));
+    group.add(mesh);
+    return mesh;
+  }
+  if(dark){
+    chunk(new THREE.IcosahedronGeometry(.48,2),0x160728,0x1f003e);
+    for(const angle of [-.7,.7]){
+      const ring=chunk(new THREE.TorusGeometry(.52,.045,5,24),color,0x9127ff);
+      ring.rotation.x=angle;
+    }
+  }else if(ice){
+    chunk(new THREE.IcosahedronGeometry(.51,1),0xc8faff,0x14648a);
+    for(let i=0;i<6;i++){
+      const crystal=chunk(new THREE.OctahedronGeometry(.17),0xffffff,0x58bfff);
+      crystal.position.setFromSphericalCoords(.44,Math.acos((i-2.5)/3),i*2.4);
+      crystal.scale.y=1.5;
+    }
+  }else{
+    const core=chunk(new THREE.DodecahedronGeometry(.52,mud?1:0),mud?0x784022:0x837768);
+    core.scale.set(1.1,mud?.78:.93,.93);
+    for(let i=0;i<(mud?12:5);i++){
+      const r=mud?.07+(i%4)*.035:.18+i*.022;
+      const piece=chunk(new THREE.IcosahedronGeometry(r,mud?1:0),i%2?color:mud?0x512813:0x5b5149);
+      piece.position.setFromSphericalCoords(mud?.49+i*.022:.36,Math.acos(1-2*(i+.5)/(mud?12:5)),i*2.4);
+    }
+  }
+  return group;
+}
+function advanceMiniRush(e,dt,visible){
+  const rush=e.rush;
+  e.attackTime=.15;
+  if(!visible){e.rush=null;return;}
+  rush.delay-=dt;
+  if(rush.delay>0)return;
+  if(!rush.started){
+    rush.started=true;
+    if(e.mixer)playAction(e.char,e.anim.run,{fade:.07,speed:1.8});
+  }
+  const step=Math.min(rush.left,dt*(e.timedRage?27:22));
+  const x=e.x,z=e.z;
+  currentMap.navigation.move(e,Math.sin(e.attackAngle)*step,Math.cos(e.attackAngle)*step);
+  rush.left-=step;
+  const hit=Math.hypot(player.x-e.x,player.z-e.z)<=e.r+player.r+.2;
+  if(hit||rush.left<=0||Math.hypot(e.x-x,e.z-z)<step*.4){
+    e.rush=null;
+    e.attackTime=.38;
+    if(hit&&currentMap.navigation.clear(e,player))damagePlayer(e.damage);
+  }
+}
 function releaseSpecial(e){
   const move=e.special;
   if(move.radius){
@@ -3041,13 +3108,13 @@ function releaseSpecial(e){
     shake(.25);
     return;
   }
-  if (e.type === 'fireGolemBoss' || e.type === 'giantCrab' || e.type === 'iceYeti') {
+  if (!move.ball && (e.type === 'fireGolemBoss' || e.type === 'giantCrab' || e.type === 'iceYeti')) {
     spawnBossSpellFx(e.type, e.x, e.z, e.attackAngle, 5.5, move.color);
   }
   for(const offset of move.shots){
     const angle=e.attackAngle+offset,dx=Math.sin(angle),dz=Math.cos(angle);
     const speed=move.speed*(e.timedRage?1.25:1);
-    const mesh=e.type==='iceYeti'?makeIceShardCluster(.87):
+    const mesh=move.ball?minibossOrb(e.type,move.color):e.type==='iceYeti'?makeIceShardCluster(.87):
       makeFireOrb(0xffffff,move.color,e.type==='giantCrab'?0x275bca:0xe62803,.85);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx,0,dz));
     mesh.position.set(e.x,1.35,e.z);scene.add(mesh);
@@ -3058,7 +3125,11 @@ function releaseSpecial(e){
 }
 function updateMiniboss(e,dt,d,ang,visible){
   const rate=e.timedRage?1.30:1;
-  e.specialCd-=dt*rate;
+  // Fault Slam keeps its full warning and cooldown even during enrage.
+  e.specialCd-=dt*(e.type==='stoneTroll'?1:rate);
+  e.orbCd-=dt*rate;
+  e.rushCd-=dt*rate;
+  if(e.rush){advanceMiniRush(e,dt,visible);return;}
   e.attackCd-=dt*rate;
   e.attackTime=Math.max(0,e.attackTime-dt);
   if(e.strikeTime>0){
@@ -3073,18 +3144,38 @@ function updateMiniboss(e,dt,d,ang,visible){
   if(!visible || e.attackCd>0)return;
   const move=MINI_MOVES[e.type];
   const casting=e.specialCd<=0 && d<=move.range;
-  if(!casting && d>=e.r+player.r+.65)return;
+  const reach=e.r+player.r;
+  if(!casting && e.rushCd<=0 && d>reach+1 && d<=16){
+    // Commit to a heading so a sidestep during the warning evades the dash.
+    e.rush={delay:.55/rate,left:Math.min(13,d+.5)};
+    e.attackAngle=ang;
+    e.attackTime=.6;
+    e.rushCd=8;
+    e.attackCd=1.5;
+    addFloater(e.x,3.9,e.z,'Dash!','#ff9659',19);
+    AudioSys.bossWarn();
+    return;
+  }
+  const shooting=!casting&&e.orbCd<=0&&d<=24&&d>reach+.35;
+  if(!shooting&&!casting&&d>=reach+.65)return;
   const name=casting?'Ultimate Strike':'Strike';
   const length=e.char.actions?.[name]?.getClip().duration || (casting?2:.9);
-  const duration=(casting?Math.max(1.65,length):.85)/(e.timedRage?1.25:1);
+  // The impact pose is 61% of the way through the ultimate clip.
+  const windup=casting?move.windup:undefined;
+  const duration=windup ? windup/.61 : (casting?Math.max(1.65,length):.85)/(e.timedRage?1.25:1);
   e.attackAngle=ang;
   e.attackTime=duration;
-  e.strikeTime=e.windup=duration*(casting?.61:.46);
+  e.strikeTime=e.windup=windup??(duration*(casting?.61:.46));
   e.attackCd=casting?2.8:1.32;
-  if(casting){
+  if(shooting){
+    const [label,color]=MINI_ORBS[e.type];
+    e.special={ball:true,shots:[0],speed:12,range:24,color};
+    e.orbCd=5;
+    addFloater(e.x,3.9,e.z,label,'#ffdc89',17);
+  }else if(casting){
     const center=move.target?player:e;
     e.special={...move,x:center.x,z:center.z};
-    e.specialCd=move.cooldown;
+    e.specialCd=move.cooldown+(windup||0);
     addFloater(e.x,3.9,e.z,move.name,'#ffdc89',19);
     AudioSys.bossWarn();
   }

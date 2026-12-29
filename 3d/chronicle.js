@@ -85,7 +85,7 @@ window.Chronicle=(()=>{
   const stage=w=>1+(w-1)%10;
   function roster(mode,w,types,boss,date,normal,miniboss=null){
     if(mode==='rush')return [['dragon','wyrm','ice'][w-1]];
-    if(mode==='raid')return [boss,...types.slice(0,2)];
+    if(mode==='raid')return [boss,...types.slice(0,2),...types.slice(0,2)];
     if(mode==='daily'){
       const offset=(date+w)%types.length;
       return normal([2,4,5][w-1],types.slice(offset).concat(types.slice(0,offset)),boss,miniboss);

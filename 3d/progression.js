@@ -134,6 +134,9 @@
     const count = queue.length - Number(wave === 5 || wave === 10);
     const extra = Math.ceil(count * 1.25);
     for (let i = 0; i < extra; i++) queue.splice(count + i, 0, queue[Math.floor((i + .5) * count / extra)]);
+    // Double the reinforced ranks without duplicating the final boss.
+    const ordinary=count+extra;
+    queue.splice(ordinary,0,...queue.slice(0,ordinary));
     return queue;
   }
   function spawnInterval(wave, opening) {

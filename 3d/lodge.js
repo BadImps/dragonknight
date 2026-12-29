@@ -3,7 +3,7 @@ const Lodge=(()=>{
   const C=Chronicle;
   const ultId=()=>({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
   const activeSpec=()=>C.specOf(state.hero||ultId());
-  const canUseUltimate=()=>!!state.hero&&C.hasUltimate(state.hero,Warband.rank(state.hero.xp).level);
+  const canUseUltimate=()=>state.upSpentWave!==state.wave&&!!state.hero&&C.hasUltimate(state.hero,Warband.rank(state.hero.xp).level);
   const path=()=>C.classes[state.hero?.loadout||getLoadout().id]||C.classes.classic;
   const ultColor=()=>activeSpec().color||'#ffd36a';
   const say=(text,color='#ffda85')=>addFloater(player.x,3,player.z,text,color,17);
@@ -20,6 +20,7 @@ const Lodge=(()=>{
   }
   function reset(){
     state.build=null;
+    state.upSpentWave=null;
     state.charge=0;
     state.day=C.day();
     state.counter=0;
@@ -33,7 +34,10 @@ const Lodge=(()=>{
     document.documentElement.style.setProperty('--ult-color', color);
     const ready = canUseUltimate() && state.charge>=100 && !state.town && state.screen==='play' && !interior.active && !state.intro;
     const pct = canUseUltimate()?clamp(state.charge||0,0,100):0;
-    if(fill) fill.style.width = pct + '%';
+    if(fill){
+      fill.style.width = pct + '%';
+      fill.parentElement?.classList.toggle('up-spent',state.upSpentWave===state.wave);
+    }
     if(guardBtn){
       guardBtn.classList.toggle('ult-ready', !!ready);
       if(ready){
@@ -378,7 +382,10 @@ const Lodge=(()=>{
     if(!canUseUltimate())return;
     if(state.town||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
     const spec=activeSpec(), specId=spec.id;
+    // Lock before applying damage: hits from the Ultra also award charge.
+    state.upSpentWave=state.wave;
     state.charge=0;
+    hud();
     const cx = player.x, cz = player.z;
     const radius={paladin:16,darkknight:16,warlord:18,berserker:18,nightblade:18,venomblade:19,beastmaster:26,sharpshooter:28,archmage:22,pyromancer:22}[specId]||16;
     const targets=enemies.filter(e=>!e.dead&&Math.hypot(e.x-cx,e.z-cz)<radius);

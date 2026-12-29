@@ -108,10 +108,21 @@ window.CharacterPreview = (() => {
           uniformMap = Toon.blackUniform(o.material.map);
       });
     }
-    const bounds = new THREE.Box3().setFromObject(root);
+    // Frame the wearer rather than the weapon, cloak or hidden helmet.
+    const inspecting=!!host.closest('.arm-frame');
+    function bodyBounds(){
+      const box=new THREE.Box3();
+      if(inspecting)root.traverse(o=>{
+        if(o.isMesh&&/_(Body|Head|Head_Hooded|LegLeft|LegRight)$/.test(o.name))
+          box.union(new THREE.Box3().setFromObject(o));
+      });
+      return box.isEmpty()?box.setFromObject(root):box;
+    }
+    const bounds = bodyBounds();
     const height = Math.max(0.01, bounds.max.y - bounds.min.y);
     root.scale.setScalar(2.5 / height);
-    const fitted = new THREE.Box3().setFromObject(root);
+    root.updateMatrixWorld(true);
+    const fitted = bodyBounds();
     const center = fitted.getCenter(new THREE.Vector3());
     root.position.set(-center.x, -fitted.min.y, -center.z);
     const materials = new Set();
@@ -168,7 +179,7 @@ window.CharacterPreview = (() => {
     const skins = new Set();
     root.traverse(o => { if (o.isSkinnedMesh) skins.add(o.skeleton); });
     return {
-      root, mixer, width: fitted.max.x - fitted.min.x,
+      root, mixer, width: inspecting?2.1:fitted.max.x - fitted.min.x,
       dispose() {
         window.KnightGear?.release(root);
         portrait?.geometry.dispose();
@@ -187,6 +198,9 @@ window.CharacterPreview = (() => {
     if (!renderer || !host.clientWidth || !host.clientHeight || contextLost) return;
     const width = host.clientWidth, height = host.clientHeight;
     const aspect = width / height;
+    const inspect=host.closest('.arm-frame');
+    camera.position.set(2.4,inspect?2.25:2.25+(camera.zoom-1)*.72,7);
+    camera.lookAt(0,1.25,0);
     const verticalSpan = Math.max(3.25, (modelWidth + 0.4) / aspect);
     camera.left = -verticalSpan * aspect / 2;
     camera.right = verticalSpan * aspect / 2;
@@ -281,6 +295,7 @@ window.CharacterPreview = (() => {
       const next = makeInstance(gltf, spec, donor);
       if (active) active.dispose();
       active = next;
+      if(host.closest('.arm-frame'))camera.zoom=1;
       active.root.rotation.y = turn;
       scene.add(active.root);
       modelWidth = next.width;
@@ -320,7 +335,6 @@ window.CharacterPreview = (() => {
   function zoom(step) {
     if (!camera) return;
     camera.zoom = Math.max(.75, Math.min(1.8, camera.zoom + step));
-    camera.position.y = 2.25 + (camera.zoom - 1) * .72;
     resize();
   }
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(-Math.sign(e.deltaY) * .15); }, {passive:false});
