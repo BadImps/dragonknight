@@ -3,9 +3,65 @@ window.UpdatePage=(()=>{
   const repo='BadImps/dragonknight';
   const website='https://github.com/'+repo+'/releases/latest';
   const cache='dk3_public_release_notes_v1';
+  function stable(rows){
+      return rows.filter(r=>r&&!r.draft&&!r.prerelease&&/^v?\d+\.\d+\.\d+$/.test(r.tag_name))
+        .sort((a,b)=>String(b.published_at).localeCompare(String(a.published_at)))
+        .map(({tag_name,published_at,body})=>({tag_name,published_at,body}));
+    }
+
+  const bridge=window.DragonknightNative;
+  let pending,lastChecked=0;
+  function newer(tag,installed){
+    if(!/^v?\d+\.\d+\.\d+$/.test(installed))return false;
+    const remote=tag.replace(/^v/,'').split('.').map(Number);
+    const local=installed.replace(/^v/,'').split('.').map(Number);
+    return remote.some((value,i)=>value>local[i]&&remote.slice(0,i).every((v,j)=>v===local[j]));
+  }
+  function notify(ready){
+    document.documentElement.classList.toggle('dk-update-ready',ready);
+    document.getElementById('btn-options')?.setAttribute('aria-label',ready?'Settings, update available':'Settings');
+  }
+  async function readReleases(){
+    const request=new AbortController();
+    const timeout=setTimeout(()=>request.abort(),12000);
+    try{
+      const response=await fetch(bridge?.installedVersion?'release-history.json':
+        'https://api.github.com/repos/'+repo+'/releases?per_page=30',
+        {signal:request.signal,cache:'no-store',credentials:'omit'});
+      if(!response.ok)throw Error('GitHub unavailable');
+      const data=await response.json(),rows=stable(data);
+      if(!rows.length)throw Error('No releases');
+      const tag=rows[0].tag_name;
+      const release=data.find(r=>r.tag_name===tag&&!r.draft&&!r.prerelease);
+      const installed=bridge?.installedVersion?.()?.split('|')[0];
+      const available=newer(tag,installed);
+      // Match the APK names and digest required by Android Updater.github.
+      const ready=!!(available&&bridge?.checkForUpdates&&release.assets?.some(asset=>
+        (asset.name==='Dragonknight-'+tag+'.apk'||asset.name==='dragonknight-android-release.apk')&&
+        /^sha256:[a-f0-9]{64}$/i.test(asset.digest)&&asset.browser_download_url));
+      notify(ready);
+      try{localStorage.setItem(cache,JSON.stringify(rows))}catch{}
+      const message=ready?'Update available · '+tag:!installed?'Latest release · '+tag:
+        available?'Android download unavailable · '+tag:'Your game is up to date.';
+      return {rows,ready,message};
+    }catch(error){
+      notify(false);
+      throw error;
+    }finally{clearTimeout(timeout)}
+  }
+  function lookup(){
+    if(!pending)pending=readReleases().finally(()=>{pending=null;lastChecked=Date.now()});
+    return pending;
+  }
+  if(bridge?.installedVersion&&bridge?.checkForUpdates){
+    const poll=()=>{if(!document.hidden)lookup().catch(()=>{})};
+    window.addEventListener('load',poll);
+    window.addEventListener('online',poll);
+    document.addEventListener('visibilitychange',()=>{if(Date.now()-lastChecked>300000)poll()});
+  }
   function open(check){
     if(document.getElementById('dk-updates'))return;
-    const bridge=window.DragonknightNative;
+
     const dialog=document.createElement('dialog');
     dialog.id='dk-updates';
     dialog.setAttribute('aria-labelledby','dk-update-heading');
@@ -21,7 +77,7 @@ window.UpdatePage=(()=>{
         <aside>
           <h3>Current version</h3><strong class="update-version"></strong><small class="update-build"></small>
           <p role="status"></p>
-          <button class="update-check">Check via GitHub</button>
+          <button class="update-check" disabled>Update Now</button>
           <button class="update-site">Go to website ↗</button>
           <small>Download the APK manually from GitHub.</small>
         </aside>
@@ -32,7 +88,7 @@ window.UpdatePage=(()=>{
     const [version,build]=(bridge?.installedVersion?.()||'').split('|');
     find('.update-version').textContent=version?'v'+version:bridge?'Unavailable':'Browser preview';
     find('.update-build').textContent=build?'Build '+build:'';
-    let releases=[],index=0,request;
+    let releases=[],index=0;
     function show(i){
       index=i;
       const entry=releases[index];
@@ -69,41 +125,24 @@ window.UpdatePage=(()=>{
       if(bridge?.openReleaseWebsite)bridge.openReleaseWebsite();
       else window.open(website,'_blank','noopener,noreferrer');
     };
-    function stable(rows){
-      return rows.filter(r=>r&&!r.draft&&!r.prerelease&&/^v?\d+\.\d+\.\d+$/.test(r.tag_name))
-        .sort((a,b)=>String(b.published_at).localeCompare(String(a.published_at)))
-        .map(({tag_name,published_at,body})=>({tag_name,published_at,body}));
-    }
     async function refresh(){
-      checkBtn.disabled=!check;
+      checkBtn.disabled=true;
       status.textContent='Checking GitHub…';
-      request=new AbortController();
-      const timeout=setTimeout(()=>request.abort(),12000);
       try{
-        const response=await fetch(bridge?.installedVersion?'release-history.json':
-          'https://api.github.com/repos/'+repo+'/releases?per_page=30',
-          {signal:request.signal,cache:'no-store',credentials:'omit'});
-        if(!response.ok)throw Error('GitHub unavailable');
-        const rows=stable(await response.json());
-        if(!rows.length)throw Error('No releases');
+        const result=await lookup();
+        if(!dialog.open)return;
         const selected=index?releases[index]?.tag_name:null;
-        releases=rows;
-        show(Math.max(0,rows.findIndex(r=>r.tag_name===selected)));
-        status.textContent='Latest release · '+rows[0].tag_name;
-        try{localStorage.setItem(cache,JSON.stringify(rows))}catch{}
+        releases=result.rows;
+        show(Math.max(0,releases.findIndex(r=>r.tag_name===selected)));
+        checkBtn.disabled=!(check&&result.ready);
+        status.textContent=result.message;
       }catch{
         if(!releases.length)notes.textContent='Notes unavailable. Check your connection and try again.';
-        status.textContent=releases.length?'Offline · Saved notes':'Could not reach GitHub.';
-      }finally{
-        clearTimeout(timeout);
-        checkBtn.disabled=false;
+        status.textContent='Could not check for updates. Reconnect and reopen this page.';
       }
     }
-    checkBtn.onclick=()=>{
-      if(check)check();
-      else refresh();
-    };
-    dialog.onclose=()=>{request?.abort();dialog.remove()};
+    checkBtn.onclick=()=>{if(!checkBtn.disabled)check()};
+    dialog.onclose=()=>dialog.remove();
     document.body.append(dialog);
     dialog.showModal();
     try{releases=stable(JSON.parse(localStorage.getItem(cache)||'[]'))}catch{}

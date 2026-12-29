@@ -1,5 +1,6 @@
 'use strict';
 window.Armory = (() => {
+  const portraits=document.currentScript?.src.replace(/[^/]+$/, '') || '';
   const gear=Equipment;
   const effects=['Adds 6 fire damage.','Chills the target for 1.6 seconds.','Adds 3 damage and 60% more knockback.'];
   const slotOrder=[3,1,6,4,5,7,2,0];
@@ -37,8 +38,14 @@ window.Armory = (() => {
     if(options.readOnly)sheet.classList.add('read-only');
     const left=node(sheet,'div','arm-hero');
     const rank=Warband.rank(hero.xp);
-    node(left,'strong','arm-name',hero.name);
-    node(left,'div','arm-sub',`Level ${rank.level} ${spec.className} · ${rank.xp} / ${rank.xpNext} XP`);
+    const identity=node(left,'div','arm-identity');
+    const crest=node(identity,'img','arm-crest');
+    const role=({classic:'knight',auric:'reaver',auricf:'rogue',scout:'archer',sentinel:'mage'})[hero.loadout] || spec.className?.toLowerCase() || 'knight';
+    crest.src=portraits+'portraits/classes/'+role+'.webp';
+    crest.alt='';
+    const title=node(identity,'div','arm-identity-text');
+    node(title,'strong','arm-name',hero.name);
+    node(title,'div','arm-sub',`Level ${rank.level} ${spec.className || role[0].toUpperCase()+role.slice(1)} · ${rank.xp} / ${rank.xpNext} XP`);
     const frame=node(left,'div','arm-frame');
     const first=node(frame,'div','arm-slots');
     frame.append(stage);
@@ -86,7 +93,16 @@ window.Armory = (() => {
     detail.hidden=true;detail.setAttribute('aria-live','polite');
     const menu=node(dialog,'div','arm-menu');
     menu.hidden=true;menu.setAttribute('role','menu');menu.setAttribute('aria-label','Item actions');
-    const sorted=()=>bag.filter(i=>!i.worn).slice().reverse(); // most recently added first
+    const improves=item=>gear.power(item)>gear.bonus(hero,item.slot);
+    function sorted(){
+      // Preserve newest-first order within each group without moving saved items.
+      const upgrades=[],others=[];
+      for(let i=bag.length-1;i>=0;i--){
+        const item=bag[i];
+        if(!item.worn)(improves(item)?upgrades:others).push(item);
+      }
+      return upgrades.concat(others);
+    }
     let selected=sorted()[0]||gear.equipped(hero,0)||bag[0];
     let empty=0, anchor=null, menuAnchor=null;
     function syncPressed(){
@@ -281,7 +297,7 @@ window.Armory = (() => {
       if(!item)el.classList.add('vacant');
       el.append(art);
       node(el,'small','arm-tile-name',item?shortName(hero,item):gear.slots[slot]);
-      if(parent===grid&&item&&gear.power(item)>gear.bonus(hero,slot))node(el,'b','arm-up','▲');
+      if(parent===grid&&item&&improves(item))node(el,'b','arm-up','▲');
       if(parent===grid && item && newIds.has(item)) node(el,'i','inv-new-dot arm-new-dot','');
       if(parent===grid && item && selectMode){
         el.classList.add('selectable');
@@ -414,7 +430,9 @@ window.Armory = (() => {
         const type=(slotNamesList[item.slot]||'').toLowerCase();
         return name.includes(q) || type.includes(q);
       });
-      heading.textContent=options.readOnly?'Equipped gear':`Backpack · ${spareAll.length} spare · ${bag.length}/${gear.CAPACITY} total`;
+      heading.replaceChildren();
+      node(heading,'strong','',options.readOnly?'Equipped gear':'Backpack');
+      if(!options.readOnly)node(heading,'span','arm-capacity',`${spareAll.length} spare · ${bag.length} / ${gear.CAPACITY}`);
       if(!options.readOnly){
         for(const item of spare)tile(grid,item.slot,item);
         if(!spare.length)node(grid,'span','arm-empty', spareAll.length ? 'No items match your search/filter.' : 'No spare gear. Tap a slot to inspect it.');
@@ -441,7 +459,13 @@ window.Armory = (() => {
     draw();
     CharacterPreview.select({...spec,loadout:hero.loadout,look:hero.look,bag,name:hero.name});
     CharacterPreview.setPaused(false);
+    function realign(){
+      if(!detail.hidden)place(anchor);
+      if(!menu.hidden)hideMenu();
+    }
+    window.addEventListener?.('resize',realign);
     function release(){
+      window.removeEventListener?.('resize',realign);
       dialog.removeEventListener('close',release);
       hideMenu();hideDetail();menu.remove();detail.remove();bulkBar.remove();
       home.insertBefore(stage,next);

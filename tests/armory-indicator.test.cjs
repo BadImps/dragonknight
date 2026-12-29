@@ -117,6 +117,8 @@ test('selecting an unseen item in Armory decrements unseenGear, clears its dot, 
     xp: 0,
     unseenGear: 2,
     bag: [
+      { slot: 0, tier: 2, element: 0, worn: true },
+      { slot: 0, tier: 4, element: 0, worn: false },
       { slot: 0, tier: 1, element: 0, worn: false },
       { slot: 1, tier: 2, element: 1, worn: false },
     ],
@@ -126,6 +128,12 @@ test('selecting an unseen item in Armory decrements unseenGear, clears its dot, 
     onChange() {},
     onSeen(count) { seenEvents.push(count); },
   });
+
+  const grid = findAll(body, '.arm-grid')[0];
+  const items = findAll(grid, '.arm-tile');
+  assert.deepEqual(items.map(t => t.item), [hero.bag[3], hero.bag[1], hero.bag[2]],
+    'newest upgrades first, then downgrades, without changing the saved order');
+  assert.deepEqual(items.map(t => findAll(t, '.arm-up').length), [1, 1, 0]);
 
   const dotsBefore = findAll(body, '.arm-new-dot');
   assert.equal(dotsBefore.length, 2, 'two unseen items should show dots');

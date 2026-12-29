@@ -37,3 +37,15 @@
   #dk-updates .update-version{font-size:16px}
   #dk-updates p{margin:0}
 }
+
+/* Keep update alerts visible when Settings is rebuilt. */
+.dk-update-ready :is(#btn-options,.settings-updates,#checkUpdatesBtn,#optionsBtn){position:relative}
+.dk-update-ready :is(#btn-options,.settings-updates,#checkUpdatesBtn,#optionsBtn)::after{
+  content:"!";display:inline-grid;place-items:center;box-sizing:border-box;
+  width:17px;height:17px;margin-left:7px;vertical-align:middle;border-radius:50%;
+  border:1px solid #ffda84;background:radial-gradient(at 40% 20%,#ff6444,#a11009 70%);
+  color:#fff6ce;font:900 13px/1 system-ui;box-shadow:0 1px 4px #170700;
+  pointer-events:none;z-index:3;
+}
+.dk-update-ready #btn-options::after{position:absolute;top:0;right:0;margin:0}
+#dk-updates .update-check:disabled{filter:grayscale(1);opacity:.55!important;cursor:default}

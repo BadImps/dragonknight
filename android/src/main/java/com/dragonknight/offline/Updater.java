@@ -1,10 +1,6 @@
 package com.dragonknight.offline;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -15,12 +11,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.view.Gravity;
-import android.view.Window;
-import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -78,7 +68,7 @@ final class Updater {
             android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         field.setSaveEnabled(false);
         field.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-        new AlertDialog.Builder(activity).setTitle("Private GitHub release")
+        new UpdatePanel(activity, "Private GitHub release")
             .setMessage("Use a token with read access to repository contents for " + REPO +
                 ". It is used for this update only. You can also open GitHub in your browser.")
             .setView(field).setNegativeButton("Cancel", null)
@@ -128,19 +118,16 @@ final class Updater {
                     if (!digest.matches("sha256:[0-9a-fA-F]{64}")) throw new IOException("Missing APK checksum");
                     String address = asset.getString("browser_download_url");
                     activity.runOnUiThread(() -> {
-                        AlertDialog prompt = new AlertDialog.Builder(activity)
-                            .setTitle("Update available · v" + version)
-                            .setMessage("Current version v" + installed + "\nAvailable version v" + version + "\n\nDownload and install this update?")
+                        new UpdatePanel(activity, "Update available · v" + version)
+                            .setMessage("Current version v" + installed + "\nAvailable version v" + version + "\n\nDownload this update?")
                             .setNegativeButton("Later", null)
                             .setPositiveButton("Download", (d,w) -> download(activity,address,digest.substring(7),version,token.isEmpty()?null:token))
-                            .create();
-                        prompt.show();
-                        styleDialog(prompt);
+                            .show();
                     });
                     return;
                 }
                 throw new IOException("No production APK attached to " + tag);
-            } catch (Exception e) { toast(activity, "GitHub update failed: " + e.getMessage()); }
+            } catch (Exception e) { activity.runOnUiThread(() -> new UpdatePanel(activity, "Update unavailable").setMessage(e.getMessage()).setPositiveButton("Close", null).show()); }
         }).start();
     }
 
@@ -181,9 +168,8 @@ final class Updater {
                     return;
                 }
                 String apkUrl = new URL(new URL(manifestUrl), apk).toString();
-                main.post(() -> new AlertDialog.Builder(activity)
-                    .setTitle("Update available")
-                    .setMessage("Dragonknight v" + remoteName + " is ready. Download and install it now?")
+                main.post(() -> new UpdatePanel(activity, "Update available")
+                    .setMessage("Dragonknight v" + remoteName + " is ready. Download it now?")
                     .setPositiveButton("Download", (dialog, which) -> download(activity, apkUrl, sha256, remoteName, null))
                     .setNegativeButton("Later", null)
                     .show());
@@ -195,31 +181,9 @@ final class Updater {
 
     private static void download(Activity activity, String apkUrl, String sha256, String versionName, String token) {
         final Handler main = new Handler(Looper.getMainLooper());
-        final ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setProgressTintList(ColorStateList.valueOf(0xffffd795));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0xff544255));
-        LinearLayout content = new LinearLayout(activity);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(activity,22),dp(activity,20),dp(activity,22),dp(activity,18));
-        TextView title = new TextView(activity);
-        title.setText("Updating Dragonknight · v" + versionName);
-        title.setTextColor(0xffffdc9c);
-        title.setTextSize(20);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setTypeface(null,android.graphics.Typeface.BOLD);
-        TextView message = new TextView(activity);
-        message.setText("Downloading your update. Keep Dragonknight open until it finishes.");
-        message.setTextColor(0xffffefd6);
-        message.setTextSize(14);
-        message.setPadding(0,dp(activity,8),0,dp(activity,16));
-        content.addView(title,new LinearLayout.LayoutParams(-1,-2));
-        content.addView(message,new LinearLayout.LayoutParams(-1,-2));
-        content.addView(bar,new LinearLayout.LayoutParams(-1,dp(activity,8)));
-        final AlertDialog dialog = new AlertDialog.Builder(activity)
-            .setView(content).setCancelable(false).create();
-        dialog.show();
-        styleDialog(dialog);
+        UpdatePanel dialog = new UpdatePanel(activity, "Downloading v" + versionName)
+            .setMessage("Keep Dragonknight open while the update downloads.");
+        dialog.startDownload();
         new Thread(() -> {
             File target = new File(activity.getCacheDir(), UpdateProvider.APK_NAME);
             try {
@@ -255,48 +219,33 @@ final class Updater {
                             if (percent != lastPercent) {
                                 lastPercent = percent;
                                 final int value = percent;
-                                main.post(() -> bar.setProgress(value));
+                                main.post(() -> dialog.progress(value));
                             }
                         }
                     }
                 } finally {
                     connection.disconnect();
                 }
+                main.post(dialog::verifying);
                 if (!sha256.isEmpty() && !sha256.equalsIgnoreCase(sha256(target))) {
                     throw new IOException("Downloaded APK failed its checksum");
                 }
-                main.post(() -> { dialog.dismiss(); install(activity, target); });
+                main.post(() -> {
+                    dialog.dismiss();
+                    new UpdatePanel(activity, "Ready to install")
+                        .setMessage("Dragonknight v" + versionName + " has downloaded. Confirm the update in the Android installer.")
+                        .setNegativeButton("Later", null)
+                        .setPositiveButton("Install Now", (d,w) -> install(activity,target))
+                        .show();
+                });
             } catch (Exception error) {
                 main.post(() -> {
                     dialog.dismiss();
-                    toast(activity, "Update failed: " + error.getMessage());
+                    new UpdatePanel(activity, "Download failed")
+                        .setMessage(error.getMessage()).setPositiveButton("Close", null).show();
                 });
             }
         }).start();
-    }
-
-    private static int dp(Context context,int value) {
-        return Math.round(value*context.getResources().getDisplayMetrics().density);
-    }
-
-    private static void styleDialog(AlertDialog dialog) {
-        Window window=dialog.getWindow();
-        if(window==null)return;
-        android.widget.TextView message=dialog.findViewById(android.R.id.message);
-        if(message!=null)message.setTextColor(0xffffefd6);
-        for(int id:new int[]{-1,-2,-3}){
-            android.widget.Button button=dialog.getButton(id);
-            if(button!=null)button.setTextColor(0xffffd795);
-        }
-        GradientDrawable background=new GradientDrawable();
-        background.setColor(0xff211827);
-        background.setCornerRadius(dp(dialog.getContext(),18));
-        background.setStroke(dp(dialog.getContext(),1),0xffd4aa64);
-        window.setBackgroundDrawable(background);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        WindowManager.LayoutParams attributes=window.getAttributes();
-        attributes.dimAmount=.62f;
-        window.setAttributes(attributes);
     }
 
     private static void install(Activity activity, File apk) {
@@ -314,8 +263,7 @@ final class Updater {
             return;
         }
         if (Build.VERSION.SDK_INT >= 26 && !packages.canRequestPackageInstalls()) {
-            new AlertDialog.Builder(activity)
-                .setTitle("Allow installs")
+            new UpdatePanel(activity, "Allow installs")
                 .setMessage("Android needs permission to install this update. Enable \"Install unknown apps\" for Dragonknight, then try again.")
                 .setPositiveButton("Open settings", (dialog, which) -> activity.startActivity(
                     new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -336,7 +284,7 @@ final class Updater {
             activity.startActivity(intent);
             toast(activity, "Confirm the update in the installer");
         } catch (Exception error) {
-            toast(activity, "Install failed: " + error.getMessage());
+            new UpdatePanel(activity, "Installation failed").setMessage(error.getMessage()).setPositiveButton("Close", null).show();
         }
     }
 
@@ -376,8 +324,7 @@ final class Updater {
     }
 
     private static void showSignerMismatch(Activity activity) {
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-            .setTitle("Fresh install required")
+        new UpdatePanel(activity, "Fresh install required")
             .setMessage("This update was signed with a different key than the installed Dragonknight app, so Android cannot install it in place.\n\n"
                 + "Uninstall Dragonknight once, then install the latest APK from the release page. Future updates will install normally. Uninstalling clears local progress.")
             .setPositiveButton("Release page", (d, w) -> activity.startActivity(
@@ -386,9 +333,7 @@ final class Updater {
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + activity.getPackageName()))))
             .setNegativeButton("Cancel", null)
-            .create();
-        dialog.show();
-        styleDialog(dialog);
+            .show();
     }
 
     private static String readText(String address, int limit) throws IOException {

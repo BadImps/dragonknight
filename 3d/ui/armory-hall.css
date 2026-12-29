@@ -1,0 +1,96 @@
+/* Shared by the lobby, saved heroes and field journal. */
+dialog:is(#infoDialog,#journal,.home-dialog).inspecting[open] {
+  --rail:clamp(40px,7dvh,54px);
+  --gap:clamp(5px,1.5vmin,12px);
+  display:grid!important;grid-template-rows:auto minmax(0,1fr);
+  width:min(1080px,98vw)!important;height:min(780px,98dvh)!important;
+  max-width:none!important;max-height:none!important;padding:var(--gap)!important;
+  overflow:hidden!important;box-sizing:border-box;
+}
+dialog.inspecting:is(#journal,#infoDialog,.home-dialog) {
+  & :is(.home-heading,.modal-head,#journalTitle) {
+    margin:0!important;padding:0 0 var(--gap)!important;border:0!important;background:none!important;
+    position:relative;display:flex;align-items:center;
+  }
+  & :is(.home-heading,.modal-head) h2, & #journalTitle {
+    flex:1;display:flex;align-items:center;justify-content:center;gap:12px;
+    text-align:center;font:700 clamp(16px,3.8vmin,24px) Georgia,serif!important;
+    letter-spacing:.09em;text-transform:uppercase;color:#ffdc91!important;
+    margin:0!important;min-height:32px;
+    &::before,&::after {content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#ba8645)}
+    &::after {transform:scaleX(-1)}
+  }
+  & :is(.home-heading,.modal-head) h2 {padding:0 40px!important}
+  & :is(.home-heading,.modal-head) button:not(.arm-back) {
+    position:absolute!important;right:0!important;top:0!important;margin:0!important;
+    width:32px!important;height:32px!important;min-height:0!important;padding:0!important;
+  }
+  & .arm-back {left:12px;right:auto;top:10px;z-index:5}
+  & :is(.home-body,#infoBody,#journalBody), & .armory {
+    width:100%!important;height:100%!important;min-height:0!important;min-width:0;
+    max-height:none!important;margin:0!important;padding:0!important;
+    background:none!important;box-shadow:none!important;border:0!important;overflow:hidden!important;border-radius:0!important;
+  }
+  & :is(.home-body,#infoBody,#journalBody){display:block!important}
+  & .armory {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:var(--gap)!important}
+  & :is(.arm-hero,.arm-pack) {
+    display:grid;grid-template-rows:var(--rail) minmax(0,1fr) auto;min-height:0;
+    border:1px solid #a97b3d;border-radius:5px;overflow:hidden;
+    background:#19110d url(wow/wow-panel.webp) center/256px;
+    box-shadow:inset 0 0 0 3px #160e08,inset 0 0 20px #080505;
+  }
+  & .arm-pack {grid-template-rows:var(--rail) auto minmax(0,1fr) auto}
+  & :is(.arm-identity,.arm-head) {
+    display:flex;align-items:center;justify-content:center;gap:9px;padding:0 10px;margin:0;
+    background:linear-gradient(#754a2026,#150c07aa),url(wow/wow-tile-surface.webp) center/250px;
+    box-shadow:inset 0 1px #e2ae6255;border-bottom:1px solid #946931;
+  }
+  & .arm-head {justify-content:space-between}
+  & .arm-identity-text {min-width:0;text-align:left}
+  & .arm-crest {height:80%;aspect-ratio:1;border-radius:50%;border:1px solid #d9a755;box-shadow:0 0 0 2px #190e06}
+  & :is(.arm-name,.arm-head strong) {font:700 clamp(15px,3vmin,20px) Georgia,serif!important;color:#ffda8b!important;text-shadow:0 2px 3px black;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  & :is(.arm-sub,.arm-capacity) {margin:0;color:#e3cba6;font:600 clamp(11px,2vmin,13px)/1.25 LobbyUI,sans-serif}
+  & .arm-frame {
+    container-type:size;min-height:0!important;max-height:none!important;width:100%;height:100%;margin:0;
+    grid-template-columns:minmax(0,1fr)!important;padding:0!important;max-width:none!important;
+    background:linear-gradient(#27122352,#36192317 55%,#130d12b0),url(lobby-background.jpg) center 60%/cover!important;
+    box-shadow:inset 0 0 34px 7px #110908df;
+    &::before,&::after {display:none}
+  }
+  & .arm-frame > * {--rail-cell:min(15cqw,calc(25cqh - 7px),68px)}
+  & .arm-frame #modelStage {grid-area:1/1!important;width:calc(96% - 2 * var(--rail-cell))!important;height:100%!important;justify-self:center!important}
+  & .arm-slots {
+    --cell:var(--rail-cell);
+    grid-area:1/1;justify-self:start;z-index:2;align-content:space-evenly!important;
+    padding:5px 2cqw!important;gap:5px;min-height:0;
+    background:linear-gradient(90deg,#140d0ad9,#140d0a55);border-right:1px solid #e0ac6159;
+  }
+  & .arm-slots:last-child {justify-self:end;background:linear-gradient(-90deg,#140d0ad9,#140d0a55);border:0;border-left:1px solid #e0ac6159}
+  & .arm-summary {display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:7px 0;border-color:#946931}
+  & .arm-summary span {display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;line-height:1.15}
+  & .arm-summary span+span {border-left:1px solid #916539}
+  & .arm-summary b {font-size:14px;color:#ffda8b}
+  & .arm-controls {display:grid!important;grid-template-columns:1.25fr 1fr;gap:6px;margin:0;padding:6px}
+  & :is(#armSearch,#armFilter) {width:100%!important;min-width:0!important;height:clamp(32px,6dvh,40px)!important;min-height:0!important;margin:0!important;padding:0 7px!important;font-size:13px!important}
+  & .arm-grid {
+    display:grid!important;grid-template-columns:repeat(auto-fill,minmax(clamp(42px,10vmin,62px),1fr));
+    align-content:start;grid-auto-rows:max-content;gap:8px!important;padding:8px!important;
+    min-height:0;max-height:none!important;overflow:auto;scrollbar-width:thin;scrollbar-color:#a3763d #140e0a;
+    background:#0c080759;border-top:1px solid #96673477;
+  }
+  & .arm-grid button.arm-tile {--cell:100%;aspect-ratio:1;min-height:0!important;height:auto!important;grid-template-rows:minmax(0,1fr)}
+  & .arm-tile .arm-tile-name {display:none!important}
+  & .read-only .arm-pack {display:none}
+  & .armory.read-only {grid-template:1fr / 1fr!important}
+  & .arm-empty {grid-column:1/-1;text-align:center}
+  & .arm-status:empty {display:none}
+  & .arm-bulk:not(.hidden) {position:static;max-width:none;margin:4px 0 0;padding:4px;background:#211712}
+  & .arm-tooltip {max-height:calc(100dvh - 20px)!important;overflow-y:auto}
+  @media (orientation:portrait) {
+    & .armory {grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-height:350px) {
+    padding:2px!important;
+    & .arm-summary {padding:4px 0}
+  }
+}

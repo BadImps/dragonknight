@@ -1300,7 +1300,7 @@ window.LobbyHome = (() => {
         b.onclick=fn;actGrid.append(b);return b;
       }
       if(actions.options)addAction('Game options',()=>{dialog.close();actions.options();});
-      if(!online)addAction('Check for updates',()=>document.getElementById('checkUpdatesBtn').click());
+      if(!online)addAction('Check for updates',()=>document.getElementById('checkUpdatesBtn').click(),'settings-updates');
       if(online)addAction('Room settings',()=>{dialog.close();actions.party();});
       if(actions.quit)addAction('Quit game',()=>{dialog.close();actions.quit();},'danger');
       actCard.append(actGrid);

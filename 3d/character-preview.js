@@ -179,7 +179,7 @@ window.CharacterPreview = (() => {
     const skins = new Set();
     root.traverse(o => { if (o.isSkinnedMesh) skins.add(o.skeleton); });
     return {
-      root, mixer, width: inspecting?2.1:fitted.max.x - fitted.min.x,
+      root, mixer, width: inspecting?3.65:fitted.max.x - fitted.min.x,
       dispose() {
         window.KnightGear?.release(root);
         portrait?.geometry.dispose();
