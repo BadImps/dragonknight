@@ -124,7 +124,7 @@ const Expedition = (() => {
     if(room || !nearby || distance(nearby)>2.8)return false;
     if(nearby.chest){
       if(!nearby.chest.visible)return false;
-      nearby.chest.visible=false;state.gold+=25;
+      nearby.chest.visible=false;awardRunGold(25);
       Wilds.cache();
       FieldFX.breakChest(nearby);
       window.DailyRewards?.record('chests',1);

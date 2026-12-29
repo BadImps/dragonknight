@@ -51,6 +51,18 @@ final class Updater {
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/";
     private static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases/latest";
 
+    static String releaseHistory() throws IOException {
+        return readText("https://api.github.com/repos/" + REPO + "/releases?per_page=30", 1048576);
+    }
+
+    static void openReleaseWebsite(Activity activity) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_PAGE)));
+        } catch (android.content.ActivityNotFoundException e) {
+            toast(activity, "No browser available to open GitHub.");
+        }
+    }
+
     static void check(Activity activity, String manifestUrl) {
         if (activity.getPackageName().endsWith(".preview")) {
             toast(activity, "Preview builds update through your private download link.");

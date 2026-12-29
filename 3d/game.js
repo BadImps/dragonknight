@@ -2162,7 +2162,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
    }
 }
 function killEnemy(e) {
-  if (e.dead) return;
+  if (e.dead||state.screen==='over') return;
   e.dead = true;
   state.kills++;
   const boon=window.Boons&&state.runBoons?Boons.summary(state.runBoons):null;
@@ -2180,7 +2180,7 @@ function killEnemy(e) {
   if(Expedition.quest&&!Expedition.quest.done&&state.kills-Expedition.quest.start<=8)Expedition.saveQuest();
   state.score += Math.round((e.boss ? 1000 : 50 + state.wave * 5) * comboBonus);
   const gold=Math.max(1,Math.round(e.gold*0.45*(state.mode==='nightmare'?1.6:1)*(boon?boon.goldMult:1)*comboBonus));
-  state.gold += gold;
+  awardRunGold(gold);
   Lodge.track(e);
   if(boon && boon.lifestealPct>0){
     const heal=Math.max(1,Math.round(player.maxHp*boon.lifestealPct));
@@ -2248,9 +2248,15 @@ function killEnemy(e) {
     if (Math.random() < 0.05 && player.potions < player.maxPotions) spawnPotion(e.x, e.z);
   }
 }
+function awardRunGold(amount) {
+  if(state.screen==='over')return;
+  state.gold+=amount;
+  if(state.runLoot)state.runLoot.gold+=amount;
+}
 function gainXP(amount) {
+  if(state.runLoot)state.runLoot.xp+=amount;
   if (state.hero) {
-    state.hero.xp += amount;
+    state.hero.xp = (state.hero.xp||0)+amount;
     Warband.save(state.hero);
   }
   player.xp += amount;
@@ -2391,7 +2397,7 @@ function updatePickups(dt) {
       pk.x = lerp(pk.x, player.x, pull); pk.z = lerp(pk.z, player.z, pull);
     }
     if (d < 1.6) {
-      if (pk.kind === 'coin') { state.gold += pk.value; state.score += pk.value * 10; AudioSys.coin(); addFloater(pk.x, 1.8, pk.z, '+' + pk.value + 'g', '#ffd700', 14); }
+      if (pk.kind === 'coin') { awardRunGold(pk.value); state.score += pk.value * 10; AudioSys.coin(); addFloater(pk.x, 1.8, pk.z, '+' + pk.value + 'g', '#ffd700', 14); }
       else if (player.potions < player.maxPotions) { player.potions++; addFloater(pk.x, 1.8, pk.z, '+Potion', '#ff7d9c', 15); AudioSys.potion(); }
       else { state.score += 150; addFloater(pk.x, 1.8, pk.z, '+150', '#ffd700', 13); }
       pk.life = 0;
@@ -3665,6 +3671,7 @@ function startGame(town = false, townMap, nextMap) {
   state.wave = 0; state.waveState = 'idle'; state.spawnQueue = []; state.spawnTimer = 0; state.waveBanner = 0; state.bossRef = null;
   state.score = 0; state.wallet = GameProgress.read(); state.kills = 0;
   state.boons = {}; state.bought = {};
+  state.runLoot=CampaignLoot.begin(state);
   state.runBoons = {}; state.runDrops = 0; state.boonOpen = false;
   state.runBiggestCrit = 0; state.runParries = 0; state.runReactions = 0; state.runStartTime = Date.now();
   state.hitstop = 0; state.slowMo = 0;
@@ -3726,7 +3733,15 @@ function showEndScreen(win) {
   cancelCharge();
   ui.endTitle.textContent = win ? 'VICTORY!' : 'YOU HAVE FALLEN';
   // ultimate is shown via guard button + ult bar
-  ui.endSub.textContent = Chronicle.modes[state.mode][0]+(win?' cleared!':' ended. Gold kept.')+Lodge.finish(win);
+  const penalty=CampaignLoot.settle(state,win,GameProgress,Warband.save);
+  let result=win?' cleared!':' ended. Gold kept.';
+  if(penalty?.failed)result=' ended. Could not save the defeat penalty.';
+  else if(penalty){
+    const {rate,gold,shards,xp,items}=penalty;
+    result=' · '+rate+'% defeat penalty · Lost '+gold+' gold, '+shards+' shards, '+xp+' XP, '+items+(items===1?' item':' items');
+    if(state.hero)Object.assign(player,Warband.rank(state.hero.xp));
+  }
+  ui.endSub.textContent=Chronicle.modes[state.mode][0]+result+Lodge.finish(win);
   ui.endTitle.style.color = win ? '#ffd76a' : '#ff8a8a';
   ui.statWave.textContent = state.wave + ' / ' + (MAX_WAVE===Infinity?'∞':MAX_WAVE);
   ui.statScore.textContent = String(state.score);
@@ -4830,7 +4845,7 @@ function interact() {
   if(interior.active?.kind==='vault'&&interior.nearCounter){
     if(interior.active.treasure.visible){
       interior.active.treasure.visible=false;
-      state.gold+=300;AudioSys.coin();
+      awardRunGold(300);AudioSys.coin();
       addFloater(player.x,3,player.z,'+300 gold','#ffde80',20);
     }
     return true;
@@ -5310,10 +5325,11 @@ function awardGear(item,x,z) {
   const hero=state.hero;
   if (!hero) return;
   if (!Equipment.collect(hero,item)) {
-    state.gold+=10;
+    awardRunGold(10);
     addFloater(x,3.4,z,'Bag full · +10g','#ffcf71',14);
     return;
   }
+  if(state.runLoot)hero.bag.at(-1).campaignRun=state.runLoot.id;
   hero.unseenGear=(hero.unseenGear||0)+1;
   Lodge.refresh();
   Armory.pickup(hero,hero.bag.at(-1));

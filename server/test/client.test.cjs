@@ -84,8 +84,8 @@ test('the lobby shares selected heroes, map and cosmetics with every socket',asy
     assert.equal(m.mapId,'winterfell');
     assert.deepEqual(m.players.map(p=>p.id),players.map(p=>p.id));
     assert.deepEqual(m.players[1].look,{gender:1,style:8,skin:5,hair:0,armor:3});
-    assert.equal(m.players[1].showHelmet,true);
-    assert.equal(m.players[0].showHelmet,false);
+    assert.equal(m.players[1].showHelmet,undefined);
+    assert.equal(m.players[0].showHelmet,undefined);
     assert.equal(m.players[1].bag.find(i=>i.slot===3).tier,5);
     assert.equal(m.players[1].level,9);
     assert.equal(m.players[1].bag[0].tier,3);

@@ -37,28 +37,7 @@ window.Armory = (() => {
     if(options.readOnly)sheet.classList.add('read-only');
     const left=node(sheet,'div','arm-hero');
     const rank=Warband.rank(hero.xp);
-    const title=node(left,'div','arm-hero-title');
-    node(title,'strong','arm-name',hero.name);
-    if(!options.readOnly){
-      const label=node(title,'label','arm-helmet');
-      const toggle=node(label,'input','arm-helmet-toggle');
-      toggle.type='checkbox';
-      toggle.checked=hero.showHelmet===true;
-      label.append('Show Helmet');
-      label.title='Show the equipped helmet without changing its stats';
-      toggle.onchange=()=>{
-        const previous=hero.showHelmet===true;
-        hero.showHelmet=toggle.checked;
-        if(!Warband.save(hero)){
-          toggle.checked=hero.showHelmet=previous;
-          status.textContent='Could not save helmet visibility.';
-          return;
-        }
-        if(CharacterPreview.model)gear.paint(CharacterPreview.model.root,hero);
-        options.onChange?.();
-        status.textContent=hero.showHelmet&&!gear.equipped(hero,3)?'Equip a helmet to see it.':'';
-      };
-    }
+    node(left,'strong','arm-name',hero.name);
     node(left,'div','arm-sub',`Level ${rank.level} ${spec.className} · ${rank.xp} / ${rank.xpNext} XP`);
     const frame=node(left,'div','arm-frame');
     const first=node(frame,'div','arm-slots');
@@ -460,7 +439,7 @@ window.Armory = (() => {
     sheet.addEventListener('pointerdown',dismiss);
     dialog.addEventListener('keydown',event=>{if(event.key==='Escape'){hideDetail();hideMenu()}});
     draw();
-    CharacterPreview.select({...spec,loadout:hero.loadout,showHelmet:hero.showHelmet,look:hero.look,bag,name:hero.name});
+    CharacterPreview.select({...spec,loadout:hero.loadout,look:hero.look,bag,name:hero.name});
     CharacterPreview.setPaused(false);
     function release(){
       dialog.removeEventListener('close',release);

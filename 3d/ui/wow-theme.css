@@ -1621,10 +1621,23 @@ button.cal-cell {
   gap: 10px;
   color: var(--wow-parchment) !important;
 }
-.quest-bounties-panel .bounty-row span {
+.quest-bounties-panel .bounty-row > span {
   display: grid;
   gap: 3px;
   flex: 1;
+}
+/* Keep progress and both wallet amounts together. Only the outer span is a grid. */
+.quest-bounties-panel .bounty-row small {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.quest-bounties-panel .bounty-row small .currency-symbol {
+  flex: none;
+  width: 15px;
+  height: 15px;
 }
 .quest-bounties-panel .bounty-row b {
   font-family: var(--wow-font-display);
@@ -2405,21 +2418,9 @@ button.cal-cell {
   overflow-y: auto;
 }
 .lobby-settings-shell {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
   align-items: stretch;
-  width: min(100%, 960px);
-  justify-self: center;
-}
-.lobby-settings-shell .lobby-settings-foot {
-  grid-column: 1 / -1;
-}
-@media (max-width: 520px) {
-  .lobby-settings-shell {
-    grid-template-columns: 1fr;
-  }
-  .lobby-settings-shell .lobby-settings-foot {
-    grid-column: auto;
-  }
 }
 .lobby-settings-card {
   min-width: 0;
@@ -2961,8 +2962,14 @@ button.cal-cell {
    ============================================================ */
 /* Lobby Settings modal -> sleek Pause-style card */
 .home-dialog[open]:has(.lobby-settings-shell) {
-  width: min(360px, calc(100vw - 16px)) !important;
-  max-width: min(360px, calc(100vw - 16px)) !important;
+  width: 248px !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+  gap: 0 !important;
+  grid-template-rows: auto auto !important;
+  margin: auto !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 16px) !important;
   padding: 12px 16px !important;
   box-sizing: border-box !important;
 }
@@ -2974,8 +2981,8 @@ button.cal-cell {
   margin-bottom: 10px !important;
 }
 .home-dialog[open]:has(.lobby-settings-shell) .home-heading h2 {
-  font-size: clamp(20px, 5vw, 26px) !important;
-  letter-spacing: 0.1em !important;
+  font-size: 19px !important;
+  letter-spacing: 0.06em !important;
   text-transform: uppercase !important;
   margin: 0 !important;
   text-align: center !important;
@@ -2992,6 +2999,9 @@ button.cal-cell {
   padding: 0 !important;
 }
 .home-dialog[open]:has(.lobby-settings-shell) .home-body {
+  height: auto !important;
+  min-height: 0 !important;
+  gap: 0 !important;
   padding: 0 !important;
   background: transparent !important;
 }
@@ -3012,6 +3022,7 @@ button.cal-cell {
   padding-bottom: 4px !important;
 }
 .lobby-settings-card h3 {
+  text-align: center;
   font-size: 10.5px !important;
   color: var(--wow-gold-dim) !important;
   border: 0 !important;
@@ -3037,10 +3048,14 @@ button.cal-cell {
   border-radius: 6px !important;
 }
 .lobby-settings-actions {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: minmax(0, 1fr) !important;
   gap: 6px !important;
 }
 .lobby-settings-actions button {
+  text-align: center !important;
+  justify-content: center !important;
+  width: 100%;
+  box-sizing: border-box;
   min-height: 40px !important;
   padding: 7px 10px !important;
   font-size: 12px !important;
@@ -3054,8 +3069,6 @@ button.cal-cell {
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .home-dialog[open]:has(.lobby-settings-shell) {
-    width: min(560px, calc(100vw - 24px)) !important;
-    max-width: min(560px, calc(100vw - 24px)) !important;
     padding: 8px 14px !important;
   }
   .lobby-settings-fields {
@@ -3350,4 +3363,10 @@ button.cal-cell {
 @media (orientation: landscape) and (max-height: 580px) {
   #screen-settings .settings-card { width: min(740px, calc(100vw - 20px)) !important; }
   #screen-settings #settings-form { grid-template-rows: auto minmax(0, 1fr) auto; }
+}
+
+@media (max-height: 360px) {
+  .home-dialog[open]:has(.lobby-settings-shell) .home-heading { margin-bottom: 4px !important; padding-bottom: 4px !important; }
+  .lobby-settings-card h3 { display: none; }
+  .lobby-settings-shell .lobby-settings-foot { padding: 0 !important; margin: 0 !important; }
 }

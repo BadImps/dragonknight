@@ -616,6 +616,7 @@ const Lodge=(()=>{
     const dropped=rollShardDrop(e);
     if(dropped>0){
       h.shards=(h.shards||0)+dropped;
+      if(state.runLoot)state.runLoot.shards+=dropped;
       addFloater(e.x,e.boss?3.1:2.2,e.z,`+${dropped} shard${dropped>1?'s':''}`,'#ffde95',e.boss?20:16);
       if(typeof burst==='function')burst(e.x,1.5,e.z,0xffde95,e.boss?18:8,e.boss?8:5);
     }

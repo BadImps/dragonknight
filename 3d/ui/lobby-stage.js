@@ -184,7 +184,7 @@ window.LobbyStage = (() => {
       layout.classList.toggle('packed',next.length>8);
       for(const p of players){
         let a=actorsById.get(p.id);
-        const signature=JSON.stringify([p.loadout,p.look,p.showHelmet,p.finish,p.spec,p.bag]);
+        const signature=JSON.stringify([p.loadout,p.look,p.finish,p.spec,p.bag]);
         if(a?.signature!==signature){
           if(a)drop(a);
           a=hero(p);a.signature=signature;actorsById.set(p.id,a);

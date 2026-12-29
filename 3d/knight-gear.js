@@ -100,8 +100,8 @@ window.KnightGear = (() => {
     const body={Reaver:'Barbarian',Mage:'Mage',Rogue:'Rogue',Archer:'Rogue'}[name]||'Knight';
     if((!name&&hero?.loadout!=='classic')||!root.getObjectByName(body+'_Body'))return;
     const selected={};
-    for(const i of [0,1,3,4,6,7]){
-      if(i===3&&hero.showHelmet!==true)continue;
+    // Slot 3 grants stats only. Leave the original head or custom portrait visible.
+    for(const i of [0,1,4,6,7]){
       const key=design(hero,Equipment.equipped(hero,i));
       if(key)selected[i]=key;
     }
@@ -154,7 +154,6 @@ window.KnightGear = (() => {
         const n=o.name;
         if((selected[0]&&/^(?:.*_Shield|Shield|Sword|1H_|2H_|Mug|Knife|Throwable|Spellbook)/.test(n))||
            (selected[1]&&n===body+'_Body')||
-           (selected[3]&&(/_(Head(_Hooded)?|Helmet|Hat)$/.test(n)||n==='WarbandPortrait'))||
            (selected[4]&&n.startsWith(body+'_Leg'))||(selected[7]&&n===body+'_Cape')||
            ((selected[1]||selected[6])&&n.startsWith(body+'_Arm'))){
           state.hidden.push([o,o.visible]);o.visible=false;

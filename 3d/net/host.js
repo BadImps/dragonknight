@@ -33,7 +33,7 @@
     }
     const raw = typeof data.avatar === 'string' ? data.avatar : '';
     const avatar = raw.length <= AVATAR_MAX_LENGTH && AVATAR_DATA.test(raw) ? raw : AVATAR_PRESET.test(raw) ? raw : '';
-    return {loadout, look, bag, showHelmet:data.showHelmet===true, finish:number(data.finish,3), level:number(data.level,1000) || 1, avatar:avatar || 'portraits/'+loadout+'.webp'};
+    return {loadout, look, bag, finish:number(data.finish,3), level:number(data.level,1000) || 1, avatar:avatar || 'portraits/'+loadout+'.webp'};
   }
 
   // Custom portraits are downscaled on the client and sent in ordered chunks

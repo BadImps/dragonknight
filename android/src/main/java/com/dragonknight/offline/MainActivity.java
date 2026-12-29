@@ -93,6 +93,11 @@ public final class MainActivity extends Activity {
                 String asset = uri.getPath().substring(GAME_PREFIX.length());
                 if (asset.isEmpty() || asset.endsWith("/")) asset += "index.html";
                 try {
+                    // WebView blocks external requests. Serve only the fixed public release feed.
+                    if ("3d/release-history.json".equals(asset)) {
+                        byte[] data = Updater.releaseHistory().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        return new WebResourceResponse("application/json", "UTF-8", new ByteArrayInputStream(data));
+                    }
                     String type = mimeType(asset);
                     String encoding = type.startsWith("text/") || "application/json".equals(type)
                         ? "UTF-8" : null;
@@ -176,6 +181,21 @@ public final class MainActivity extends Activity {
             if (!"portrait".equals(orientation) && !"landscape".equals(orientation)) return;
             runOnUiThread(() -> setRequestedOrientation("landscape".equals(orientation)
                 ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        }
+
+        @JavascriptInterface
+        public String installedVersion() {
+            try {
+                android.content.pm.PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return info.versionName + "|" + info.versionCode;
+            } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void openReleaseWebsite() {
+            runOnUiThread(() -> Updater.openReleaseWebsite(MainActivity.this));
         }
 
         @JavascriptInterface

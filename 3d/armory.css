@@ -206,12 +206,3 @@ body:not(.inGame) .loot-notice:not([hidden]) {display:none}
 @media(max-width:700px){
   #infoDialog.inspecting .arm-bulk,.home-dialog.inspecting .arm-bulk,#journal.inspecting .arm-bulk,.journal.inspecting .arm-bulk{position:static;max-width:none;margin:0 0 8px}
 }
-
-.arm-hero-title {display:flex;align-items:center;justify-content:space-between;gap:6px}
-.arm-hero-title .arm-name {min-width:0}
-.armory .arm-hero-title label.arm-helmet {
-  display:inline-flex!important;flex-direction:row!important;justify-content:center;
-  padding:2px 6px!important;margin:0!important;width:auto!important;min-width:0;
-  background:#281e15!important;border:1px solid #856436;border-radius:5px;
-  flex:none;align-items:center;gap:5px;min-height:30px;cursor:pointer;color:#ffda86;font:600 12px system-ui;white-space:nowrap}
-.armory label.arm-helmet input.arm-helmet-toggle {appearance:auto;width:17px!important;height:17px!important;min-height:0!important;padding:0!important;margin:0;accent-color:#ecbb54;cursor:pointer}

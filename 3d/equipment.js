@@ -261,7 +261,7 @@ window.Equipment = (() => {
     const weapon=equipped(hero,0), armor=equipped(hero,1), helm=equipped(hero,3), cloak=equipped(hero,7);
     root.traverse(o=>{
       if(!o.isMesh)return;
-      if(/_(Helmet|Hat)$/i.test(o.name))o.visible=hero?.showHelmet===true&&!!helm&&!hero?.look?.style;
+      if(/_(Helmet|Hat)$/i.test(o.name))o.visible=false;
       if(/_Cape$/i.test(o.name))o.visible=!!cloak;
       if(o.userData.dkOutline)o.userData.dkOutline.visible=o.visible;
       const materials=Array.isArray(o.material)?o.material:[o.material];
