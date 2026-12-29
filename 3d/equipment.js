@@ -58,7 +58,7 @@ window.Equipment = (() => {
   function stampLootRules(item, hero, random = Math.random) {
     if (!item || !hero) return item;
     if (ARMOR_SLOTS.includes(item.slot)) item.armorClass = armorClassFor(hero);
-    if (item.slot === 0) {
+    if (item.slot === 0 && !item.weaponType) {
       const pool = allowedWeaponsFor(hero);
       item.weaponType = pool[Math.floor(random() * pool.length) % pool.length];
     }
