@@ -6,10 +6,22 @@ window.Hometown = (() => {
   bar.setAttribute('aria-label','Hometown');
   const style=document.createElement('style');
   style.textContent=`
-    body.hometown :is(#topBar,.tbtn:not(#btnInteract),#ultimate){display:none!important}
-    body.hometown #btnPause{position:fixed;left:max(18px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));transform:none;width:42px;height:42px;opacity:1;color:#ffe3a9;background:#291d30ed;border:1px solid #d5a96a;border-radius:50%}
+    body.hometown:not(.capital-practice) :is(#topBar,.tbtn:not(#btnInteract),#ultimate){display:none!important}
+    body.capital-practice #topBar{display:flex!important}
+    body.capital-practice #townTools{
+      top:max(78px,calc(env(safe-area-inset-top) + 64px));bottom:auto;left:50%;right:auto;transform:translateX(-50%);
+      width:min(350px,calc(100vw - 208px));max-width:none;justify-content:center;align-items:center
+    }
+    #practiceUP{position:absolute;top:calc(100% + 4px);width:140px;height:6px;accent-color:var(--ult-color);pointer-events:none}
+    body.capital-practice #townTools select{flex:1;min-width:90px}
+    @media(max-width:530px){
+      body.capital-practice #townTools{top:max(74px,calc(env(safe-area-inset-top) + 60px));left:68px;transform:none;width:calc(100vw - 170px);gap:3px}
+      body.capital-practice #townTools select{order:-1;flex-basis:100%}
+      body.capital-practice #townTools :is(button,select){font-size:11px;min-height:32px;padding:4px}
+    }
+    body.hometown:not(.capital-practice) #btnPause{position:fixed;left:max(18px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));transform:none;width:42px;height:42px;opacity:1;color:#ffe3a9;background:#291d30ed;border:1px solid #d5a96a;border-radius:50%}
     #townTools{position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));display:flex;gap:6px}
-    body.hometown #townTools{bottom:max(18px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:flex-end;max-width:54vw}
+    body.hometown:not(.capital-practice) #townTools{bottom:max(18px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:flex-end;max-width:54vw}
     .move-right #townTools,.move-right #touch #portalBtn{left:max(16px,env(safe-area-inset-left));right:auto}
     .move-right #townTools{justify-content:flex-start}
     #townTools :is(button,select){font:bold 12px system-ui;color:#ffe3a9;background:#291d30ed;border:1px solid #d5a96a;border-radius:14px;min-height:38px;padding:6px 10px;max-width:100%;box-shadow:0 3px 8px #170c2477;cursor:pointer}
@@ -123,6 +135,12 @@ window.Hometown = (() => {
     zoom.textContent='Wide view';
     zoom.onclick=()=>{view='Gameplay';wide=!wide;zoom.textContent=wide?'Close view':'Wide view';zoom.blur()};
     bar.append(zoom);
+    if(capital && !client && document.body.classList.contains('capital-practice')){
+      const meter=document.createElement('progress');
+      meter.id='practiceUP';meter.max=100;meter.value=0;
+      meter.setAttribute('aria-label','Ultra Power');
+      bar.append(meter);
+    }
     document.body.append(bar);
   }
   function highlight(stops){

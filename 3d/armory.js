@@ -32,6 +32,15 @@ window.Armory = (() => {
       Warband.save(hero);
       options.onSeen?.(hero.unseenGear);
     };
+    const reconcileUnseen = (spareLen)=>{
+      const cur = Math.max(0, hero.unseenGear||0);
+      const clamped = Math.min(cur, Math.max(0, spareLen));
+      if (clamped !== cur) {
+        hero.unseenGear = clamped;
+        Warband.save(hero);
+        options.onSeen?.(clamped);
+      }
+    };
     const stage=document.getElementById('modelStage');
     const home=stage.parentNode, next=stage.nextSibling;
     const sheet=node(body,'div','armory');
@@ -219,8 +228,8 @@ window.Armory = (() => {
         });
       }
       if(item&&item.worn&&!options.readOnly)add('Unequip',()=>unequip(item));
-      if(item&&!item.worn&&!options.readOnly){
-        add('Equip',()=>change(item,'equip'));
+      if(item&&!options.readOnly){
+        if(!item.worn)add('Equip',()=>change(item,'equip'));
         const quote=Equipment.salvageQuote(item);
         add(`Salvage · ${quote.shards} shards${quote.cost?' · '+quote.cost.toLocaleString()+' gold':''}`,()=>{
           ask(`Salvage ${gear.name(hero,item)} for ${quote.shards} shards${quote.cost?' and pay '+quote.cost.toLocaleString()+' gold':''}?`,'Confirm salvage',()=>change(item,'salvage'));
@@ -309,8 +318,10 @@ window.Armory = (() => {
     }
     function change(item,action){
       if(options.readOnly)return;
-      if(item.worn||!bag.includes(item))return;
+      if(!bag.includes(item))return;
+      if(action==='equip'&&item.worn)return;
       const previous=gear.equipped(hero,item.slot);
+      const wasWorn=!!item.worn;
       const index=bag.indexOf(item);
       const remove=action!=='equip';
       const quote=action==='salvage'?Equipment.salvageQuote(item):null;
@@ -323,10 +334,10 @@ window.Armory = (() => {
         }
       }
       markSeen(item);
-      if(remove)bag.splice(index,1);
+      if(remove){ item.worn=false; bag.splice(index,1); }
       else gear.equip(hero,item);
       if(!Warband.save(hero)){
-        if(remove)bag.splice(index,0,item);
+        if(remove){ item.worn=wasWorn; bag.splice(index,0,item); }
         if(quote){hero.shards=shards;GameProgress.save(wallet);}
         else {item.worn=false;if(previous)previous.worn=true;}
         status.textContent='Could not save. Free up device storage and try again.';
@@ -431,6 +442,7 @@ window.Armory = (() => {
         return name.includes(q) || type.includes(q);
       });
       heading.replaceChildren();
+      reconcileUnseen(spareAll.length);
       node(heading,'strong','',options.readOnly?'Equipped gear':'Backpack');
       if(!options.readOnly)node(heading,'span','arm-capacity',`${spareAll.length} spare · ${bag.length} / ${gear.CAPACITY}`);
       if(!options.readOnly){
@@ -467,6 +479,12 @@ window.Armory = (() => {
     function release(){
       window.removeEventListener?.('resize',realign);
       dialog.removeEventListener('close',release);
+      reconcileUnseen(sorted().length);
+      if (!options.readOnly && (hero.unseenGear||0) > 0) {
+        hero.unseenGear = 0;
+        Warband.save(hero);
+        options.onSeen?.(0);
+      }
       hideMenu();hideDetail();menu.remove();detail.remove();bulkBar.remove();
       home.insertBefore(stage,next);
       sheet.remove();

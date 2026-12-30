@@ -117,8 +117,8 @@ test('barriers are visible bubbles that follow the hero; Life Barrier turns dama
   assert.match(game, /const geo = new THREE\.SphereGeometry\(radius, 32, 20\);/);
   assert.match(game, /makeBarrierMesh\(2\.6, 0xffe066\)/);
   assert.match(game, /makeBarrierMesh\(3\.4, 0x7dffb0\)/);
-  assert.match(game, /abilityState\.divineShield\.mesh\.position\.set\(player\.x, 1\.1, player\.z\)/);
-  assert.match(game, /abilityState\.lifeBarrier\.mesh\.position\.set\(player\.x, 1\.1, player\.z\)/);
+  assert.match(game, /abilityState\.divineShield\.mesh\.position\.set\(player\.x, (?:combatGround\(player\.x,player\.z\)\+)?1\.1, player\.z\)/);
+  assert.match(game, /abilityState\.lifeBarrier\.mesh\.position\.set\(player\.x, (?:combatGround\(player\.x,player\.z\)\+)?1\.1, player\.z\)/);
   assert.match(game, /if \(ability && ability\.id === 'sentinel'\) \{[\s\S]*?player\.hp = Math\.min\(player\.maxHp, player\.hp \+ amount\);/);
 });
 

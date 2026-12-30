@@ -32,8 +32,15 @@ const Lodge=(()=>{
     const fill=$('ultFill');
     const color=ultColor();
     document.documentElement.style.setProperty('--ult-color', color);
-    const ready = canUseUltimate() && state.charge>=100 && !state.town && state.screen==='play' && !interior.active && !state.intro;
+    const ready = canUseUltimate() && state.charge>=100 && state.screen==='play' && !interior.active && !state.intro;
     const pct = canUseUltimate()?clamp(state.charge||0,0,100):0;
+    if(state.town){
+      const meter=$('practiceUP');
+      if(meter){
+        meter.hidden=!canUseUltimate();
+        if(meter.value!==pct)meter.value=pct;
+      }
+    }
     if(fill){
       fill.style.width = pct + '%';
       fill.parentElement?.classList.toggle('up-spent',state.upSpentWave===state.wave);
@@ -150,7 +157,7 @@ const Lodge=(()=>{
     });
   }
   function disposeObj(obj){
-    scene.remove(obj);
+    obj.parent?.remove(obj);
     const geos=new Set(), mats=new Set();
     obj.traverse(o=>{
       if(!o.isMesh) return;
@@ -174,12 +181,17 @@ const Lodge=(()=>{
       pyromancer:0xff7b3a
     })[id]||0xffd36a;
     const x=player.x, z=player.z;
+    const layer=state.town?new THREE.Group():scene;
+    if(state.town){
+      layer.position.y=combatGround(x,z);
+      currentMap.root.add(layer);
+    }
     const beamTex=getVfxTex('beam','vfx-energy-beam.webp',true);
     const flameTex=getVfxTex('flame','vfx-flame-plume.webp',false);
     const slashTex=getVfxTex('slash','vfx-slash-arc.webp',false);
     const orbTex=getVfxTex('orb','vfx-magic-orb.webp',false);
     const rTex=getRuneTex();
-    const makeRing=(inner,outer,color,opacity,y=0.08)=>{ const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,64), new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); m.renderOrder=43; scene.add(m); return m; };
+    const makeRing=(inner,outer,color,opacity,y=0.08)=>{ const m=new THREE.Mesh(new THREE.RingGeometry(inner,outer,64), new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending})); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); m.renderOrder=43; layer.add(m); return m; };
     const makeCrossBeam=(w,h,color,opacity=0.95,speed=-1.6,yOff=0)=>{
       const g=new THREE.Group();
       const geo=new THREE.PlaneGeometry(w,h);
@@ -221,7 +233,7 @@ const Lodge=(()=>{
       rune.rotation.x=-Math.PI/2;
       rune.position.set(x,0.16,z);
       rune.renderOrder=42;
-      scene.add(rune);
+      layer.add(rune);
       const spinDir=(id==='darkknight'||id==='nightblade'||id==='venomblade')?-1:1;
       pushAnim(rune,7.2,(t,p)=>{
         const grow=p<0.07 ? 0.45+0.55*(p/0.07) : 1.0+p*0.06;
@@ -232,17 +244,17 @@ const Lodge=(()=>{
       });
     }
     const faceCam=(m)=>{ if(typeof camera!=='undefined') m.quaternion.copy(camera.quaternion); };
-    const run=()=>{ let alive=false; for(const a of anim){ a.life-=0.016; const t=Math.max(0,a.life/a.max); tickObjTime(a.mesh,0.016); a.fn(t,1-t); if(a.life>0) alive=true; else disposeObj(a.mesh); } if(alive) requestAnimationFrame(run); };
+    const run=()=>{ let alive=false; for(const a of anim){ a.life-=0.016; const t=Math.max(0,a.life/a.max); tickObjTime(a.mesh,0.016); a.fn(t,1-t); if(a.life>0) alive=true; else disposeObj(a.mesh); } if(alive) requestAnimationFrame(run); else if(layer!==scene)layer.removeFromParent(); };
 
     if(id==='paladin'||id==='classic'){
       // Dawnfall: NB3 scrolling golden cathedral beam + radiant halo burst + rising holy motes
       const ring=makeRing(0.7,1.4,specColor,0.92); const ring2=makeRing(0.4,0.85,0xfff8d6,0.85,0.12);
       const pillar=makeCrossBeam(4.6,12.5,0xffdc72,0.98,-2.1,6.0);
-      pillar.position.set(x,6.0,z); scene.add(pillar);
+      pillar.position.set(x,6.0,z); layer.add(pillar);
       const coreBeam=makeCrossBeam(2.1,13.0,0xffffff,0.95,-3.0,6.2);
-      coreBeam.position.set(x,6.2,z); scene.add(coreBeam);
-      const flare=makeOrb(6.8,0xffe48a,0.95); flare.position.set(x,1.9,z); scene.add(flare);
-      const motes=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2, r=1.8+Math.random()*radius*0.35; const mo=makeOrb(1.6+Math.random()*0.9,i%2?0xfff2b0:0xffd36a,0.88); mo.position.set(x+Math.cos(a)*r,0.8+Math.random()*1.5,z+Math.sin(a)*r); scene.add(mo); motes.push({m:mo,a,r}); }
+      coreBeam.position.set(x,6.2,z); layer.add(coreBeam);
+      const flare=makeOrb(6.8,0xffe48a,0.95); flare.position.set(x,1.9,z); layer.add(flare);
+      const motes=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2, r=1.8+Math.random()*radius*0.35; const mo=makeOrb(1.6+Math.random()*0.9,i%2?0xfff2b0:0xffd36a,0.88); mo.position.set(x+Math.cos(a)*r,0.8+Math.random()*1.5,z+Math.sin(a)*r); layer.add(mo); motes.push({m:mo,a,r}); }
       pushAnim(ring,0.75,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.88); ring.material.opacity=0.88*t; });
       pushAnim(ring2,0.55,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.52); ring2.material.opacity=0.78*t; });
       pushAnim(pillar,0.82,(t,p)=>{ pillar.scale.set(1+p*0.45,1+p*0.18,1+p*0.45); pillar.rotation.y+=0.03; setObjOpacity(pillar,0.98*Math.pow(t,0.7)); });
@@ -253,8 +265,8 @@ const Lodge=(()=>{
     } else if(id==='darkknight'){
       // Soulreaver: 8 NB3 scrolling void-violet soul pillars + siphoning soul vortices curving inward
       const ring=makeRing(0.7,1.5,0xc94bff,0.95); const ring2=makeRing(0.4,0.95,0x450b66,0.85,0.12);
-      const pillars=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const r=2.6+Math.random()*radius*0.42; const pm=makeCrossBeam(1.85,9.5,i%2?0xd15bff:0x8c2bff,0.92,2.2,4.6); pm.position.set(x+Math.cos(a)*r,4.6,z+Math.sin(a)*r); scene.add(pm); pillars.push(pm); }
-      const souls=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=2.5+Math.random()*radius*0.45; const sm=makeOrb(1.8+Math.random()*0.9,i%2?0xe59cff:0x9b3bff,0.9); sm.position.set(x+Math.cos(a)*r,1.2+Math.random()*1.8,z+Math.sin(a)*r); scene.add(sm); souls.push({m:sm,a,r,y:sm.position.y}); }
+      const pillars=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const r=2.6+Math.random()*radius*0.42; const pm=makeCrossBeam(1.85,9.5,i%2?0xd15bff:0x8c2bff,0.92,2.2,4.6); pm.position.set(x+Math.cos(a)*r,4.6,z+Math.sin(a)*r); layer.add(pm); pillars.push(pm); }
+      const souls=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=2.5+Math.random()*radius*0.45; const sm=makeOrb(1.8+Math.random()*0.9,i%2?0xe59cff:0x9b3bff,0.9); sm.position.set(x+Math.cos(a)*r,1.2+Math.random()*1.8,z+Math.sin(a)*r); layer.add(sm); souls.push({m:sm,a,r,y:sm.position.y}); }
       pushAnim(ring,0.75,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.88); ring.material.opacity=0.9*t; });
       pushAnim(ring2,0.6,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.58); ring2.material.opacity=0.75*t; });
       for(const pm of pillars) pushAnim(pm,0.75,(t,p)=>{ pm.scale.set(1+p*0.35,1+p*0.25,1+p*0.35); pm.rotation.y-=0.04; setObjOpacity(pm,0.92*t); });
@@ -263,9 +275,9 @@ const Lodge=(()=>{
     } else if(id==='warlord'||id==='auric'){
       // Earthsplitter: Glowing magma-cracked earth shards + erupting NB3 flame fissures + radial shockwave slashes
       const ring=makeRing(0.8,1.8,0xff8a3d,0.95); const ring2=makeRing(0.5,1.0,0xffd08a,0.85,0.1);
-      const shards=[]; for(let i=0;i<16;i++){ const m=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+Math.random()*0.38,0), new THREE.MeshStandardMaterial({color:0x4a2c1c,emissive:i%2?0xff6a1a:0xffb04a,emissiveIntensity:0.85,roughness:0.75})); const a=(i/16)*Math.PI*2+Math.random()*0.2; const r=1.4+Math.random()*radius*0.42; m.position.set(x+Math.cos(a)*r,0.2,z+Math.sin(a)*r); m.rotation.set(Math.random(),Math.random(),Math.random()); scene.add(m); shards.push({m,a,r}); }
-      const plumes=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=1.8+Math.random()*radius*0.38; const fp=makeFlamePlume(2.1,3.8+Math.random()*1.8,i%2?0xffa04a:0xff6a24,0.9); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); scene.add(fp); plumes.push(fp); }
-      const slashes=[]; for(let i=0;i<4;i++){ const a=(i/4)*Math.PI*2; const sl=makeSlash(5.5,5.5,0xffb454,0.88); sl.rotation.x=-Math.PI/2; sl.rotation.z=a; sl.position.set(x+Math.cos(a)*2.2,0.55,z+Math.sin(a)*2.2); scene.add(sl); slashes.push({m:sl,a}); }
+      const shards=[]; for(let i=0;i<16;i++){ const m=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+Math.random()*0.38,0), new THREE.MeshStandardMaterial({color:0x4a2c1c,emissive:i%2?0xff6a1a:0xffb04a,emissiveIntensity:0.85,roughness:0.75})); const a=(i/16)*Math.PI*2+Math.random()*0.2; const r=1.4+Math.random()*radius*0.42; m.position.set(x+Math.cos(a)*r,0.2,z+Math.sin(a)*r); m.rotation.set(Math.random(),Math.random(),Math.random()); layer.add(m); shards.push({m,a,r}); }
+      const plumes=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=1.8+Math.random()*radius*0.38; const fp=makeFlamePlume(2.1,3.8+Math.random()*1.8,i%2?0xffa04a:0xff6a24,0.9); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); layer.add(fp); plumes.push(fp); }
+      const slashes=[]; for(let i=0;i<4;i++){ const a=(i/4)*Math.PI*2; const sl=makeSlash(5.5,5.5,0xffb454,0.88); sl.rotation.x=-Math.PI/2; sl.rotation.z=a; sl.position.set(x+Math.cos(a)*2.2,0.55,z+Math.sin(a)*2.2); layer.add(sl); slashes.push({m:sl,a}); }
       pushAnim(ring,0.8,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.85); ring.material.opacity=0.9*t; });
       pushAnim(ring2,0.55,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.55); ring2.material.opacity=0.75*t; });
       for(const s of shards) pushAnim(s.m,0.82,(t,p)=>{ s.m.position.y=Math.sin(p*Math.PI)*(2.0+s.r*0.14); s.m.material.emissiveIntensity=0.9*t; s.m.rotation.x+=0.09; s.m.rotation.z+=0.06; });
@@ -275,8 +287,8 @@ const Lodge=(()=>{
     } else if(id==='berserker'){
       // Bloodrage: 16 crossed NB3 painterly roaring flame plumes + spinning crimson fury slash arcs
       const ring=makeRing(0.8,2.0,0xff3a1f,0.95); const ring2=makeRing(0.4,1.2,0xffb14a,0.88,0.12);
-      const flames=[]; for(let i=0;i<14;i++){ const a=(i/14)*Math.PI*2; const r=1.6+Math.random()*radius*0.46; const fp=makeFlamePlume(2.4+Math.random()*0.9,4.2+Math.random()*2.4,i%2?0xff5428:0xffb84a,0.96); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); scene.add(fp); flames.push(fp); }
-      const slashes=[]; for(let i=0;i<6;i++){ const a=(i/6)*Math.PI*2; const sl=makeSlash(4.8,4.8,i%2?0xff4422:0xffc24d,0.92); sl.position.set(x+Math.cos(a)*2.4,1.5+Math.random()*0.9,z+Math.sin(a)*2.4); sl.rotation.set(0.55,a,0.4); scene.add(sl); slashes.push({m:sl,a}); }
+      const flames=[]; for(let i=0;i<14;i++){ const a=(i/14)*Math.PI*2; const r=1.6+Math.random()*radius*0.46; const fp=makeFlamePlume(2.4+Math.random()*0.9,4.2+Math.random()*2.4,i%2?0xff5428:0xffb84a,0.96); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); layer.add(fp); flames.push(fp); }
+      const slashes=[]; for(let i=0;i<6;i++){ const a=(i/6)*Math.PI*2; const sl=makeSlash(4.8,4.8,i%2?0xff4422:0xffc24d,0.92); sl.position.set(x+Math.cos(a)*2.4,1.5+Math.random()*0.9,z+Math.sin(a)*2.4); sl.rotation.set(0.55,a,0.4); layer.add(sl); slashes.push({m:sl,a}); }
       pushAnim(ring,0.68,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.92); ring.material.opacity=0.95*t; });
       pushAnim(ring2,0.52,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.64); ring2.material.opacity=0.82*t; });
       for(const fm of flames) pushAnim(fm,0.68,(t,p)=>{ fm.scale.set(0.85+p*0.4,0.7+p*0.65,0.85+p*0.4); fm.rotation.y+=0.03; setObjOpacity(fm,0.96*t); });
@@ -285,8 +297,8 @@ const Lodge=(()=>{
     } else if(id==='nightblade'||id==='auricf'){
       // Execution: 12 crisscrossing giant NB3 crescent phantom slashes + central violet shadow vortex
       const ring=makeRing(0.5,1.0,0xb388ff,0.92); const ring2=makeRing(0.3,0.7,0x451878,0.78,0.1);
-      const core=makeOrb(5.8,0xb388ff,0.92); core.position.set(x,1.6,z); scene.add(core);
-      const slashes=[]; for(let i=0;i<12;i++){ const sl=makeSlash(4.6+Math.random()*2.2,4.6+Math.random()*2.2,i%2?0xdcc4ff:0x8e42ff,0.96); const a=(i/12)*Math.PI*2; const r=1.4+Math.random()*Math.max(2.2,radius*0.34); sl.position.set(x+Math.cos(a)*r,1.2+Math.random()*1.8,z+Math.sin(a)*r); sl.rotation.set(Math.random()*1.4-0.7,a+Math.random()*0.6,Math.random()*Math.PI); scene.add(sl); slashes.push(sl); }
+      const core=makeOrb(5.8,0xb388ff,0.92); core.position.set(x,1.6,z); layer.add(core);
+      const slashes=[]; for(let i=0;i<12;i++){ const sl=makeSlash(4.6+Math.random()*2.2,4.6+Math.random()*2.2,i%2?0xdcc4ff:0x8e42ff,0.96); const a=(i/12)*Math.PI*2; const r=1.4+Math.random()*Math.max(2.2,radius*0.34); sl.position.set(x+Math.cos(a)*r,1.2+Math.random()*1.8,z+Math.sin(a)*r); sl.rotation.set(Math.random()*1.4-0.7,a+Math.random()*0.6,Math.random()*Math.PI); layer.add(sl); slashes.push(sl); }
       pushAnim(ring,0.48,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.78); ring.material.opacity=0.88*t; });
       pushAnim(ring2,0.38,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.48); ring2.material.opacity=0.68*t; });
       pushAnim(core,0.5,(t,p)=>{ faceCam(core); core.scale.setScalar(0.6+p*1.1); core.material.opacity=0.9*t; });
@@ -295,8 +307,8 @@ const Lodge=(()=>{
     } else if(id==='venomblade'){
       // Plague Burst: Rising NB3 caustic toxic vortex clouds + erupting venom geyser plumes
       const ring=makeRing(0.7,1.4,0x5df28f,0.92); const cloud=makeRing(1.0,2.3,0x1d7a42,0.72,0.15);
-      const orbs=[]; for(let i=0;i<18;i++){ const a=Math.random()*Math.PI*2; const r=1.0+Math.random()*radius*0.58; const om=makeOrb(2.2+Math.random()*1.8,i%2?0x5df28f:0xa8ff54,0.88); om.position.set(x+Math.cos(a)*r,0.8+Math.random()*1.4,z+Math.sin(a)*r); scene.add(om); orbs.push(om); }
-      const plumes=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const r=2.0+Math.random()*radius*0.35; const fp=makeFlamePlume(2.0,3.6+Math.random()*1.5,i%2?0x4ee882:0x9aff4d,0.82); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); scene.add(fp); plumes.push(fp); }
+      const orbs=[]; for(let i=0;i<18;i++){ const a=Math.random()*Math.PI*2; const r=1.0+Math.random()*radius*0.58; const om=makeOrb(2.2+Math.random()*1.8,i%2?0x5df28f:0xa8ff54,0.88); om.position.set(x+Math.cos(a)*r,0.8+Math.random()*1.4,z+Math.sin(a)*r); layer.add(om); orbs.push(om); }
+      const plumes=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const r=2.0+Math.random()*radius*0.35; const fp=makeFlamePlume(2.0,3.6+Math.random()*1.5,i%2?0x4ee882:0x9aff4d,0.82); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); layer.add(fp); plumes.push(fp); }
       pushAnim(ring,0.78,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.88); ring.material.opacity=0.9*t; });
       pushAnim(cloud,0.92,(t,p)=>{ cloud.scale.setScalar(1+p*radius*0.55); cloud.material.opacity=0.68*t; });
       for(const om of orbs) pushAnim(om,0.78,(t,p)=>{ faceCam(om); om.position.y+=0.05; om.scale.setScalar(0.8+p*0.75); om.material.opacity=0.88*t; });
@@ -305,8 +317,8 @@ const Lodge=(()=>{
     } else if(id==='beastmaster'||id==='scout'){
       // Arrow Storm: 22 sleek frosted NB3 energy-beam arrow streaks + icy frostburst flares on impact
       const ring=makeRing(0.8,1.5,0x7dd3fc,0.88);
-      const bolts=[]; for(let i=0;i<22;i++){ const a=Math.random()*Math.PI*2; const r=0.8+Math.random()*radius*0.62; const b=makeCrossBeam(0.75,4.2,i%2?0xdff7ff:0x52ccff,0.95,-3.6,0); b.position.set(x+Math.cos(a)*r,8+Math.random()*3.5,z+Math.sin(a)*r); b.rotation.z=(Math.random()-0.5)*0.15; scene.add(b); bolts.push({m:b,r,a}); }
-      const bursts=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=1.4+Math.random()*radius*0.48; const fb=makeOrb(2.2+Math.random()*1.1,i%2?0xbef4ff:0x5cc8ff,0.9); fb.position.set(x+Math.cos(a)*r,0.65,z+Math.sin(a)*r); scene.add(fb); bursts.push(fb); }
+      const bolts=[]; for(let i=0;i<22;i++){ const a=Math.random()*Math.PI*2; const r=0.8+Math.random()*radius*0.62; const b=makeCrossBeam(0.75,4.2,i%2?0xdff7ff:0x52ccff,0.95,-3.6,0); b.position.set(x+Math.cos(a)*r,8+Math.random()*3.5,z+Math.sin(a)*r); b.rotation.z=(Math.random()-0.5)*0.15; layer.add(b); bolts.push({m:b,r,a}); }
+      const bursts=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=1.4+Math.random()*radius*0.48; const fb=makeOrb(2.2+Math.random()*1.1,i%2?0xbef4ff:0x5cc8ff,0.9); fb.position.set(x+Math.cos(a)*r,0.65,z+Math.sin(a)*r); layer.add(fb); bursts.push(fb); }
       pushAnim(ring,0.75,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.88); ring.material.opacity=0.8*t; });
       for(const b of bolts) pushAnim(b.m,0.58,(t,p)=>{ b.m.position.y=8.5-p*9.5; setObjOpacity(b.m,0.95*t); if(p>0.85) burst(b.m.position.x,0.4,b.m.position.z,0x9fe8ff,2,2); });
       for(const fb of bursts) pushAnim(fb,0.68,(t,p)=>{ faceCam(fb); fb.scale.setScalar(0.5+p*0.95); fb.material.opacity=0.9*t; });
@@ -314,9 +326,9 @@ const Lodge=(()=>{
     } else if(id==='sharpshooter'){
       // Piercing Volley: 8 blazing golden NB3 horizontal rail-beams + muzzle slash arcs + deadeye sunburst
       const ring=makeRing(0.5,1.1,0xffe066,0.92);
-      const core=makeOrb(5.2,0xfff2a8,0.95); core.position.set(x,1.6,z); scene.add(core);
-      const beams=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const bm=makeCrossBeam(1.25,radius*0.72,i%2?0xfff6b8:0xffd84d,0.96,-4.2,0); bm.rotation.z=Math.PI/2; bm.rotation.y=a; bm.position.set(x+Math.cos(a)*radius*0.34,1.55,z-Math.sin(a)*radius*0.34); scene.add(bm); beams.push(bm); }
-      const slashes=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const sl=makeSlash(3.2,3.2,0xffe478,0.9); sl.position.set(x+Math.cos(a)*2.6,1.55,z-Math.sin(a)*2.6); sl.rotation.y=a+Math.PI/2; scene.add(sl); slashes.push({m:sl,a}); }
+      const core=makeOrb(5.2,0xfff2a8,0.95); core.position.set(x,1.6,z); layer.add(core);
+      const beams=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const bm=makeCrossBeam(1.25,radius*0.72,i%2?0xfff6b8:0xffd84d,0.96,-4.2,0); bm.rotation.z=Math.PI/2; bm.rotation.y=a; bm.position.set(x+Math.cos(a)*radius*0.34,1.55,z-Math.sin(a)*radius*0.34); layer.add(bm); beams.push(bm); }
+      const slashes=[]; for(let i=0;i<8;i++){ const a=(i/8)*Math.PI*2; const sl=makeSlash(3.2,3.2,0xffe478,0.9); sl.position.set(x+Math.cos(a)*2.6,1.55,z-Math.sin(a)*2.6); sl.rotation.y=a+Math.PI/2; layer.add(sl); slashes.push({m:sl,a}); }
       pushAnim(ring,0.55,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.68); ring.material.opacity=0.88*t; });
       pushAnim(core,0.48,(t,p)=>{ faceCam(core); core.scale.setScalar(0.7+p*0.9); core.material.opacity=0.95*t; });
       for(const bm of beams) pushAnim(bm,0.5,(t,p)=>{ bm.scale.set(1-p*0.45,1+p*0.2,1-p*0.45); setObjOpacity(bm,0.96*t); });
@@ -325,8 +337,8 @@ const Lodge=(()=>{
     } else if(id==='archmage'||id==='sentinel'){
       // Starfall: 10 celestial mint-cyan NB3 scrolling starlight beams + swirling arcane star vortices
       const ring=makeRing(0.7,1.3,0x7ef2c6,0.92); const sigil=makeRing(1.5,1.8,0xd4fff2,0.8,0.1);
-      const beams=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2+Math.random()*0.25; const r=1.4+Math.random()*radius*0.5; const bm=makeCrossBeam(1.65,9.5,i%2?0x9fffe0:0x4ce0ff,0.94,-2.6,0); bm.position.set(x+Math.cos(a)*r,7.5,z+Math.sin(a)*r); scene.add(bm); beams.push(bm); }
-      const stars=[]; for(let i=0;i<12;i++){ const a=(i/12)*Math.PI*2; const r=1.2+Math.random()*radius*0.52; const st=makeOrb(2.5+Math.random()*1.2,i%2?0x7ef2c6:0x8be4ff,0.95); st.position.set(x+Math.cos(a)*r,1.1+Math.random()*2.8,z+Math.sin(a)*r); scene.add(st); stars.push(st); }
+      const beams=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2+Math.random()*0.25; const r=1.4+Math.random()*radius*0.5; const bm=makeCrossBeam(1.65,9.5,i%2?0x9fffe0:0x4ce0ff,0.94,-2.6,0); bm.position.set(x+Math.cos(a)*r,7.5,z+Math.sin(a)*r); layer.add(bm); beams.push(bm); }
+      const stars=[]; for(let i=0;i<12;i++){ const a=(i/12)*Math.PI*2; const r=1.2+Math.random()*radius*0.52; const st=makeOrb(2.5+Math.random()*1.2,i%2?0x7ef2c6:0x8be4ff,0.95); st.position.set(x+Math.cos(a)*r,1.1+Math.random()*2.8,z+Math.sin(a)*r); layer.add(st); stars.push(st); }
       pushAnim(ring,0.82,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.88); ring.material.opacity=0.85*t; });
       pushAnim(sigil,0.9,(t,p)=>{ sigil.scale.setScalar(1+p*0.45); sigil.material.opacity=0.75*t; sigil.rotation.z+=0.03; });
       for(const bm of beams) pushAnim(bm,0.72,(t,p)=>{ bm.position.y=7.5-p*5.5; bm.scale.set(1-p*0.35,1,1-p*0.35); setObjOpacity(bm,0.94*t); });
@@ -335,8 +347,8 @@ const Lodge=(()=>{
     } else if(id==='pyromancer'){
       // Meteor Storm: 12 descending flaming meteors with NB3 energy streaks + roaring NB3 impact flame plumes
       const ring=makeRing(0.9,1.8,0xff7b3a,0.95); const ring2=makeRing(1.2,2.0,0xffd07a,0.85,0.14);
-      const meteors=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2+Math.random()*0.25; const r=1.4+Math.random()*radius*0.5; const mg=new THREE.Group(); const streak=makeCrossBeam(1.85,8.2,i%2?0xff7b3a:0xffc04a,0.95,-3.2,0); const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.55,0), new THREE.MeshStandardMaterial({color:0x3a1810,emissive:0xff5a14,emissiveIntensity:1.15,roughness:0.75,flatShading:true})); rock.position.y=-3.2; const glow=makeOrb(2.2,0xffa63d,0.95); glow.position.y=-3.2; mg.add(streak,rock,glow); mg.userData.glow=glow; mg.position.set(x+Math.cos(a)*r,10+Math.random()*3.5,z+Math.sin(a)*r); mg.rotation.z=0.22; scene.add(mg); meteors.push(mg); }
-      const plumes=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=1.5+Math.random()*radius*0.48; const fp=makeFlamePlume(2.6,4.8+Math.random()*2.0,i%2?0xff6a24:0xffbd4a,0.94); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); scene.add(fp); plumes.push(fp); }
+      const meteors=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2+Math.random()*0.25; const r=1.4+Math.random()*radius*0.5; const mg=new THREE.Group(); const streak=makeCrossBeam(1.85,8.2,i%2?0xff7b3a:0xffc04a,0.95,-3.2,0); const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.55,0), new THREE.MeshStandardMaterial({color:0x3a1810,emissive:0xff5a14,emissiveIntensity:1.15,roughness:0.75,flatShading:true})); rock.position.y=-3.2; const glow=makeOrb(2.2,0xffa63d,0.95); glow.position.y=-3.2; mg.add(streak,rock,glow); mg.userData.glow=glow; mg.position.set(x+Math.cos(a)*r,10+Math.random()*3.5,z+Math.sin(a)*r); mg.rotation.z=0.22; layer.add(mg); meteors.push(mg); }
+      const plumes=[]; for(let i=0;i<10;i++){ const a=(i/10)*Math.PI*2; const r=1.5+Math.random()*radius*0.48; const fp=makeFlamePlume(2.6,4.8+Math.random()*2.0,i%2?0xff6a24:0xffbd4a,0.94); fp.position.set(x+Math.cos(a)*r,0.05,z+Math.sin(a)*r); layer.add(fp); plumes.push(fp); }
       pushAnim(ring,0.85,(t,p)=>{ ring.scale.setScalar(1+p*radius*0.88); ring.material.opacity=0.92*t; });
       pushAnim(ring2,0.7,(t,p)=>{ ring2.scale.setScalar(1+p*radius*0.6); ring2.material.opacity=0.8*t; });
       for(const mm of meteors) pushAnim(mm,0.68,(t,p)=>{ mm.position.y=11-p*11; mm.position.x-=0.08; if(mm.userData.glow) faceCam(mm.userData.glow); setObjOpacity(mm,0.95*t); if(p>0.85) burst(mm.position.x,0.6,mm.position.z,0xff7b3a,3,4); });
@@ -380,7 +392,7 @@ const Lodge=(()=>{
 
   function ultimate(){
     if(!canUseUltimate())return;
-    if(state.town||state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
+    if(state.charge<100||state.screen!=='play'||interior.active||state.intro)return;
     const spec=activeSpec(), specId=spec.id;
     // Lock before applying damage: hits from the Ultra also award charge.
     state.upSpentWave=state.wave;
@@ -413,9 +425,10 @@ const Lodge=(()=>{
       damageEnemy(e,dealt,angleTo(cx,cz,e.x,e.z),force);
       burst(e.x,2,e.z,spec.hex||0xffc067,10,6);
     }
+    const practice=state.town;
     // Delayed 1.0s zone check: foes who remain inside the blast radius receive the Ultra's status effect!
     setTimeout(() => {
-      if (state.screen !== 'play' || state.town) return;
+      if (practice || state.screen !== 'play' || state.town) return;
       for (const e of enemies) {
         if (!e.dead && Math.hypot(e.x - cx, e.z - cz) < radius) {
           applyUltStatus(specId, e, power);

@@ -2,8 +2,8 @@
 // All solo heroes share this city. Online Stormwall hubs use the same scene.
 window.CapitalWorld=(()=>{
   const clock={value:0};
-  const palette={kind:'grass',fog:0xbadeda,fogNear:85,fogFar:320,
-    sun:0xffedcf,sunI:1.05,hemiSky:0xfff5df,hemiGround:0xb9b3cf,hemiI:.9,
+  const palette={kind:'grass',fog:0xc2d5e8,fogNear:58,fogFar:185,
+    sun:0xffe4b8,sunI:1.22,hemiSky:0xfff1d2,hemiGround:0x8e86ad,hemiI:.78,
     exposure:1,loading:'RAISING THE ROYAL CAPITAL…',lanes:[],laneHalf:2};
   function loadScene(signal){
     // Android strips .gz and serves the decompressed asset through AssetManager.
@@ -116,6 +116,30 @@ window.CapitalWorld=(()=>{
     let updateLOD=null,px=0,pz=425;
     loadScene(controller.signal).then(model=>{
       if(!root.parent){disposeObject(model);notice.remove();return}
+      // Match campaign cel-shaded visuals & shadows (preserve custom ground vertex-color shader)
+      const terrainMeshes = new Set();
+      model.traverse(o=>{
+        if(!o.isMesh)return;
+        const m=o.material;
+        const isGround=m&&m.vertexColors&&o.geometry?.attributes?.position?.count===(CapitalLayout.nx+1)*(CapitalLayout.nz+1);
+        const isWater=m&&(m.transparent||/water|river|lake|pond/i.test(o.name||''));
+        if(isGround){
+          terrainMeshes.add(o);
+          o.receiveShadow=true;
+          o.castShadow=false;
+        } else if(!isWater){
+          o.castShadow=true;
+          o.receiveShadow=true;
+        }
+      });
+      if(window.Toon?.applyToObject){
+        model.traverse(o=>{
+          if(!o.isMesh||terrainMeshes.has(o)||!o.material)return;
+          const m=o.material;
+          if(m.transparent||m.isShaderMaterial||/water|river|lake|pond/i.test(o.name||''))return;
+          o.material=window.Toon.toonMaterial(m);
+        });
+      }
       restoreEffects(model);root.add(model);updateLOD=prepareLOD(model);
       updateLOD(0,px,pz);notice.remove()
     }).catch(error=>{

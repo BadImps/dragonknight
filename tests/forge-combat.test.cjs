@@ -75,6 +75,8 @@ test('arrow hits the first enemy once; cone splashes multiple enemies without hu
   const hits = [];
   const ctx = {
     enemies, ARENA_R: 76,
+    state: { town: false },
+    combatGround: () => 0,
     clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
     damageEnemy: (e, dmg) => hits.push([e, dmg]),
     burst: () => {},

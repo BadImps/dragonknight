@@ -534,6 +534,7 @@ function travelTown(point) {
   }else{
     player.x=point.x;player.z=point.z;
   }
+  cancelCharge();rush=null;player.dashTime=0;player.strikeTime=0;
   delete player.job;
   currentMap.navigation.place(player);
   saveWorldCheckpoint();
@@ -1407,7 +1408,14 @@ function spawnDragon(kind) {
 }
 
 /* ---------------- Combat ---------------- */
+function townCombatBlocked(){
+  return state.town && (!currentMap.capital || TownLife.busy || FieldUI.busy || Hometown.busy || journal.open);
+}
+function combatGround(x,z) {
+  return state.town && currentMap?.capital ? CapitalNavigation.height(x,z) : 0;
+}
 function addFloater(x, y, z, text, color, size, kind) {
+  y+=combatGround(x,z);
   const el = document.createElement('div');
   el.className = 'floater' + (kind ? ' floater-' + kind : (size >= 22 ? ' floater-big' : ''));
   el.textContent = text;
@@ -1455,13 +1463,13 @@ function ensureUltAura(){
 }
 function updateUltAura(){
   const a=ensureUltAura();
-  const ready=!!state.ultReady && state.screen==='play' && !state.town && !interior.active;
+  const ready=!!state.ultReady && state.screen==='play' && !interior.active;
   a.visible=ready;
   if(!ready) return;
   const id = ({obsidian:'classic',celestial:'classic',crest:'classic'})[getLoadout().id]||getLoadout().id;
   const col = ({classic:0xffd36a,auric:0xffb347,auricf:0xb388ff,scout:0x7dd3fc,sentinel:0x7ef2c6})[id]||0xffd36a;
   const pale = ({classic:0xfff2b0,auric:0xffdfb0,auricf:0xe2c8ff,scout:0xd6f4ff,sentinel:0xd8fff0})[id]||0xfff2b0;
-  a.position.set(player.x,0.02,player.z);
+  a.position.set(player.x,combatGround(player.x,player.z)+0.02,player.z);
   const t = state.time;
   const pulse = 1 + Math.sin(t*10)*0.06;
   const flicker = 0.85 + Math.sin(t*23)*0.15;
@@ -1579,7 +1587,7 @@ function spawnMeleeSlashVfx(x, z, facing, range, weapon, combo = 0, tint = null)
   const dual = weapon === 'dual-knives';
   const color = tint || (dual ? 0xcb87ff : heavy ? 0xff9237 : 0x52e6ff);
   const group = new THREE.Group();
-  group.position.set(x, 1.28, z);
+  group.position.set(x, combatGround(x,z)+1.28, z);
   group.rotation.y = facing;
   const mat = new THREE.MeshBasicMaterial({ color, transparent:true, opacity:.94, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending, vertexColors:true });
   const arcs=[];
@@ -2753,7 +2761,7 @@ function spawnHeroProjectile(weapon, facing, mult = 1, skill = null) {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
     new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing)));
   const offset = skill ? 0 : 1.1;
-  mesh.position.set(player.x + Math.sin(facing) * offset, 1.5,
+  mesh.position.set(player.x + Math.sin(facing) * offset, combatGround(player.x,player.z)+1.5,
     player.z + Math.cos(facing) * offset);
   scene.add(mesh);
   const speed = arrow ? 32 : knife ? 21 : 15;
@@ -2783,7 +2791,8 @@ function updateHeroProjectiles(p, dt) {
     p.r = Math.min(2.4, 0.7 + p.travelled * 0.22);
     p.mesh.scale.setScalar(p.r / 0.7);
   }
-  p.mesh.position.set(p.x, 1.5, p.z);
+  if(state.town && !currentMap.navigation.clear({x:fromX,z:fromZ},p)){p.life=0;return;}
+  p.mesh.position.set(p.x, combatGround(p.x,p.z)+1.5, p.z);
   if (p.mesh.userData?.spinArc) p.mesh.userData.spinArc.rotation.z += dt * 16;
   if (p.mesh.userData?.tipFlare) p.mesh.userData.tipFlare.rotation.z -= dt * 9;
   const orbChild = p.mesh.children && p.mesh.children[0];
@@ -3405,7 +3414,7 @@ function cancelCharge() {
   drawCharge();
 }
 function beginCharge(id, p) {
-  if(state.town)return;
+  if(townCombatBlocked())return;
   if(state.intro)return;
   if (charge || rush || state.screen !== 'play' || interior.active || state.shop) return;
   AudioSys.unlock();
@@ -3428,6 +3437,7 @@ function releaseCharge(id, cancelled) {
     if (angle !== null && player.attackCd <= 0) player.facing = angle;
     return tryAttack(angle !== null);
   }
+  if(state.town)Lodge.charge(25);
   chargeCooldown = RECOVERY;
   dismissTip('charge');
   cancelCharge();
@@ -3660,7 +3670,7 @@ function combatTarget(aim){
   return GamePreferences.targetAngle(player,enemies,currentStats().attackRange,aim,(e,p)=>currentMap.navigation.clear(e,p));
 }
 function tryAttack(manualDirection=false) {
-  if(state.town)return;
+  if(townCombatBlocked())return;
   if (state.screen !== 'play' || interior.active || state.shop) return;
   if (player.attackCd > 0) return;
   if (ability && ability.id === 'auricf') breakVanish();
@@ -3682,7 +3692,8 @@ function tryAttack(manualDirection=false) {
   }
 }
 function performPlayerStrike() {
-  Wilds.smash();
+  if(state.town)Lodge.charge(10);
+  else Wilds.smash();
   const stealthMult = abilityState.stealthStrike ? 2 : 1; // Vanish break: +100% attack hit
   abilityState.stealthStrike = false;
   const weapon = getLoadout().weapon;
@@ -3704,14 +3715,14 @@ function performPlayerStrike() {
   }
 }
 function guard(){
-  if(state.town)return;
+  if(townCombatBlocked())return;
   if(state.screen!=='play'||state.intro||interior.active||player.guardCd>0||player.dashTime>0)return;
   player.guard=.38;player.guardCd=2.2*Equipment.factor(state.hero,3);
   combat.flash(player.character.root,0x80ccff,.35);
 }
 $('btnGuard').onclick=()=>{ if(state.ultReady) { Lodge.ultimate(); } else { guard(); } };
 function tryDash() {
-  if (rush) return;
+  if (rush || townCombatBlocked()) return;
   if (state.screen !== 'play' || state.shop || player.dashCd > 0) return;
   const mv = moveInput();
   let dir = player.facing;
@@ -3735,6 +3746,7 @@ function tryDash() {
 function startGame(town = false, _reserved, nextMap) {
   state.town = town === true;
   document.body.classList.toggle('hometown',state.town);
+  document.body.classList.toggle('capital-practice',state.town);
   if(state.town) state.mode='campaign';
   const savedWorld = window.WorldState?.read();
   let requestedMap = '';
@@ -3779,6 +3791,17 @@ function startGame(town = false, _reserved, nextMap) {
   state.runBiggestCrit = 0; state.runParries = 0; state.runReactions = 0; state.runStartTime = Date.now();
   state.hitstop = 0; state.slowMo = 0;
   state.combo = 0; state.comboTimer = 0; state.bestCombo = 0;
+  // Snapshot hero & wallet at start of combat match so manual quit rolls back all match gains!
+  state.matchSnapshot = (!state.town && state.hero) ? {
+    heroId: state.hero.id,
+    xp: state.hero.xp || 0,
+    bag: JSON.parse(JSON.stringify(state.hero.bag || [])),
+    unseenGear: state.hero.unseenGear || 0,
+    lootPity: state.hero.lootPity || 0,
+    shards: state.hero.shards || 0,
+    wallet: JSON.parse(JSON.stringify(GameProgress.read() || {})),
+    gold: state.gold || 0,
+  } : null;
   $('boonOverlay')?.classList.add('hidden');
   updateComboUI(false);
   player.riposte = 0; player.frenzy = 0;
@@ -3914,6 +3937,8 @@ function showEndScreen(win) {
     ui.nextBtn.dataset.map = next.id;
     ui.nextBtn.textContent = 'NEXT · ' + next.name.toUpperCase();
   } else delete ui.nextBtn.dataset.map;
+  // Natural match completion clears the forfeit snapshot so end-screen exit keeps earned rewards
+  state.matchSnapshot = null;
   ui.endScreen.classList.remove('hidden');
 }
 
@@ -3970,7 +3995,7 @@ function currentDefence() {
   return currentStats().defence;
 }
 function tryAbility(id) {
-  if(state.town)return;
+  if(townCombatBlocked())return;
   if(state.intro)return;
   if (state.screen !== 'play' || interior.active || state.shop) return false;
   id = id || getLoadout().id;
@@ -4196,12 +4221,12 @@ function resetAbility() {
 function updateAbility(dt) {
   if (!ability) return;
   if (abilityState.divineShield) {
-    abilityState.divineShield.mesh.position.set(player.x, 1.1, player.z);
+    abilityState.divineShield.mesh.position.set(player.x, combatGround(player.x,player.z)+1.1, player.z);
     if (abilityState.divineShield.mesh.userData?.barrierShader) abilityState.divineShield.mesh.userData.barrierShader.uniforms.uTime.value += dt;
     if (abilityState.divineShield.mesh.userData?.barrierRune) abilityState.divineShield.mesh.userData.barrierRune.rotation.z += dt * 0.55;
   }
   if (abilityState.lifeBarrier) {
-    abilityState.lifeBarrier.mesh.position.set(player.x, 1.1, player.z);
+    abilityState.lifeBarrier.mesh.position.set(player.x, combatGround(player.x,player.z)+1.1, player.z);
     if (abilityState.lifeBarrier.mesh.userData?.barrierShader) abilityState.lifeBarrier.mesh.userData.barrierShader.uniforms.uTime.value += dt;
     if (abilityState.lifeBarrier.mesh.userData?.barrierRune) abilityState.lifeBarrier.mesh.userData.barrierRune.rotation.z -= dt * 0.55;
   }
@@ -4257,7 +4282,7 @@ function updateHunterWolves(dt) {
       w.attackCd = rand(0.4, 0.9);
     }
     if (w.char) {
-      w.char.wrap.position.set(w.x, 0, w.z);
+      w.char.wrap.position.set(w.x, combatGround(w.x,w.z), w.z);
       w.char.wrap.rotation.y = best || moving ? angle : player.facing;
       if (biting) playAction(w.char, w.anim.attack, { loop: false, restart: true, fade: .06 });
       else if (moving) playAction(w.char, w.anim.run, { fade: .1, speed: 1.05 * 1.05 });
@@ -4735,26 +4760,26 @@ function update(dt) {
 
 function updateCameraFollow(dt) {
   if(state.town) Hometown.bar.hidden=!!interior.active;
-  if(state.town && !interior.active) {
-    Hometown.follow(camera,player,dt,!!currentMap.capital);
-    const ground=currentMap?.capital?CapitalNavigation.height(player.x,player.z):0;
-    if(!currentMap.capital)HuntUI.follow(camera,player,HuntUI.solo);
-    sun.target.position.set(player.x,ground,player.z);
-    sun.position.set(player.x+26,ground+40,player.z+16);
+  if(state.town && !interior.active && !currentMap.capital) {
+    Hometown.follow(camera,player,dt,false);
+    HuntUI.follow(camera,player,HuntUI.solo);
+    sun.target.position.set(player.x,0,player.z);
+    sun.position.set(player.x+26,40,player.z+16);
     return;
   }
+  const groundY = combatGround(player.x, player.z);
   const offset = interior.active ? CAM_INTERIOR : CAM_OFFSET;
   const lookX = player.x + Math.sin(player.facing) * CAM_LOOK_AHEAD * 3;
   const lookZ = player.z + Math.cos(player.facing) * CAM_LOOK_AHEAD * 3;
-  const camTarget = new THREE.Vector3(player.x + offset.x, offset.y, player.z + offset.z);
+  const camTarget = new THREE.Vector3(player.x + offset.x, groundY + offset.y, player.z + offset.z);
   // Subtract the preceding impulse so the follow camera never accumulates drift.
   camera.position.sub(cameraKick).lerp(camTarget, 1 - Math.pow(0.0015, dt));
   const kick=state.reduceMotion?0:state.shake;
   cameraKick.set(.36*Math.sin(state.time*64),-.65,.32*Math.cos(state.time*48)).multiplyScalar(kick);
   camera.position.add(cameraKick);
-  camera.lookAt(lookX, 0.6, lookZ);
-  sun.target.position.set(player.x, 0, player.z);
-  sun.position.set(player.x + 26, 40, player.z + 16);
+  camera.lookAt(lookX, groundY + 0.6, lookZ);
+  sun.target.position.set(player.x, groundY, player.z);
+  sun.position.set(player.x + 26, groundY + 40, player.z + 16);
 }
 
 function updateHUD() {
@@ -5367,7 +5392,8 @@ window.__dk3.showForge = function () {
 };
 window.__dk3.returnToMenu = function () {
   saveWorldCheckpoint();
-  state.town=false;document.body.classList.remove('hometown');Hometown.close();
+  if(state.town){resetAbility();cancelCharge();rush=null;state.ultReady=false;}
+  state.town=false;document.body.classList.remove('hometown','capital-practice');Hometown.close();
   Wilds.clear();state.mode='campaign';
   state.waveBanner=0;
   state.boonOpen=false;boonChoices=[];$('boonOverlay')?.classList.add('hidden');
@@ -5528,15 +5554,70 @@ for(const id of ['optionSound','optionOwnPlate','optionOtherPlates',...feedbackK
   GamePreferences.save(preferences);
   if (window.GameState) Object.assign(window.GameState.config, preferences);
 };
+function forfeitMatch() {
+  const snap = state.matchSnapshot;
+  state.matchSnapshot = null;
+  if (!snap) return;
+  if (state.hero && (!snap.heroId || state.hero.id === snap.heroId)) {
+    state.hero.xp = snap.xp;
+    state.hero.bag = JSON.parse(JSON.stringify(snap.bag));
+    state.hero.unseenGear = snap.unseenGear;
+    state.hero.lootPity = snap.lootPity;
+    state.hero.shards = snap.shards;
+    if (window.Warband?.save) Warband.save(state.hero);
+  }
+  if (snap.wallet && window.GameProgress?.save) {
+    GameProgress.save(snap.wallet);
+  }
+  state.gold = snap.gold || 0;
+  state.runDrops = 0;
+  state.runLoot = null;
+}
+function confirmReturnToMenu(onConfirm) {
+  let modal = document.getElementById('wowForfeitModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'wowForfeitModal';
+    modal.setAttribute('role', 'alertdialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(6,4,10,.76);backdrop-filter:blur(4px);padding:16px';
+    modal.innerHTML = `
+      <div style="width:min(390px,100%);background:linear-gradient(180deg,#1f1727 0%,#120d18 100%);border:2px solid #d4a35c;border-radius:10px;box-shadow:0 0 0 1px rgba(0,0,0,.85) inset,0 18px 46px rgba(0,0,0,.78),0 0 28px rgba(212,163,92,.22);padding:20px 22px;text-align:center;color:#f5ebd6;font-family:Cinzel,Georgia,serif">
+        <div style="font-size:19px;font-weight:700;letter-spacing:.06em;color:#ffd27a;text-shadow:0 2px 6px rgba(0,0,0,.7);margin-bottom:10px">ABANDON MATCH?</div>
+        <p style="font-family:system-ui,-apple-system,sans-serif;font-size:13.5px;line-height:1.48;color:#dfd2b8;margin:0 0 18px">
+          Returning to the menu now will forfeit this match.<br>
+          <strong style="color:#ff847c">Everything gathered or collected during this match</strong> (gold, XP, shards, and dropped items) will be lost.
+        </p>
+        <div style="display:flex;gap:12px;justify-content:center">
+          <button id="forfeitYesBtn" type="button" style="min-width:110px;padding:9px 18px;border-radius:6px;border:1.5px solid #ff9b8f;background:linear-gradient(180deg,#9e1f24 0%,#681115 100%);color:#fff5e6;font:700 13px/1 Cinzel,Georgia,serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.45)">YES</button>
+          <button id="forfeitNoBtn" type="button" style="min-width:110px;padding:9px 18px;border-radius:6px;border:1.5px solid #d4a35c;background:linear-gradient(180deg,#30263a 0%,#1d1525 100%);color:#ffe3a6;font:700 13px/1 Cinzel,Georgia,serif;letter-spacing:.08em;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.45)">NO</button>
+        </div>
+      </div>`;
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'grid';
+  modal.querySelector('#forfeitYesBtn').onclick = () => { modal.style.display = 'none'; onConfirm(); };
+  modal.querySelector('#forfeitNoBtn').onclick = () => { modal.style.display = 'none'; };
+}
 $('returnMenuBtn').onclick = () => {
-  $('pauseScreen').classList.add('hidden');
-  $('btnPause').setAttribute('aria-expanded', 'false');
-  touch.joyId = -1; touch.joyX = 0; touch.joyY = 0; hideJoystick();
-  window.__dk3.returnToMenu();
-  if (window.__dk3menu) window.__dk3menu.show();
-  if (window.__dk3.bootMenu) window.__dk3.bootMenu();
-  document.body.classList.remove('inGame');
-  $('compassWrap').hidden = true;
+  const exitNow = () => {
+    $('pauseScreen').classList.add('hidden');
+    $('btnPause').setAttribute('aria-expanded', 'false');
+    touch.joyId = -1; touch.joyX = 0; touch.joyY = 0; hideJoystick();
+    window.__dk3.returnToMenu();
+    if (window.__dk3menu) window.__dk3menu.show();
+    if (window.__dk3.bootMenu) window.__dk3.bootMenu();
+    document.body.classList.remove('inGame');
+    $('compassWrap').hidden = true;
+  };
+  if (!state.town && state.matchSnapshot && state.screen !== 'end') {
+    confirmReturnToMenu(() => {
+      forfeitMatch();
+      exitNow();
+    });
+    return;
+  }
+  exitNow();
 };
 let boonChoices=[];
 function updateComboUI(pop){
@@ -5661,7 +5742,7 @@ document.addEventListener('keydown', event => {
   if (journal.open) return;
   if (event.code==='KeyM' && !event.repeat)Atlas.open();
   if (event.code==='KeyB' && !event.repeat)guard();
-  if (!state.town && event.code==='KeyU' && !event.repeat)Lodge.ultimate();
+  if (event.code==='KeyU' && !event.repeat)Lodge.ultimate();
   if (event.key === 'Escape') {
     if (state.shop) closeShop();
     else if (state.screen === 'play') pauseGame();
