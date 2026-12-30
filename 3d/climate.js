@@ -52,6 +52,8 @@ window.GameClimate = (() => {
             col+=vec3(.65,.8,1.)*(.31*exp(-8.*moon)+.9*(1.-smoothstep(.034,.038,moon)))*(1.-storm);
             vec2 p=d.xz/(.1+h)*vec2(1.65,3.1)+clock*vec2(.016,.006);
             float n=.57*noise(p)+.29*noise(2.3*p+clock*.005)+.14*noise(5.4*p);
+            float wisps=noise(p*vec2(1.6,6.)-vec2(clock*.041,.0));
+            col=mix(col,horizon,.19*smoothstep(.48,.81,wisps)*(1.-storm));
             float cover=n+.26*storm;
             vec3 light=mix(vec3(.21,.27,.45),vec3(1.,.98,.93),day);
             light=mix(light,vec3(1.,.66,.42),twilight*.84);
@@ -62,6 +64,8 @@ window.GameClimate = (() => {
             bank+=vec3(.16,.24,.46)*lining*exp(-2.8*moon)*(1.-day);
             col=mix(col,bank,smoothstep(.49,.52,cover)*smoothstep(.01,.22,h)*.96);
           }
+          float mist=noise(d.xz*5.+clock*.013);
+          col=mix(col,horizon,(.1+.33*storm)*mist*(1.-smoothstep(0.,.2,h)));
           gl_FragColor=vec4(col,1.);
         }`
     }));
@@ -181,6 +185,7 @@ window.GameClimate = (() => {
       }
       map.root.userData.setLight?.(day,storm,direction);
       map.root.userData.gust=kind==='Mist'?0:strength;
+      map.root.userData.dkStorm=storm;
       map.root.userData.skyLight=day*(1-.65*storm);
       map.root.userData.wetness=kind==='Rain'?strength:0;
       rain.userData.setWeather(kind,strength,map.root.userData.renderTier);

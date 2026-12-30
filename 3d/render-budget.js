@@ -147,7 +147,9 @@ window.GameBudget = (() => {
         adaptive.reset();
       }else if(dt>0 && !explorer && adaptive.sample(dt))resolution();
       const tier=adaptive.tier;
-      map.root.userData.renderTier=tier;
+      const preset=window.WorldVisuals?.choice;
+      const detail=Math.max(tier,preset==='Low'?3:preset==='Medium'?1:0);
+      map.root.userData.renderTier=detail;
       // In the explorer the climate clock requests full shadow rebakes.
       // During play the light tracks the hero, so keep the near shadow live.
       elapsed+=dt;
@@ -164,13 +166,13 @@ window.GameBudget = (() => {
       farPlane.constant-=Math.max(0,camera.far-(scene.fog?.far??camera.far));
       const bake=renderer.shadowMap.needsUpdate;
       for(const batch of backdrop.batches){
-        compact(batch,frustum,bake?shadow:null,explorer&&bake,tier);
+        compact(batch,frustum,bake?shadow:null,explorer&&bake,detail);
       }
       for(const o of backdrop.grass){
         const s=o.geometry.boundingSphere;
         const distance=s.center.distanceTo(camera.position);
         const fade=Math.min(1,Math.max(0,(distance-32)/48));
-        const density=(1-.88*fade)*(1-tier*.135);
+        const density=(1-.88*fade)*(1-detail*.135);
         o.count=farPlane.distanceToPoint(s.center)<-s.radius?0:Math.ceil(o.instanceMatrix.count*density);
       }
     }

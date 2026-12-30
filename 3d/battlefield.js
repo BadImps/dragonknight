@@ -63,6 +63,7 @@
 
   let currentMap = null, angle = 0.7, time = 0;
   const clock = new THREE.Clock();
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
   function frame() {
     requestAnimationFrame(frame);
     const elapsed=clock.getDelta();
@@ -74,7 +75,7 @@
     currentMap?.climate?.update(time);
     if (currentMap && currentMap.update) currentMap.update(time, 0, 0);
     budget.prepare(currentMap,elapsed);
-    renderer.render(scene, camera);
+    WorldVisuals.render(renderer,scene,camera,currentMap,budget,time,motion.matches,false);
   }
   frame();
 

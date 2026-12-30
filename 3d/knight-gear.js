@@ -146,6 +146,7 @@ window.KnightGear = (() => {
           }else if(mat.name.endsWith('_light')){
             mat.emissive.copy(mat.color);mat.emissiveIntensity=.83;
           }
+          window.WorldVisuals?.gear(m,a,Equipment.equipped(hero,index)?.tier||0);
         });
         bone.add(part);state.parts.push(part);
       }

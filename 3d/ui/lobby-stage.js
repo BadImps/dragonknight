@@ -160,7 +160,8 @@ window.LobbyStage = (() => {
       });
     }
     function ensureWorld(mapId){
-      if(!mapId||world?.id===mapId) return;
+      // A run can replace the lobby map with a new scene root of the same ID.
+      if(!mapId||(world?.id===mapId&&world.root.parent===scene)) return;
       disposeLights();
       try { world=getWorld(mapId); spin=0; }
       catch (error) { world=null; console.error('LobbyStage: world build failed', error); }
@@ -288,7 +289,7 @@ window.LobbyStage = (() => {
       if((!W||!H) && visible) resize();
       if(!W||!H||document.hidden||now-previous<1000/32)return;
       const dt=Math.min((now-previous)/1000,.12);previous=now;clock+=dt;
-      if(!world && lastMapId && now-lastWorldTry > 2000){
+      if(lastMapId && (world ? world.root.parent!==scene : now-lastWorldTry > 2000)){
         lastWorldTry = now;
         ensureWorld(lastMapId);
       }

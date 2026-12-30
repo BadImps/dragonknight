@@ -59,6 +59,9 @@ window.CharacterPreview = (() => {
     const rim = new THREE.DirectionalLight(0x8caed9, 0.7);
     rim.position.set(3, 3, -4);
     scene.add(rim);
+    const fill=new THREE.DirectionalLight(0xffcf86,.36);
+    fill.position.set(-2,.7,-3);
+    scene.add(fill);
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(20, 20),
       new THREE.ShadowMaterial({ opacity: 0.3, depthWrite: false })
@@ -216,6 +219,7 @@ window.CharacterPreview = (() => {
     if (paused || document.hidden || contextLost) return;
     const dt = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
     previousTime = time;
+    window.WorldVisuals?.preview(time*.001,reducedMotion.matches);
     if (active && !reducedMotion.matches) active.mixer.update(dt);
     renderer.render(scene, camera);
     if (!reducedMotion.matches) animationFrame = requestAnimationFrame(tick);

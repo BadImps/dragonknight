@@ -721,6 +721,7 @@ window.WorldArt = (() => {
     const skyLight = {value:1}, wetness = {value:0};
     const gustStrength={value:0};
     water(pool, m, clock, skyLight, wetness);
+    window.WorldVisuals?.water(pool.material,m.id);
     surfaces(root, floor, m, clock, wetness);
     stonework(root, palettes[m.kind], clock);
     shoreline(root, m, random);

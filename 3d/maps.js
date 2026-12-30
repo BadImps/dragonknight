@@ -941,9 +941,10 @@ window.GameMaps = (() => {
       cap.position.set(tx, 11.4, tz); cap.castShadow = true;
       keep.add(tower, cap);
     }
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(1.3, 4.4, 0.3),
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(1.3, 4.4, 0.3,2,10,1),
       new THREE.MeshStandardMaterial({ color: m.kind === 'ember' ? 0xff6a2a : 0xffd76a,
         emissive: m.kind === 'ember' ? 0x8a2200 : 0x553300, emissiveIntensity: 0.7 }));
+    banner.name='keep-banner';
     banner.position.set(0, 9.2, 5.1); keep.add(banner);
     keep.position.set(x, 0, z);
     root.add(keep);
@@ -954,7 +955,7 @@ window.GameMaps = (() => {
     const mat = new THREE.MeshStandardMaterial({
       color, roughness: 0.23, metalness: 0.36, emissive: glow, emissiveIntensity: 0.35
     });
-    const mesh = new THREE.Mesh(new THREE.CircleGeometry(rx + 0.5, 32), mat);
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0,rx + .5,96,38), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.scale.y = rz / (rx + 0.5);
     mesh.name = 'lake';
@@ -1379,6 +1380,8 @@ window.GameMaps = (() => {
     const villagers = window.GameVillagers?.install(root, m, { town, colliders, pond, arenaR, plots: root.userData.plots, solids: root.userData.solids });
     if (m.wallHeight) addBoundaryWall(root, m, arenaR);
     if (window.Toon) window.Toon.applyToObject(root);
+    const banner=root.getObjectByName('keep-banner');
+    if(banner)window.WorldVisuals?.cloth(banner.material,4.4,2.2);
     const updateArt = window.WorldArt?.install(root, m, mulberry32Like(styleRng), ground, root.getObjectByName('lake'));
     // Independent scatter stream: changing detail density never moves a tree or NPC.
     if (window.WorldArt?.borders) {
@@ -1392,6 +1395,7 @@ window.GameMaps = (() => {
       }
       window.WorldArt.borders(root,m,groundTex,beds,detailRng);
     }
+    window.WorldVisuals?.ground(groundTex,colliders,m.id);
     const millSails = root.getObjectByName('mill-sails');
     // Custom GPU effects must keep their own materials through map assembly.
     const updateGrass = addGrass(root, m, styleRng, arenaR, dressing, pond);

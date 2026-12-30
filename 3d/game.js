@@ -2110,7 +2110,10 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   if(preferences.damageNumbers)addFloater(e.x, 2.6, e.z, Math.round(dmg)+(crit?'!':''), riposte?'#86f3ff':crit?'#ff886a':'#ffe08a', riposte?25:crit?23:17, riposte?'parry':(crit?'crit':''));
   if((crit || e.boss) && !fromProc) {
     vibrateHit(crit?22:12);
-    if(crit) state.hitstop=Math.max(state.hitstop||0,.04);
+    if(crit&&!state.reduceMotion){
+      const duration=({greataxe:.068,greatsword:.062,'dual-knives':.022,crossbow:.028,staff:.036})[getLoadout().weapon]||.044;
+      state.hitstop=Math.max(state.hitstop||0,duration);
+    }
     if(crit) shake(e.boss?0.24:0.14);
   }
   if(e.staggerMax>0 && !fromProc){
@@ -2129,6 +2132,10 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
   const mesh = e.boss ? e.mesh : e.char.root;
   combat.flash(mesh,riposte?0x86f3ff:0xffe0a4,.14);
   const heroTint = !fromProc ? currentSpecHex() : null;
+  if(!fromProc){
+    e.impactAngle=knockAngle??Math.atan2(e.x-player.x,e.z-player.z);
+    globalThis.WorldVisuals?.impact(e,e.impactAngle,heroTint||0xffcb58,crit||riposte);
+  }
   combat.impact(e.x,e.boss?2.5:1.25,e.z,riposte?0x86f3ff:e.boss?CombatFX.element(e.type):(heroTint||0xffcb58),!!crit);
   // Dragon Boss Phase Shifts tied directly to the 50% and 25% HP bar ticks.
   if (e.boss && !e.dead && e.hp > 0 && e.maxHp > 0) {
@@ -4726,7 +4733,13 @@ function update(dt) {
       }
       e.char.wrap.position.set(e.x, 0, e.z);
       const recoil=state.reduceMotion||e.miniboss?0:-(e.veteran?.12:.26)*Math.sin(Math.PI*e.hitFlash/.12);
-      e.char.wrap.rotation.set(recoil,e.miniboss && e.attackTime>0 ? e.attackAngle : heading,0,'YXZ');
+      if(!e.boss&&!e.miniboss){
+        const squash=state.reduceMotion?0:.065*Math.sin(Math.PI*clamp(e.hitFlash/.12,0,1));
+        const base=e.restScale??=e.char.wrap.scale.clone();
+        e.char.wrap.scale.set(base.x*(1+squash*.5),base.y*(1-squash),base.z*(1+squash*.5));
+      }
+      const direction=(e.impactAngle??heading)-heading;
+      e.char.wrap.rotation.set(-recoil*Math.cos(direction),e.miniboss && e.attackTime>0 ? e.attackAngle : heading,recoil*Math.sin(direction),'YXZ');
       if (e.char && e.char.update) {
         const touching=sight && !vanishActive && d<e.r+player.r+.35;
         e.char.update(dt,state.time,touching||e.castUntil>state.time?'Attack':vanishActive?'Idle':'Walk');
@@ -5139,7 +5152,7 @@ function frame(ts) {
     camera.updateProjectionMatrix();
   }
   budget.prepare(currentMap,elapsed);
-  renderer.render(scene, camera);
+  WorldVisuals.render(renderer,scene,camera,currentMap,budget,state.time,state.reduceMotion,state.intro);
   measureFrame(elapsed);
   updateHeroPlate();
   Expedition.markers();
@@ -5496,6 +5509,13 @@ function pauseGame() {
   $('optionsBtn').setAttribute('aria-expanded', 'false');
   $('btnPause').setAttribute('aria-expanded', 'true');
   $('optionSound').checked = !AudioSys.muted;
+  if(window.WorldVisuals){
+    const box=$('pauseOptions');
+    if(!box.querySelector('[data-graphics]'))box.insertAdjacentHTML('afterbegin',WorldVisuals.control);
+    const select=box.querySelector('[data-graphics]');
+    select.value=WorldVisuals.choice;
+    select.onchange=()=>WorldVisuals.select(select.value);
+  }
   $('optionShake').checked = !state.reduceMotion;
   const tsEl = $('optionTouchSensitivity'), tsOut = $('optionTouchSensitivityOut');
   if (tsEl) {

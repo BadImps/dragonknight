@@ -27,6 +27,8 @@ export function createSettingsScreen() {
         <div class="settings-group">
         ${choiceGroup('difficulty', 'Difficulty', CHOICES.difficulty)}
         ${choiceGroup('orientation', 'Screen orientation', CHOICES.orientation)}
+        ${window.WorldVisuals?.control||''}
+        <div class="toggles">${window.WorldVisuals?.switches||''}</div>
         <button type="button" class="btn ghost wide" id="edit-menu-controls">Customize controls</button>
         <div class="toggles">
           <label class="toggle"><input type="checkbox" id="sound-toggle" checked /><span class="track"></span><span>Sound</span></label>
@@ -178,6 +180,8 @@ export function createSettingsScreen() {
 
   form.addEventListener('submit', event => {
     event.preventDefault();
+    window.WorldVisuals?.settings(form,true);
+    if(window.WorldVisuals)WorldVisuals.select(form.querySelector('[data-graphics]').value);
     const config = updateConfig({
       ...selection,
       autoAttack: el.querySelector('#menu-autoAttack').checked,
@@ -206,6 +210,8 @@ export function createSettingsScreen() {
   el.addEventListener('screenenter', () => {
     GameState.screen = SCREENS.SETTINGS;
     Object.assign(selection, GameState.config, GamePreferences.read());
+    window.WorldVisuals?.settings(form);
+    if(window.WorldVisuals)form.querySelector('[data-graphics]').value=WorldVisuals.choice;
     el.querySelector('#menu-autoAttack').checked = selection.autoAttack;
     el.querySelector('#menu-autoAim').checked = selection.autoAim;
     el.querySelector('#show-damage').checked = selection.damageNumbers;

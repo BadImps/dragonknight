@@ -408,6 +408,7 @@ const Lodge=(()=>{
     if(specId==='berserker')player.frenzy=Math.max(player.frenzy||0,player.level>=5?4.5:3.0);
     if(specId==='archmage'){if(ability)endAbility();abilityCd=0;}
     ultVfx(specId, radius);
+    for(let i=0;i<6;i++)globalThis.WorldVisuals?.impact(player,i*Math.PI/3,spec.hex||0xffd36a,false);
     if(typeof combat!=='undefined'&&combat?.decal){
       combat.decal(cx, cz, Math.min(radius*0.62, 10.5), spec.hex||0xffd36a, 7.2, specId);
     }

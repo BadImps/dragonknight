@@ -908,7 +908,7 @@
     if (inMatch && buffer && currentMap) updateMatch(dt);
     if (renderer && inMatch && currentMap) {
       budget.prepare(currentMap,elapsed);
-      renderer.render(scene, camera);
+      WorldVisuals.render(renderer,scene,camera,currentMap,budget,ts/1000,motion.matches,false);
     }
   }
 
@@ -1126,6 +1126,7 @@
   }
   function syncEnemies(state, dt) {
     syncFireballs(state.fireballs||[],dt);
+    const observer=state.players.find(p=>p.id===client?.id);
     const seen = new Set();
     for (const enemy of state.enemies) {
       seen.add(enemy.id);
@@ -1174,6 +1175,8 @@
       entry.wrap.position.set(enemy.x, 0, enemy.z);
       if(enemy.hp<entry.hp){
         combat.flash(entry.root,0xffdda6,.14);
+        const angle=observer?Math.atan2(enemy.x-observer.x,enemy.z-observer.z):0;
+        WorldVisuals.impact(enemy,angle,enemy.boss?CombatFX.element(enemy.type):0xffcb58,enemy.boss);
         combat.impact(enemy.x,enemy.boss?2.5:1.25,enemy.z,enemy.boss?CombatFX.element(enemy.type):0xffcb58);
         entry.recoil=.14;
       }

@@ -25,23 +25,33 @@ window.CapitalWorld=(()=>{
       if(!o.isMesh||!o.material||seen.has(o.material))return;
       const m=o.material;seen.add(m);
       if(m.vertexColors&&o.geometry.attributes.position.count===(CapitalLayout.nx+1)*(CapitalLayout.nz+1)){
+        const baked={value:null},ready={value:0};
+        const light=new THREE.TextureLoader().load('ui/capital-light.png?v=1',tex=>{
+          tex.flipY=false;baked.value=tex;ready.value=1;
+        });
+        m.addEventListener('dispose',()=>light.dispose());
+        m.customProgramCacheKey=()=> 'capital-baked-ground';
         m.onBeforeCompile=s=>{
+          s.uniforms.capLight=baked;s.uniforms.capReady=ready;
           s.vertexShader='varying vec2 capGround;\n'+s.vertexShader.replace('#include <begin_vertex>',
             '#include <begin_vertex>\n capGround=(modelMatrix*vec4(position,1.)).xz;');
-          s.fragmentShader=`varying vec2 capGround;
+          s.fragmentShader=`varying vec2 capGround;uniform sampler2D capLight;uniform float capReady;
             float capHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
             float capNoise(vec2 p){
               vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
               return mix(mix(capHash(i),capHash(i+vec2(1,0)),f.x),
                 mix(capHash(i+vec2(0,1)),capHash(i+1.),f.x),f.y);
-            }`+s.fragmentShader.replace('#include <color_fragment>',`
+            }
+            `+s.fragmentShader.replace('#include <color_fragment>',`
             #include <color_fragment>
+            if(capReady>.5)diffuseColor.rgb*=texture2D(capLight,capGround/vec2(576.,882.)+.5).rgb;
             float broad=capNoise(capGround*.047),fine=capNoise(capGround*.79);
             diffuseColor.rgb*=.86+.17*broad+.08*step(.42,fine)+.07*step(.76,fine);
           `);
         }
       }
-      if(m.userData.dkCapitalWater)m.onBeforeCompile=s=>{
+      if(m.userData.dkCapitalWater&&window.WorldVisuals)WorldVisuals.water(m,'capital',true);
+      else if(m.userData.dkCapitalWater)m.onBeforeCompile=s=>{
         s.uniforms.royalTime=clock;
         s.vertexShader='varying vec3 waterPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n waterPoint=(modelMatrix*vec4(position,1.)).xyz;');
