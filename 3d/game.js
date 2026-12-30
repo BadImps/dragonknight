@@ -594,7 +594,7 @@ async function loadAllModels() {
     giantCrab: 'GiantTideCrab.glb', darkKnightBoss: 'DreadKnight.glb',
     iceYeti: 'IceYeti.glb',
   }).map(async ([key, filename]) => {
-    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + '?v=5'); }
+    try { MODELS[key] = await loadGLB('models/fantasy/creatures/' + filename + (key === 'darkKnightBoss' ? '?v=7' : '?v=5')); }
     catch (error) { console.warn('Falling back for ' + filename, error); }
   }));
   // Load lightweight UV-matched PBR reskins for Inferno (wyrm) & Ice dragons reusing AshDragon.glb
@@ -905,7 +905,7 @@ const ENEMY_TYPES = {
   desertWorm:     { model: 'desertWorm',     miniboss: true, creature: 'worm',  tint: null, height: 3.3,  r: 1.85, hp: 680, speed: 3.2, damage: 26, xp: 85,  gold: 56, name: 'Giant Desert Worm', role: 'Wave 5 miniboss', blurb: 'An enormous sand-burrowing terror lurking beneath the dunes.' },
   giantCrab:      { model: 'giantCrab',      miniboss: true, creature: 'crab',  tint: null, height: 2.7,  r: 1.95, hp: 710, speed: 2.9, damage: 27, xp: 88,  gold: 58, name: 'Giant Tide Crab',   role: 'Wave 5 miniboss', blurb: 'A colossal storm-armoured crustacean of Stormwall harbor.' },
   iceYeti:        { model: 'iceYeti',        miniboss: true, creature: 'yeti',  tint: null, height: 3.5,  r: 1.60, hp: 780, speed: 3.1, damage: 28, xp: 94,  gold: 62, name: 'Ice Yeti',          role: 'Wave 5 miniboss', blurb: 'A savage frostbound beast prowling the peaks of WinterFell.' },
-  darkKnightBoss: { model: 'darkKnightBoss',         miniboss: true, weapon: 'sword',   tint: '#2e2438', height: 2.75, r: 1.25, hp: 820, speed: 3.5, damage: 30, xp: 100, gold: 66, name: 'Dread Knight',      role: 'Wave 5 miniboss', blurb: 'A fallen royal champion guarding the road to Castleville.' },
+  darkKnightBoss: { model: 'darkKnightBoss',         miniboss: true, weapon: 'greatsword',   tint: '#2e2438', height: 2.75, r: 1.25, hp: 820, speed: 3.5, damage: 30, xp: 100, gold: 66, name: 'Dread Knight',      role: 'Wave 5 miniboss', blurb: 'A fallen royal champion guarding the road to Castleville.' },
 };
 
 /* Dragon bosses (spawnDragon reads these exact stats). Base health is 30%
@@ -4769,9 +4769,10 @@ function updateCameraFollow(dt) {
   }
   const groundY = combatGround(player.x, player.z);
   const offset = interior.active ? CAM_INTERIOR : CAM_OFFSET;
+  const cameraScale = state.town && currentMap.capital && Hometown.isWide() ? 1.4 : 1;
   const lookX = player.x + Math.sin(player.facing) * CAM_LOOK_AHEAD * 3;
   const lookZ = player.z + Math.cos(player.facing) * CAM_LOOK_AHEAD * 3;
-  const camTarget = new THREE.Vector3(player.x + offset.x, groundY + offset.y, player.z + offset.z);
+  const camTarget = new THREE.Vector3(player.x + offset.x * cameraScale, groundY + offset.y * cameraScale, player.z + offset.z * cameraScale);
   // Subtract the preceding impulse so the follow camera never accumulates drift.
   camera.position.sub(cameraKick).lerp(camTarget, 1 - Math.pow(0.0015, dt));
   const kick=state.reduceMotion?0:state.shake;

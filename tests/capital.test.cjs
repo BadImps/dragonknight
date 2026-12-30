@@ -73,3 +73,26 @@ test('Capital co-op uses the same navigation and keeps players in the city',()=>
   const arena=sim.createWorld({town:false,map:{id:'stormwall'},seed:1});
   assert.equal(arena.navigation,undefined);
 });
+
+test('Capital detail meshes meet distant buildings without gaps at every graphics tier',()=>{
+  const source=require('node:fs').readFileSync(__dirname+'/../3d/capital-world.js','utf8');
+  const prepare=require('node:vm').runInNewContext(
+    '('+source.slice(source.indexOf('function prepareLOD'),source.indexOf('function build(scene)')).trim()+')',
+    {CapitalNavigation:{height:()=>0}});
+  function mesh(near,far){
+    return {isInstancedMesh:true,instanceMatrix:{array:new Float32Array(16)},
+      userData:{dkCapitalLOD:{near,far,centers:[[0,5,0]]}}};
+  }
+  for(const threshold of [[36,88,135],[45,70,100],[32,50,80]]){
+    const detail=mesh(threshold,threshold),proxy=mesh(threshold,[245,340,460]);
+    const update=prepare({traverse:fn=>[detail,proxy].forEach(fn)});
+    let time=0;
+    for(const [tier,distance] of threshold.entries()){
+      for(const x of [0,distance-.01,distance,distance+1,1]){
+        update(++time,x,0,tier);
+        assert.equal(detail.visible,x<distance);
+        assert.equal(proxy.visible,x>=distance);
+      }
+    }
+  }
+});

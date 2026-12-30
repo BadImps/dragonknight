@@ -78,8 +78,11 @@ window.CapitalWorld=(()=>{
       last=time;oldTier=tier;ox=x;oz=z;
       const y=CapitalNavigation.height(x,z)+5;
       for(const {mesh,spec,matrices,colors} of jobs){
-        const near=Array.isArray(spec.near)?spec.near[tier]:spec.near;
+        const start=Array.isArray(spec.near)?spec.near[tier]:spec.near;
         const far=Array.isArray(spec.far)?spec.far[tier]:spec.far;
+        // The export repeats the switch distance on close-detail meshes.
+        // They cover [0, switch), where the distant proxy is hidden.
+        const near=start===far?0:start;
         const out=mesh.instanceMatrix.array,co=mesh.instanceColor?.array;
         let n=0;
         for(let i=0;i<spec.centers.length;i++){
@@ -116,7 +119,8 @@ window.CapitalWorld=(()=>{
     let updateLOD=null,px=0,pz=425;
     loadScene(controller.signal).then(model=>{
       if(!root.parent){disposeObject(model);notice.remove();return}
-      // Match campaign cel-shaded visuals & shadows (preserve custom ground vertex-color shader)
+      // Keep the ground's vertex colours while receiving shadows from nearby
+      // buildings. City materials retain their original lit surfaces.
       const terrainMeshes = new Set();
       model.traverse(o=>{
         if(!o.isMesh)return;
@@ -127,19 +131,17 @@ window.CapitalWorld=(()=>{
           terrainMeshes.add(o);
           o.receiveShadow=true;
           o.castShadow=false;
+        } else if(!isWater && m?.isMeshBasicMaterial){
+          o.material=new THREE.MeshLambertMaterial({color:m.color,map:m.map,vertexColors:m.vertexColors,side:m.side});
+          o.castShadow=true;
+          o.receiveShadow=true;
         } else if(!isWater){
           o.castShadow=true;
           o.receiveShadow=true;
         }
       });
-      if(window.Toon?.applyToObject){
-        model.traverse(o=>{
-          if(!o.isMesh||terrainMeshes.has(o)||!o.material)return;
-          const m=o.material;
-          if(m.transparent||m.isShaderMaterial||/water|river|lake|pond/i.test(o.name||''))return;
-          o.material=window.Toon.toonMaterial(m);
-        });
-      }
+      // Keep the scene's lit stone, timber and plaster materials. The campaign
+      // sun can shade them and cast shadows without flattening their texture.
       restoreEffects(model);root.add(model);updateLOD=prepareLOD(model);
       updateLOD(0,px,pz);notice.remove()
     }).catch(error=>{

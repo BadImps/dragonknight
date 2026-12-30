@@ -166,6 +166,10 @@ const Atlas = (() => {
       try{localStorage.setItem('dk3_minimap',headingUp?'heading':'north');}catch{}
     });
     if(currentMap.capital){
+      const wide=journalButton(section,Hometown.isWide()?'Standard view':'Wide view',()=>{
+        Hometown.setWide(!Hometown.isWide());
+        wide.textContent=Hometown.isWide()?'Standard view':'Wide view';
+      });
       journalText(section,'Select a district to travel. Yellow marks a request and green marks a shop.');
       for(const [i,stop] of CapitalNavigation.stops.entries()){
         const names=currentMap.villagers.people.filter(v=>v.spec.ward===stop.id).map(v=>v.spec.name);

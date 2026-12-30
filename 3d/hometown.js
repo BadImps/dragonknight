@@ -8,6 +8,8 @@ window.Hometown = (() => {
   style.textContent=`
     body.hometown:not(.capital-practice) :is(#topBar,.tbtn:not(#btnInteract),#ultimate){display:none!important}
     body.capital-practice #topBar{display:flex!important}
+    body.capital-practice #townTools{visibility:hidden!important;pointer-events:none!important}
+    body.capital-practice #townTools #practiceUP{visibility:visible;position:fixed;top:max(84px,calc(env(safe-area-inset-top) + 70px));left:50%;transform:translateX(-50%)}
     body.capital-practice #townTools{
       top:max(78px,calc(env(safe-area-inset-top) + 64px));bottom:auto;left:50%;right:auto;transform:translateX(-50%);
       width:min(350px,calc(100vw - 208px));max-width:none;justify-content:center;align-items:center
@@ -119,7 +121,7 @@ window.Hometown = (() => {
     bar.hidden=false;
     shared=!doors;
     focus=null;
-    if(doors||capital){
+    if(doors&&!capital){
       const places=capital?CapitalNavigation.stops:[{prompt:'Town square',x:0,z:0},...doors.filter((d,i)=>doors.findIndex(k=>k.kind===d.kind)===i)];
       const select=document.createElement('select');
       select.setAttribute('aria-label','Travel around town');
@@ -134,7 +136,7 @@ window.Hometown = (() => {
     const zoom=document.createElement('button');
     zoom.textContent='Wide view';
     zoom.onclick=()=>{view='Gameplay';wide=!wide;zoom.textContent=wide?'Close view':'Wide view';zoom.blur()};
-    bar.append(zoom);
+    if(!capital)bar.append(zoom);
     if(capital && !client && document.body.classList.contains('capital-practice')){
       const meter=document.createElement('progress');
       meter.id='practiceUP';meter.max=100;meter.value=0;
@@ -201,5 +203,7 @@ window.Hometown = (() => {
     const text=arrow+' '+hero.name+' · '+Math.round(Math.hypot(dx,dz))+'m';
     if(label.textContent!==text)label.textContent=text;
   }
-  return {open,close,follow,guide,highlight,bar,updateClimate,get busy(){return panel.open}};
+  return {open,close,follow,guide,highlight,bar,updateClimate,
+    setWide(value){wide=!!value;return wide},isWide(){return wide},
+    get busy(){return panel.open}};
 })();
