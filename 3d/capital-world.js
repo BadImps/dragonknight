@@ -6,8 +6,12 @@ window.CapitalWorld=(()=>{
     sun:0xffedcf,sunI:1.05,hemiSky:0xfff5df,hemiGround:0xb9b3cf,hemiI:.9,
     exposure:1,loading:'RAISING THE ROYAL CAPITAL…',lanes:[],laneHalf:2};
   function loadScene(signal){
-    return fetch('models/capital/capital-scene.json.gz?v=2',{signal}).then(async response=>{
-      if(!response.ok)throw Error('Capital scene could not be downloaded');
+    // Android strips .gz and serves the decompressed asset through AssetManager.
+    const packaged=location.hostname==='appassets.androidplatform.net';
+    const path='models/capital/capital-scene.json'+(packaged?'':'.gz');
+    return fetch(path+'?v=3',{signal}).then(async response=>{
+      if(!response.ok)throw Error(packaged?'The installed game is missing the city map.':'City map unavailable (HTTP '+response.status+').');
+      if(packaged)return response.json();
       if(typeof DecompressionStream==='undefined')throw Error('Update Android System WebView to load the Capital');
       const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
       return new Response(stream).json()

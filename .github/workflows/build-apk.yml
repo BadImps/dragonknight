@@ -69,6 +69,16 @@ jobs:
         working-directory: android
         run: gradle --no-daemon assembleRelease -PrequireReleaseSigning
 
+      - name: Verify offline Capital map in the APK
+        run: |
+          python3 - <<'PY'
+          import gzip, zipfile
+          path = "3d/models/capital/capital-scene.json"
+          with zipfile.ZipFile("android/build/outputs/apk/release/dragonknight-android-release.apk") as apk:
+              with gzip.open(path + ".gz") as source:
+                  if apk.read("assets/" + path) != source.read():
+                      raise SystemExit("Packaged Capital map does not match the game scene")
+          PY
       - name: Verify release signer
         env:
           EXPECTED: ${{ secrets.ANDROID_CERT_SHA256 }}
