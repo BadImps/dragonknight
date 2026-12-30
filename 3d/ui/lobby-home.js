@@ -991,7 +991,7 @@ window.LobbyHome = (() => {
           const status=locked?'Unlock Stormwall City':open?'Eastern Royal Capital · '+job.reward+' gold':
             complete?'Collected · '+job.reward+' gold':job.value+' / 2 · '+job.progress;
           const card=makeCard(job.title,status,
-            job.description+(open?' Visit Stormwall City → Hometown.':' Reward · '+job.reward+' gold.'),
+            job.description+(open?' Choose Visit Hometown above your hero to reach the Eastern Royal Capital.':' Reward · '+job.reward+' gold.'),
             turnIn?'Turn in':open&&!locked?'Accept quest':'',
             ()=>turnIn?QuestBook.claim(h,mapId,job.id):CapitalErrands.accept(job.id),
             open?null:[job.value,job.max]);
@@ -1956,6 +1956,7 @@ window.LobbyHome = (() => {
     $('home-gems').onclick=()=>currency('shards');
     $('btn-options').onclick=settings;
     $('home-status').onclick=online?actions.party:actions.town;
+    if(!online)$('home-status').title='Visit Hometown · Eastern Royal Capital';
     $('home-profile').onclick=$('home-inspect').onclick=biography;
     function update(players,id,room){
       roster=players;mapId=id;

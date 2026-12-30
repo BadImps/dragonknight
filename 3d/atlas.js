@@ -156,7 +156,7 @@ const Atlas = (() => {
   }
   function open(){
     if(state.screen!=='play'||interior.active||state.intro)return;
-    const body=journalPanel(currentMap.name+' - World map');
+    const body=journalPanel(currentMap.capital?currentMap.name:currentMap.name+' - World map');
     journal.classList.add('atlas');
     const canvas=document.createElement('canvas');canvas.width=canvas.height=640;body.append(canvas);draw(canvas,true);
     const section=journalText(body,'','div');
@@ -166,10 +166,16 @@ const Atlas = (() => {
       try{localStorage.setItem('dk3_minimap',headingUp?'heading':'north');}catch{}
     });
     if(currentMap.capital){
-      journalText(section,'Use Districts to travel. Gold marks a request and green marks a shop.');
+      journalText(section,'Select a district to travel. Yellow marks a request and green marks a shop.');
       for(const [i,stop] of CapitalNavigation.stops.entries()){
         const names=currentMap.villagers.people.filter(v=>v.spec.ward===stop.id).map(v=>v.spec.name);
-        journalText(section,(TownLife.districts.has(stop.id)?'◆ ':'')+(i+1)+' · '+stop.prompt+' — '+names.join(', '));
+        const label=(TownLife.districts.has(stop.id)?'◆ ':'')+(i+1)+' · '+stop.prompt;
+        const destination=journalButton(section,label,()=>{
+          journal.addEventListener('close',()=>travelTown(stop),{once:true});
+          journal.close();
+        });
+        destination.dataset.district=stop.id;
+        if(names.length)journalText(destination,names.join(', '),'small');
       }
       for(const job of CapitalErrands.catalog(state.wallet)){
         if(job.state==='accepted'||job.state==='turn-in')journalText(section,job.title+' · '+job.progress);

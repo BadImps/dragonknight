@@ -25,21 +25,23 @@ export function createMenuScreen() {
   function enter(town) {
     const hero = Warband.selected();
     if (!hero) { openSelection(false); return; }
+    if (town) {
+      const visit = () => window.__dk3.visitTown(hero);
+      if (lobby) lobby.enterPortal(true, visit);
+      else visit();
+      return;
+    }
     const storedMap = (() => { try { return sessionStorage.getItem('dk3_campaign_map'); } catch { return null; } })();
     const map = storedMap && GameProgress.isUnlocked(GameProgress.read(), storedMap) ? storedMap : (hero.map || 'highland');
     if (!GameProgress.isUnlocked(GameProgress.read(), map)) {
       el.querySelector('#menu-hint').textContent = 'Choose an unlocked battlefield before entering.';
       return;
     }
-    const launch=()=>launchHero(hero,map,town);
-    if(lobby)lobby.enterPortal(town,launch);
+    const launch=()=>launchHero(hero,map);
+    if(lobby)lobby.enterPortal(false,launch);
     else launch();
   }
-  function launchHero(hero,map,town) {
-    if (town) {
-      window.__dk3.visitTown(hero,map);
-      return;
-    }
+  function launchHero(hero,map) {
     try {
       sessionStorage.setItem('dk3_pending_config', JSON.stringify({ playerName: hero.name, heroId: hero.id, mode: hero.mode || 'campaign' }));
     } catch {

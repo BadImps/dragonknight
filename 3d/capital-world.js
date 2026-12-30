@@ -1,12 +1,12 @@
 'use strict';
-// The Stormwall hometown uses the approved Eastern Royal Capital scene.
+// All solo heroes share this city. Online Stormwall hubs use the same scene.
 window.CapitalWorld=(()=>{
   const clock={value:0};
   const palette={kind:'grass',fog:0xbadeda,fogNear:85,fogFar:320,
     sun:0xffedcf,sunI:1.05,hemiSky:0xfff5df,hemiGround:0xb9b3cf,hemiI:.9,
     exposure:1,loading:'RAISING THE ROYAL CAPITAL…',lanes:[],laneHalf:2};
-  function loadScene(){
-    return fetch('models/capital/capital-scene.json.gz?v=2').then(async response=>{
+  function loadScene(signal){
+    return fetch('models/capital/capital-scene.json.gz?v=2',{signal}).then(async response=>{
       if(!response.ok)throw Error('Capital scene could not be downloaded');
       if(typeof DecompressionStream==='undefined')throw Error('Update Android System WebView to load the Capital');
       const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
@@ -96,11 +96,21 @@ window.CapitalWorld=(()=>{
     const villagers=GameVillagers.installCapital(root);
     const grass=LivingGrass.install(root,'capital');
     const notice=document.createElement('div');
+    const controller=new AbortController();
+    root.addEventListener('removed',()=>{
+      controller.abort();
+      notice.remove();
+    });
+    notice.id='capital-loading';
     notice.setAttribute('role','status');
-    notice.style.cssText='position:fixed;inset:0;z-index:1000;display:grid;place-content:center;gap:14px;text-align:center;background:#20162a;color:#ffe0a3;font:bold 16px system-ui;padding:24px';
-    notice.textContent='Loading Eastern Royal Capital…';document.body.append(notice);
+    notice.style.cssText='position:fixed;inset:0;z-index:1000;display:grid;place-content:center;gap:14px;text-align:center;background:linear-gradient(#190f0ad9,#100a08f2),url(ui/lobby-background.jpg) center/cover;color:#ffda8b;font:bold 20px Georgia,serif;padding:24px;text-shadow:0 2px 5px black';
+    notice.textContent='Eastern Royal Capital';
+    const detail=document.createElement('small');
+    detail.textContent='Opening the city gates…';
+    notice.append(detail);
+    document.body.append(notice);
     let updateLOD=null,px=0,pz=425;
-    loadScene().then(model=>{
+    loadScene(controller.signal).then(model=>{
       if(!root.parent){disposeObject(model);notice.remove();return}
       restoreEffects(model);root.add(model);updateLOD=prepareLOD(model);
       updateLOD(0,px,pz);notice.remove()
@@ -108,7 +118,13 @@ window.CapitalWorld=(()=>{
       if(!root.parent){notice.remove();return}
       console.error('Capital load failed',error);notice.textContent='Could not load the Capital. '+error.message;
       const retry=document.createElement('button');retry.textContent='Return to game menu';
-      retry.onclick=()=>location.reload();notice.append(retry)
+      retry.className='btn';
+      retry.onclick=()=>{
+        const back=document.getElementById('returnMenuBtn');
+        if(window.__dk3?.returnToMenu&&back)back.click();
+        else location.reload();
+      };
+      notice.append(retry);
     });
     return {id:'stormwall',name:'Eastern Royal Capital',capital:true,root,villagers,
       colliders:CapitalLayout.solids,palette,pond:null,navigation:CapitalNavigation,

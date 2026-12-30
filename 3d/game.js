@@ -501,12 +501,11 @@ function setMap(id, town=false) {
   exitInterior(true);
   clearInteriorRooms();
   selectedMap = id;
-  try { localStorage.setItem("dk3_map", id); } catch (e) {}
   if (currentMap) GameMaps.dispose(currentMap, scene);
   currentMap = GameMaps.build(scene, id, ARENA_R, mulberry32(0xc0ffee),town);
   currentMap.town=town;
   selectedMap = currentMap.id;
-  try { localStorage.setItem('dk3_map', selectedMap); } catch (e) {}
+  if (!town) try { localStorage.setItem('dk3_map', selectedMap); } catch (e) {}
   colliders = currentMap.colliders;
   currentMap.navigation ||= createNavigation(colliders);
   pondInfo = currentMap.pond;
@@ -526,6 +525,18 @@ function setMap(id, town=false) {
 let worldSaveClock = 0;
 function townKey() {
   return state.town ? 'dk3_town_300_' + state.hero?.id + '_' + selectedMap : undefined;
+}
+// District shortcuts and the full atlas share the same validated landing points.
+function travelTown(point) {
+  if(!state.town || interior.active || state.screen!=='play')return;
+  if(currentMap.capital){
+    if(!currentMap.navigation.travel(player,point.id))return;
+  }else{
+    player.x=point.x;player.z=point.z;
+  }
+  delete player.job;
+  currentMap.navigation.place(player);
+  saveWorldCheckpoint();
 }
 function saveWorldCheckpoint() {
   if (!window.WorldState || !['play','paused'].includes(state.screen) || interior.active || !currentMap?.navigation) return false;
@@ -3721,7 +3732,7 @@ function tryDash() {
 }
 
 /* ---------------- Reset / end ---------------- */
-function startGame(town = false, townMap, nextMap) {
+function startGame(town = false, _reserved, nextMap) {
   state.town = town === true;
   document.body.classList.toggle('hometown',state.town);
   if(state.town) state.mode='campaign';
@@ -3730,14 +3741,15 @@ function startGame(town = false, townMap, nextMap) {
   try { requestedMap = sessionStorage.getItem('dk3_campaign_map') || ''; } catch {}
   requestedMap = nextMap || launch?.map || requestedMap;
   if (state.town) {
-    setMap(GameProgress.isUnlocked(GameProgress.read(),townMap)?townMap:'highland',true);
+    // The public capital shares Stormwall scenery, never its campaign unlock.
+    setMap('stormwall',true);
   } else if (requestedMap && GameProgress.isUnlocked(GameProgress.read(), requestedMap)) setMap(requestedMap);
   else if (savedWorld && GameProgress.isUnlocked(GameProgress.read(), savedWorld.map)) setMap(savedWorld.map);
   if(!state.town && currentMap.town)setMap(currentMap.id);
   // Legacy in-page starts and other towns also use regional creatures.
   if(!direct&&!currentMap.capital)Regional.preload(loadGLB);
   MAX_WAVE=Chronicle.limit(state.mode);
-  if (!GameProgress.isUnlocked(GameProgress.read(), selectedMap)) setMap('highland');
+  if (!state.town && !GameProgress.isUnlocked(GameProgress.read(), selectedMap)) setMap('highland');
   exitInterior(true);
   closeShop();
   AudioSys.unlock();
@@ -3795,14 +3807,7 @@ function startGame(town = false, townMap, nextMap) {
   if (state.town) {
     state.field.next=Infinity;
     if(!restored) player.facing=currentMap.capital?Math.PI:0;
-    Hometown.open(interior.doors, point=>{
-      if(interior.active || state.screen!=='play') return;
-      delete player.job;
-      if(currentMap.capital)currentMap.navigation.travel(player,point.id);
-      else {player.x=point.x;player.z=point.z;}
-      currentMap.navigation.place(player);
-      saveWorldCheckpoint();
-    },null,currentMap.capital);
+    Hometown.open(interior.doors,travelTown,null,currentMap.capital);
     TownLife.open(currentMap,wallet=>state.wallet=wallet,state.hero);
     FieldUI.open(currentMap,player);
     updateBanner();
@@ -5331,13 +5336,13 @@ window.__dk3.applySettings = function (cfg) {
   return { difficulty: DIFFICULTY.name, maxWave: MAX_WAVE,
     loadout: getLoadout().label, playerName: state.playerName, sound: !AudioSys.muted, music: state.musicOn };
 };
-window.__dk3.visitTown = function(hero,map) {
+window.__dk3.visitTown = function(hero) {
   window.__dk3menu.hide();
   state.hero=hero;
   selectedLoadout=hero.loadout;
   window.__dk3.applySettings({...GamePreferences.read(),playerName:hero.name});
   applyHudTheme();
-  startGame(true,map);
+  startGame(true);
 };
 window.__dk3.bootMenu = function () {
   ui.menu.classList.add('hidden');
