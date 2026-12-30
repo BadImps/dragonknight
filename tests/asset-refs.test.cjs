@@ -35,3 +35,31 @@ test('static asset references in 3d JS resolve to files on disk', () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test('key HTML entrypoints reference existing local scripts/styles/assets', () => {
+  const entrypoints = [
+    '3d/index.html',
+    '3d/online.html',
+    '3d/battlefield.html',
+    'character-select.html',
+  ];
+  const missing = [];
+  for (const relFile of entrypoints) {
+    const file = path.join(root, relFile);
+    if (!fs.existsSync(file)) { missing.push({ file: relFile, ref: '(missing entrypoint)' }); continue; }
+    const src = fs.readFileSync(file, 'utf8');
+    const re = /\b(?:src|href)=["']([^"']+)["']/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const ref = m[1].trim();
+      if (!ref || ref.startsWith('#') || /^(?:https?:|data:|mailto:|javascript:)/i.test(ref)) continue;
+      if (ref.includes('${') || ref.includes('*')) continue;
+      const clean = ref.split('#')[0].split('?')[0];
+      if (!clean || clean.startsWith('/')) continue;
+      const disk = path.normalize(path.join(path.dirname(file), clean));
+      const rel = path.relative(root, disk).replace(/\\/g, '/');
+      if (!fs.existsSync(disk)) missing.push({ file: relFile, ref, resolved: rel });
+    }
+  }
+  assert.deepEqual(missing, []);
+});
