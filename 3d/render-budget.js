@@ -2,7 +2,7 @@
 // Only presentation changes with load. Keep the simulation, collision geometry,
 // input coordinates and HUD independent of the drawing-buffer resolution.
 window.GameBudget = (() => {
-  const scales = [1, .88, .76, .65, .56];
+  const scales = [1, .95, .90, .86, .82];
 
   function quality(initial) {
     let tier=initial, frames=0, seconds=0, recovery=0, dips=0;
@@ -15,16 +15,16 @@ window.GameBudget = (() => {
       const fps=frames/seconds;
       frames=seconds=0;
       const previous=tier;
-      if (fps<55) {
+      if (fps<48) {
         // One slow window can be a wave spawn or a shadow bake; only a sustained
         // dip (or a badly slow one) costs resolution, so the image doesn't flicker.
         dips++;
         recovery=0;
         if (dips>=2 || fps<26) {
-          tier=Math.min(scales.length-1,tier+(fps<32?2:1));
+          tier=Math.min(scales.length-1,tier+(fps<24?2:1));
           dips=0;
         }
-      } else if (fps>58 && tier>0) {
+      } else if (fps>56 && tier>0) {
         dips=0;
         if (++recovery>=4) { tier--; recovery=0; }
       } else { dips=0; recovery=0; }

@@ -2132,8 +2132,8 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
       shake(e.boss?0.18:0.1);
     }
   }
-  const mesh = e.boss ? e.mesh : e.char.root;
-  combat.flash(mesh,riposte?0x86f3ff:0xffe0a4,.14);
+  const mesh = e.boss ? e.mesh : (e.char?.root || e.mesh);
+  if (mesh) combat.flash(mesh,riposte?0x86f3ff:0xffe0a4,.14);
   const heroTint = !fromProc ? currentSpecHex() : null;
   if(!fromProc){
     e.impactAngle=knockAngle??Math.atan2(e.x-player.x,e.z-player.z);

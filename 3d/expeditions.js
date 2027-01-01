@@ -189,8 +189,8 @@ const Expedition = (() => {
           place(p,2.25,icon+p.name,'ally',undefined,p.job?`<${p.job}>`:'');
         }
         for(const d of interior.doors)if(distance(d)<10 && d!==interior.nearDoor)place(d,3.3,(d.kind==='guild'&&quest&&!quest.done&&state.kills-quest.start>=8?'! ':'')+d.name,'door');
-        for(const e of enemies)if(used<20 && !e.dead&&!e.boss && distance(e)<16 && (e.veteran||e.hp<e.maxHp))
-          place(e,ENEMY_TYPES[e.type].height*e.char.wrap.scale.y+.55,e.veteran?(e.elite?'Elite · ':'')+e.name:'',e.veteran?'elite':'enemy',e.hp/e.maxHp);
+        for(const e of enemies)if(used<20 && !e.dead&&!e.boss&&!e.dummy&&ENEMY_TYPES[e.type] && distance(e)<16 && (e.veteran||e.hp<e.maxHp))
+          place(e,ENEMY_TYPES[e.type].height*(e.char?.wrap.scale.y||1)+.55,e.veteran?(e.elite?'Elite · ':'')+e.name:'',e.veteran?'elite':'enemy',e.hp/e.maxHp);
       }
     }
     for(let i=used;i<labels.length;i++)labels[i].hidden=true;
