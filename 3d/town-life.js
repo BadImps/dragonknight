@@ -2,9 +2,10 @@
 window.TownLife=(()=>{
   const style=document.createElement('style');
   style.textContent=`
-  .town-person{position:fixed;top:0;left:0;z-index:8;background:#28182bf2;color:#ffdf96;border:1px solid #edb969;border-radius:18px;padding:6px 9px;white-space:nowrap;font:bold 12px system-ui;cursor:pointer;box-shadow:0 3px 8px #14091477;pointer-events:auto;touch-action:manipulation}
+  .town-person{position:fixed;top:0;left:0;z-index:16;background:none;border:0;padding:2px 4px;white-space:nowrap;text-align:center;color:#9ef2b8;font:700 14px/1.15 'Segoe UI',system-ui,sans-serif;text-shadow:0 1px 2px #100610,0 0 4px #100610,0 0 7px #100610;-webkit-text-stroke:2px #1f1120;paint-order:stroke fill;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+  .town-person .npc-role{display:block;font:600 11px/1.1 'Segoe UI',system-ui,sans-serif;color:#ffe29c;letter-spacing:.01em;-webkit-text-stroke:1.5px #1f1120;paint-order:stroke fill;margin-top:1px}
   .town-person[hidden],#town-chat:not([open]){display:none!important}
-  .town-person:hover{background:#603950}
+  .town-person:hover{filter:brightness(1.2)}
   #town-chat{width:min(390px,92vw);margin:auto auto max(5vh,env(safe-area-inset-bottom));box-sizing:border-box;background:linear-gradient(135deg,#3d273c,#171322);border:1px solid #edbd79;border-radius:18px;padding:17px;color:#fff1d5;font:15px/1.45 system-ui;box-shadow:0 10px 35px #100814aa;pointer-events:auto}
   #town-chat::backdrop{background:#140d232b}
   #town-chat strong{color:#ffcf83;font:bold 19px Georgia}
@@ -27,8 +28,8 @@ window.TownLife=(()=>{
   #town-chat.capital .error{color:#ffb09d}
   #town-chat.capital .purse{padding-top:7px;border-top:1px solid #cca26566;font-size:13px;color:#ffda90}
   #town-chat.capital button:last-child{width:100%;margin:8px 0 0}
-  .town-person[data-resident]{max-width:min(170px,46vw);overflow:hidden;text-overflow:ellipsis;min-height:32px}
-  .town-person[data-target]{background:#714018;color:#fff0c4;border-color:#ffe1a6}
+  .town-person[data-resident]{max-width:min(170px,46vw);overflow:hidden;text-overflow:ellipsis;min-height:28px}
+  .town-person[data-target]{color:#fff2ba;filter:drop-shadow(0 0 6px #ffbe4a88)}
   #capital-note{position:fixed;left:50%;top:max(68px,12dvh);transform:translateX(-50%);z-index:9;max-width:65vw;padding:9px 15px;border:1px solid #edbd79;border-radius:14px;color:#ffe1a3;background:#26192cef;text-align:center;font:600 13px system-ui;pointer-events:none}
   @media(max-height:440px){#town-chat.capital{padding:10px 14px;font-size:13px}#town-chat.capital p{margin:6px 0;font-size:13px}#town-chat.capital button{min-height:36px}#town-chat.capital .offer{margin:4px 0;padding:4px 8px}}
   `;
@@ -83,13 +84,15 @@ window.TownLife=(()=>{
     refreshTargets();
     people=[...(town.patrols||[]),...town.people].map((v,i)=>{
       const job=v.role.split('-')[0];
-      const title=v.spec?v.spec.name+' · '+v.spec.title:names[i%names.length]+' · '+job[0].toUpperCase()+job.slice(1);
+      const npcName=v.spec?v.spec.name:names[i%names.length];
+      const npcRole=v.spec?v.spec.title:job[0].toUpperCase()+job.slice(1);
+      const title=npcName+' · '+npcRole;
       const button=document.createElement('button');
       button.className='town-person';button.hidden=true;
       if(capital)button.dataset.resident=v.role;
       button.onclick=()=>talk(v);
       document.body.append(button);
-      return {v,button,title};
+      return {v,button,title,npcName,npcRole};
     });
   }
   function near(v){
@@ -244,7 +247,7 @@ window.TownLife=(()=>{
     const ordered=capital&&targets.size?[...people].sort((a,b)=>Number(targets.has(b.v.role))-Number(targets.has(a.v.role))):
       priority?[priority,...people.filter(p=>p!==priority)]:people;
     const chat=document.getElementById('chat')?.getBoundingClientRect();
-    for(const {v,button,title} of ordered){
+    for(const {v,button,npcName,npcRole} of ordered){
       if(!active||!near(v)){
         button.hidden=true;continue;
       }
@@ -266,9 +269,23 @@ window.TownLife=(()=>{
       // Conversations don't reserve the resident. Other players may join
       // without interrupting a purchase or advancing anyone else's request.
       const talking=capital&&party?.filter(p=>p.id!==me.id&&!p.offline&&p.resident===v.role).length;
-      const label=direction+(marked?'◆ ':'')+(talking?v.spec.name+' · '+talking+' talking':title);
+      const labelName=direction+(marked?'◆ ':'')+npcName;
+      const labelRole=talking?`<${talking} talking>`:(npcRole?`<${npcRole}>`:'');
+      const key=labelName+'|'+labelRole;
       if(capital)button.toggleAttribute('data-target',marked);
-      if(button.textContent!==label)button.textContent=label;
+      if(button.dataset.plate!==key){
+        button.dataset.plate=key;
+        button.replaceChildren();
+        const nameEl=document.createElement('span');
+        nameEl.textContent=labelName;
+        button.append(nameEl);
+        if(labelRole){
+          const roleEl=document.createElement('span');
+          roleEl.className='npc-role';
+          roleEl.textContent=labelRole;
+          button.append(roleEl);
+        }
+      }
       button.hidden=false;
       button.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';
     }

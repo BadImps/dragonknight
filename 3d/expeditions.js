@@ -161,17 +161,19 @@ const Expedition = (() => {
       bubble.style.top=`${50*(1-point.y)}%`;
     }
     let used=0;
-    function place(p,y,text,kind,hp){
+    function place(p,y,text,kind,hp,sub){
       point.set(p.x,y,p.z).project(camera);
       if(Math.abs(point.x)>1 || Math.abs(point.y)>1 || Math.abs(point.z)>1)return;
       let el=labels[used++];
       if(!el){
         el=document.createElement('div');
-        el.innerHTML='<span></span><i></i>';
+        el.innerHTML='<span></span><small class="npc-role"></small><i></i>';
         document.body.append(el);labels.push(el);
       }
       el.hidden=false;el.className='world-mark '+kind;
       if(el.firstChild.textContent!==text)el.firstChild.textContent=text;
+      const role=el.children[1];
+      if(role){role.hidden=!sub;if(sub&&role.textContent!==sub)role.textContent=sub;}
       el.lastChild.hidden=hp===undefined;
       if(hp!==undefined)el.lastChild.style.transform=`scaleX(${hp})`;
       el.style.transform=`translate(${(point.x+1)*innerWidth/2}px,${(1-point.y)*innerHeight/2}px) translate(-50%,-100%)`;
@@ -179,11 +181,12 @@ const Expedition = (() => {
     if(state.screen==='play'){
       if(interior.active){
         const room=interior.active;
-        place({x:room.origin.x,z:room.origin.z-5.65},2.4,(room.kind==='guild'&&quest&&!quest.done&&state.kills-quest.start>=8?'! ':'')+room.shop.keeper,'ally');
+        const rJob={merchant:'Merchant',smithy:'Blacksmith',tavern:'Innkeeper',guild:'Guildmaster'}[room.kind]||'';
+        place({x:room.origin.x,z:room.origin.z-5.65},2.4,(room.kind==='guild'&&quest&&!quest.done&&state.kills-quest.start>=8?'! ':'')+room.shop.keeper,'ally',undefined,rJob?`<${rJob}>`:'');
       }else{
         if(!state.town)for(const p of locals)if(p.person.anchor.visible && distance(p)<13){
           const icon=p.job!=='Guard'||quest?.done?'':!quest?'':state.kills-quest.start>=8?'? ':'';
-          place(p,2.25,icon+p.name+' · '+p.job,'ally');
+          place(p,2.25,icon+p.name,'ally',undefined,p.job?`<${p.job}>`:'');
         }
         for(const d of interior.doors)if(distance(d)<10 && d!==interior.nearDoor)place(d,3.3,(d.kind==='guild'&&quest&&!quest.done&&state.kills-quest.start>=8?'! ':'')+d.name,'door');
         for(const e of enemies)if(used<20 && !e.dead&&!e.boss && distance(e)<16 && (e.veteran||e.hp<e.maxHp))

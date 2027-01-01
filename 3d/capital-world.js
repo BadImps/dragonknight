@@ -2,8 +2,8 @@
 // All solo heroes share this city. Online Stormwall hubs use the same scene.
 window.CapitalWorld=(()=>{
   const clock={value:0};
-  const palette={kind:'grass',fog:0xc2d5e8,fogNear:58,fogFar:185,
-    sun:0xffe4b8,sunI:1.22,hemiSky:0xfff1d2,hemiGround:0x8e86ad,hemiI:.78,
+  const palette={kind:'grass',fog:0xbdd2e8,fogNear:72,fogFar:225,
+    sun:0xffe0b0,sunI:1.48,hemiSky:0xfff1d2,hemiGround:0x6f678f,hemiI:.48,
     exposure:1,loading:'RAISING THE ROYAL CAPITAL…',lanes:[],laneHalf:2};
   function loadScene(signal){
     // Android strips .gz and serves the decompressed asset through AssetManager.
@@ -129,20 +129,25 @@ window.CapitalWorld=(()=>{
     let updateLOD=null,px=0,pz=425;
     loadScene(controller.signal).then(model=>{
       if(!root.parent){disposeObject(model);notice.remove();return}
-      // Keep the ground's vertex colours while receiving shadows from nearby
-      // buildings. City materials retain their original lit surfaces.
+      // Apply campaign cel-shading to city structures while preserving the
+      // vertex-colored baked ground shader and animated water.
       const terrainMeshes = new Set();
       model.traverse(o=>{
         if(!o.isMesh)return;
         const m=o.material;
         const isGround=m&&m.vertexColors&&o.geometry?.attributes?.position?.count===(CapitalLayout.nx+1)*(CapitalLayout.nz+1);
-        const isWater=m&&(m.transparent||/water|river|lake|pond/i.test(o.name||''));
+        const isWater=m&&(m.userData?.dkCapitalWater||m.transparent||/water|river|lake|pond/i.test(o.name||''));
         if(isGround){
           terrainMeshes.add(o);
           o.receiveShadow=true;
           o.castShadow=false;
+        } else if(!isWater && window.Toon?.toonMaterial){
+          o.material=Toon.toonMaterial(m);
+          if(o.material && /roof|wall|arch|gate|tower|facade|banner|awning/i.test(o.name||''))o.material.side=THREE.DoubleSide;
+          o.castShadow=true;
+          o.receiveShadow=true;
         } else if(!isWater && m?.isMeshBasicMaterial){
-          o.material=new THREE.MeshLambertMaterial({color:m.color,map:m.map,vertexColors:m.vertexColors,side:m.side});
+          o.material=new THREE.MeshLambertMaterial({color:m.color,map:m.map,vertexColors:m.vertexColors,side:THREE.DoubleSide});
           o.castShadow=true;
           o.receiveShadow=true;
         } else if(!isWater){
@@ -171,7 +176,7 @@ window.CapitalWorld=(()=>{
       update(time,x,z,sky){
         px=x;pz=z;clock.value=sky?.elapsed??time;
         grass(clock.value,x,z);
-        updateLOD?.(time,x,z,root.userData.renderTier>2?0:1);
+        updateLOD?.(time,x,z,root.userData.renderTier>3?0:1);
         if(sky){this.sky=sky;villagers.update(sky,x,z)}
       }}
   }

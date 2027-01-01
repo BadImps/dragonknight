@@ -1095,6 +1095,7 @@ function startWave(w) {
     Warband.save(state.hero);
   }
   state.spawnQueue = waveComposition(w);
+  window.Endgame?.onWave(w);
   state.spawnTimer = 0;
   state.waveState = 'spawning';
   state.waveBanner = 2.2;
@@ -1211,6 +1212,7 @@ function spawnEnemy(type,warden=false) {
   e.staggered = 0;
   playAction(ch, e.anim.run);
   enemies.push(e);
+  window.Endgame?.onSpawn(e);
   return e;
 }
 function inPond(x, z) {
@@ -2068,6 +2070,7 @@ function damageEnemy(e, dmg, knockAngle, force = 1, fromProc = false) {
     addFloater(e.x, e.boss ? 4.4 : 3.3, e.z, 'ARMOR SHATTER!', '#e2a8ff', 21, 'big');
   }
   e.hp -= dmg;
+  window.Endgame?.onHit(e, dmg);
   if (e.boss && e.flight && e.hp > 0) GameProgress.checkFlightSegments(e);
   // Every miniboss and dragon spawns 2 random elites whenever a 20% HP segment (of 5) depletes
   if ((e.boss || e.miniboss) && !e.dead && e.hp > 0 && e.maxHp > 0) {
@@ -2194,6 +2197,7 @@ function killEnemy(e) {
   if (e.dead||state.screen==='over') return;
   e.dead = true;
   state.kills++;
+  window.Endgame?.onKill(e);
   const boon=window.Boons&&state.runBoons?Boons.summary(state.runBoons):null;
   // Kill-streak combo meter rewards aggressive pacing with bonus gold and score.
   state.combo=(state.combo||0)+1;
@@ -2218,7 +2222,8 @@ function killEnemy(e) {
   // Rewarding loot system: dragons always drop trophies, elites frequently drop gear,
   // and ordinary foes feed a pity counter so dry streaks always pay out.
   if (state.hero) {
-    const item=Equipment.combatDrop(e.boss ? DRAGON_TYPES[e.type].loot : e.elite ? 'elite' : e.type, state.hero, Math.random, state.waveDrops || 0);
+    const item=Equipment.combatDrop(e.boss ? DRAGON_TYPES[e.type].loot : e.elite ? 'elite' : e.type, state.hero, Math.random, state.waveDrops || 0) || (window.Endgame?.bonusDrop(e) ? Equipment.combatDrop('elite', state.hero, Math.random, 0) : null);
+    if(item)window.Endgame?.onDrop(item);
     if(item){
       awardGear(item,e.x,e.z);
       state.runDrops=(state.runDrops||0)+1;
@@ -4537,6 +4542,7 @@ function update(dt) {
   currentMap.navigation.crowd(enemies);
   for (const e of enemies) {
     if (e.dead) continue;
+    if (e.dummy) { window.Endgame.tickDummy(e, dt); continue; }
     tickAfflictions(e, dt);
     if (e.chilled>0) e.chilled-=dt;
     if (e.dead) continue;
@@ -4767,8 +4773,91 @@ function update(dt) {
   updatePickups(dt);
   updateFloaters(dt);
 
+  updateTargetRing(dt);
+  window.Endgame?.tick(dt);
+  updateSpecialTelegraphs();
   updateCameraFollow(dt);
   updateHUD();
+}
+
+/* Soft ground ring under the enemy the next attack will track. */
+let targetRing = null;
+function updateTargetRing(dt) {
+  if (!targetRing) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+    targetRing = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.98, 40), mat);
+    targetRing.rotation.x = -Math.PI / 2;
+    targetRing.renderOrder = 40;
+    targetRing.visible = false;
+    scene.add(targetRing);
+  }
+  let best = null, bd = Infinity;
+  if (state.screen === 'play' && !state.town && !interior.active) {
+    const reach = currentStats().attackRange + 3;
+    for (const e of enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - player.x, e.z - player.z);
+      if (d < reach && d < bd) { bd = d; best = e; }
+    }
+  }
+  if (!best) { targetRing.visible = false; return; }
+  const s = (best.boss ? 2.4 : best.elite ? 1.35 : 1) * (1 + Math.sin(state.time * 6) * 0.05);
+  targetRing.visible = true;
+  targetRing.scale.setScalar(s);
+  targetRing.position.set(best.x, 0.07, best.z);
+  targetRing.material.color.setHex(best.boss ? 0xff5a4a : best.elite ? 0xc98bff : 0xffd36a);
+}
+
+/* Ground warning for miniboss specials: a circle for slams, a wedge for fans. */
+const teleMeshes = [], teleWedges = new Map();
+function teleWedge(spread) {
+  const key = spread.toFixed(2);
+  if (teleWedges.has(key)) return teleWedges.get(key);
+  const pts = [0, 0.05, 0];
+  const n = 20;
+  for (let i = 0; i <= n; i++) { const a = -spread + (2 * spread * i) / n; pts.push(Math.sin(a), 0.05, Math.cos(a)); }
+  const idx = [];
+  for (let i = 1; i <= n; i++) idx.push(0, i, i + 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.setIndex(idx);
+  teleWedges.set(key, g);
+  return g;
+}
+let teleCircle = null;
+function updateSpecialTelegraphs() {
+  let used = 0;
+  if (state.screen === 'play' && !state.town) {
+    for (const e of enemies) {
+      const sp = e.special;
+      if (e.dead || !sp || sp.ball || !(e.strikeTime > 0) || !e.windup) continue;
+      const round = sp.radius > 0;
+      if (!round && !(sp.shots && sp.shots.length)) continue;
+      let m = teleMeshes[used];
+      if (!m) {
+        m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xff3b2e, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+        m.renderOrder = 39; m.frustumCulled = false;
+        scene.add(m); teleMeshes[used] = m;
+      }
+      const prog = clamp(1 - e.strikeTime / e.windup, 0, 1);
+      if (round) {
+        teleCircle = teleCircle || new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2).translate(0, 0.05, 0);
+        m.geometry = teleCircle;
+        m.position.set(sp.x, 0.06, sp.z); m.rotation.set(0, 0, 0);
+        m.scale.set(sp.radius, 1, sp.radius);
+      } else {
+        const spread = Math.max(...sp.shots.map(Math.abs)) + 0.12;
+        m.geometry = teleWedge(spread);
+        m.position.set(e.x, 0.06, e.z); m.rotation.set(0, e.attackAngle, 0);
+        m.scale.setScalar(sp.range);
+      }
+      m.material.opacity = 0.16 + 0.3 * prog * (0.75 + 0.25 * Math.sin(state.time * 22));
+      m.material.color.setHex(prog > 0.75 ? 0xff1f1f : 0xff7a2e);
+      m.visible = true;
+      used++;
+    }
+  }
+  for (let i = used; i < teleMeshes.length; i++) teleMeshes[i].visible = false;
 }
 
 function updateCameraFollow(dt) {

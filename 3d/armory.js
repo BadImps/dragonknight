@@ -63,7 +63,7 @@ window.Armory = (() => {
     const right=node(sheet,'div','arm-pack');
     const heading=node(right,'div','arm-head');
     const controls=node(right,'div','inv-controls arm-controls');
-    controls.innerHTML = '<input id="armSearch" class="inv-search" type="search" placeholder="Search items..." aria-label="Search items"><select id="armFilter" class="inv-filter" aria-label="Filter items"><option value="all">All items</option><option value="weapon">Weapons</option><option value="armor">Armor</option><option value="helm">Helms / Crowns</option><option value="gloves">Gloves / Grasps</option><option value="boots">Boots</option><option value="signet">Signets / Rings</option><option value="amulet">Amulets</option><option value="cloak">Cloaks</option></select>';
+    controls.innerHTML = '<input id="armSearch" class="inv-search" type="search" placeholder="Search items..." aria-label="Search items"><select id="armFilter" class="inv-filter" aria-label="Filter items"><option value="all">All items</option><option value="weapon">Weapons</option><option value="armor">Armor</option><option value="helm">Helms / Crowns</option><option value="gloves">Gloves / Grasps</option><option value="boots">Boots</option><option value="signet">Signets / Rings</option><option value="amulet">Amulets</option><option value="cloak">Cloaks</option></select><button type="button" id="armJunk" class="arm-bulk-btn ghost" title="Select every unworn Common and Uncommon item">Select Common &amp; Uncommon</button>';
     dialog.querySelectorAll?.('.arm-bulk').forEach(n=>n.remove());
     const bulkBar=node(dialog,'div','arm-bulk hidden');
     bulkBar.innerHTML = '<span class="arm-bulk-count">0 selected</span><div class="arm-bulk-actions"><button type="button" class="arm-bulk-btn" data-bulk="sell-gold">Sell for gold</button><button type="button" class="arm-bulk-btn" data-bulk="sell-shards">Sell for shards</button><button type="button" class="arm-bulk-btn danger" data-bulk="discard">Discard</button><button type="button" class="arm-bulk-btn ghost" data-bulk="cancel">Cancel</button></div>';
@@ -93,6 +93,14 @@ window.Armory = (() => {
       if(action==='cancel'){ exitSelectMode(); status.textContent='Selection cancelled.'; return; }
       if(!selectedItems.size){ status.textContent='Select at least one item.'; return; }
       bulkAction(action);
+    });
+    controls.querySelector('#armJunk')?.addEventListener('click', ()=>{
+      if(options.readOnly) return;
+      const junk=bag.filter(it=>!it.worn && (it.tier||0)<=1);
+      if(!junk.length){ status.textContent='No unworn Common or Uncommon items.'; return; }
+      selectMode=true; selectedItems.clear(); junk.forEach(it=>selectedItems.add(it));
+      syncBulk(); draw();
+      status.textContent=`${junk.length} Common & Uncommon item(s) selected. Choose Sell or Salvage.`;
     });
     controls.querySelector('#armSearch').addEventListener('input', ()=>draw());
     controls.querySelector('#armFilter').addEventListener('change', ()=>draw());
@@ -161,7 +169,12 @@ window.Armory = (() => {
         if(!item.worn && old){
           const diff=gear.power(item)-gear.power(old);
           const comparison=diff>0?'Upgrade':diff<0?'Downgrade':'Equal power';
-          node(detail,'div','arm-compare',`${comparison} · Wearing ${gear.title(old)} (${gear.describe(old)})`);
+          const cmp=node(detail,'div','arm-compare',`${comparison} · Wearing ${gear.title(old)} (${gear.describe(old)})`);
+          if(diff){
+            const pct=gear.power(old)?Math.round(diff/Math.abs(gear.power(old))*100):0;
+            const d=node(cmp,'strong','arm-delta '+(diff>0?'up':'down'),` ${diff>0?'▲ +':'▼ '}${Math.round(diff*10)/10}${pct?` (${pct>0?'+':''}${pct}%)`:''}`);
+            d.style.color=diff>0?'#6dff8f':'#ff6d6d';
+          }
         }
         if(item.slot<3){
           const trial=item.worn?hero:{bag:bag.filter(i=>i!==old&&i!==item).concat({...item,worn:true})};
@@ -197,6 +210,15 @@ window.Armory = (() => {
           pieces.forEach(p=>{ node(list,'div','wow-set-piece '+(p.owned?'owned':'missing'), p.name); });
           node(wrap,'div','wow-set-sep','');
           node(wrap,'div','wow-set-bonus '+(owned>=3?'active':'inactive'), 'Set Bonus (3): '+((SET_RULES[sn]||{}).bonus3||'Unique set bonus.'));
+        }
+        if(item.setId && window.GearDB){
+          const def=(GearDB.sets[hero.loadout]||[]).find(s=>s.id===item.setId);
+          const act=GearDB.evaluateSetBonuses(hero).find(s=>s.setId===item.setId);
+          if(def){
+            const have=act?act.count:0, box=node(detail,'div','arm-set wow-set');
+            node(box,'div','wow-set-name',`${def.name} (${have}/5 worn)`);
+            [2,3,5].forEach(n=>node(box,'div','wow-set-bonus '+(have>=n?'active':'inactive'),`(${n}) ${def.bonuses[n]}`));
+          }
         }
         if(item.worn)node(detail,'div','arm-worn','Equipped');
       }
